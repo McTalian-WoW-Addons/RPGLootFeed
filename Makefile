@@ -80,7 +80,7 @@ i18n_fmt: wbt_setup
 		--locale-dir RPGLootFeed/locale
 
 generate_hidden_currencies:
-	@uv run .scripts/get_wowhead_hidden_currencies.py RPGLootFeed/Features/Currency/HiddenCurrencies.lua
+	@uv run .scripts/get_hidden_currencies.py RPGLootFeed/Features/Currency/HiddenCurrencies.lua
 
 # Diff majorFactionTextureKitIconMap against live game data. Run after a patch.
 faction_icon_audit:
