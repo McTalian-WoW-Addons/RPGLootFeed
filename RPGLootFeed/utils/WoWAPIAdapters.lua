@@ -404,8 +404,22 @@ G_RLF.WoWAPI.ItemLoot = {
 	GetInventoryItemLink = function(unit, slot)
 		return GetInventoryItemLink(unit, slot)
 	end,
+	--- The color the player sees for an item quality, r, g, b. Players can override these
+	--- colors (accessibility settings), and ColorManager hands back the overridden ones on
+	--- every flavor; C_Item.GetItemQualityColor makes no such promise, so it is the fallback.
+	---@param quality number
+	---@return number r
+	---@return number g
+	---@return number b
 	GetItemQualityColor = function(quality)
-		return C_Item.GetItemQualityColor(quality)
+		local data = ColorManager
+			and ColorManager.GetColorDataForItemQuality
+			and ColorManager.GetColorDataForItemQuality(quality)
+		if data and data.r then
+			return data.r, data.g, data.b
+		end
+		local r, g, b = C_Item.GetItemQualityColor(quality)
+		return r, g, b
 	end,
 	GetCoinTextureString = function(price)
 		return C_CurrencyInfo.GetCoinTextureString(price)

@@ -92,7 +92,8 @@ function RLF:OnInitialize()
 		G_RLF.db.global.guid = G_RLF:GenerateGUID()
 	end
 	G_RLF.noQualColor = {}
-	G_RLF.noQualColor.r, G_RLF.noQualColor.g, G_RLF.noQualColor.b = C_Item.GetItemQualityColor(G_RLF.ItemQualEnum.Poor)
+	G_RLF.noQualColor.r, G_RLF.noQualColor.g, G_RLF.noQualColor.b =
+		G_RLF.WoWAPI.ItemLoot.GetItemQualityColor(G_RLF.ItemQualEnum.Poor)
 	DbMigrations()
 	G_RLF.FramesConfig:OnInitialize()
 	LibStub("AceConfig-3.0"):RegisterOptionsTable(addonName, G_RLF.options)

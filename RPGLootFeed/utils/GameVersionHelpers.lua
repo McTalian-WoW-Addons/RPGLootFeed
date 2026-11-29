@@ -67,7 +67,16 @@ function G_RLF.ClassicToRetail:InstallItemButtonFallbacks()
 	if not ItemButtonMixin.SetItemButtonQuality then
 		ItemButtonMixin.SetItemButtonQuality = function(button, quality, itemIDOrLink)
 			if quality and button.IconBorder then
-				local r, g, b = C_Item.GetItemQualityColor(quality)
+				-- The player's quality color overrides, when the client has them.
+				local colorData = ColorManager
+					and ColorManager.GetColorDataForItemQuality
+					and ColorManager.GetColorDataForItemQuality(quality)
+				local r, g, b
+				if colorData and colorData.r then
+					r, g, b = colorData.r, colorData.g, colorData.b
+				else
+					r, g, b = C_Item.GetItemQualityColor(quality)
+				end
 				button.IconBorder:SetVertexColor(r, g, b)
 			end
 		end
