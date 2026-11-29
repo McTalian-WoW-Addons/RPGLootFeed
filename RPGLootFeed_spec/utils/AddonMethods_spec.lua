@@ -120,6 +120,52 @@ describe("AddonMethods", function()
 			end)
 		end)
 
+		describe("log categories (issue #650)", function()
+			after_each(function()
+				ns.db = nil
+			end)
+
+			it("does not log a message whose category is hidden", function()
+				ns.SendMessage = spy.new(function() end)
+				ns.db = { global = { logging = { hiddenCategories = { PIN = true } } } }
+				ns:LogDebug("[PIN] Row:OnEnter key=abc")
+				assert.spy(ns.SendMessage).was_not.called()
+			end)
+
+			it("logs the category once it is not hidden", function()
+				ns.SendMessage = spy.new(function() end)
+				ns.db = { global = { logging = { hiddenCategories = {} } } }
+				ns:LogDebug("[PIN] Row:OnEnter key=abc")
+				assert.spy(ns.SendMessage).was.called(1)
+			end)
+
+			it("never hides a message that carries no category tag", function()
+				ns.SendMessage = spy.new(function() end)
+				ns.db = { global = { logging = { hiddenCategories = { PIN = true } } } }
+				ns:LogDebug("Row pinned")
+				ns:LogDebug("[pin] lowercase is not a tag")
+				assert.spy(ns.SendMessage).was.called(2)
+			end)
+
+			it("logs everything before the database exists", function()
+				ns.SendMessage = spy.new(function() end)
+				ns.db = nil
+				ns:LogDebug("[PIN] early")
+				assert.spy(ns.SendMessage).was.called(1)
+			end)
+
+			it("keeps 100 entries unless the player sets another limit", function()
+				ns.db = nil
+				assert.equal(100, ns:GetLogMaxEntries())
+				ns.db = { global = { logging = { maxEntries = 750 } } }
+				assert.equal(750, ns:GetLogMaxEntries())
+				ns.db = { global = { logging = { maxEntries = 0 } } }
+				assert.equal(100, ns:GetLogMaxEntries())
+				ns.db = { global = { logging = { maxEntries = "lots" } } }
+				assert.equal(100, ns:GetLogMaxEntries())
+			end)
+		end)
+
 		describe("logging", function()
 			it("logs a debug message", function()
 				ns.SendMessage = spy.new(function() end)

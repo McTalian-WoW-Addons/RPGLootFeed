@@ -657,6 +657,14 @@ local function testClientDependentFeatures()
 			"SecondaryText: styling.secondaryRowTextInline in the main frame's DB"
 		)
 	end
+	local logging = G_RLF.db and G_RLF.db.global and G_RLF.db.global.logging
+	runner:assertEqual(type(logging), "table", "Logging: db.global.logging exists")
+	if logging then
+		runner:assertEqual(type(logging.maxEntries), "number", "Logging: maxEntries is a number")
+		runner:assertEqual(type(logging.hiddenCategories), "table", "Logging: hiddenCategories is a table")
+	end
+	runner:assertEqual(type(G_RLF.IsLogCategoryHidden), "function", "Logging: IsLogCategoryHidden")
+	runner:assertEqual(type(G_RLF.GetLogMaxEntries), "function", "Logging: GetLogMaxEntries")
 	runner:assertEqual(type(G_RLF.HighlightIndicatorAtlases), "table", "Highlight: HighlightIndicatorAtlases")
 	for key in pairs(G_RLF.DefaultItemHighlightColors()) do
 		local atlas = G_RLF.HighlightIndicatorAtlases[key]
