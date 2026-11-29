@@ -649,6 +649,23 @@ local function testClientDependentFeatures()
 		end
 	end
 
+	-- The options' quality slider is an AceGUI widget; create one the way AceConfig does.
+	local AceGUI = LibStub("AceGUI-3.0", true)
+	if AceGUI then
+		local slider = AceGUI:Create("RLF_QualitySlider")
+		runner:assertEqual(slider ~= nil, true, "QualitySlider: widget is registered")
+		if slider then
+			runner:runTestSafely(function()
+				slider:SetLabel("test")
+				slider:SetSliderValues(0, 5, 1)
+				slider:SetValue(4)
+				assert(slider:GetValue() == 4, "value not kept")
+				assert(slider.count == 6, "expected 6 blocks, got " .. tostring(slider.count))
+			end, "QualitySlider: range, value and blocks")
+			AceGUI:Release(slider)
+		end
+	end
+
 	-- Item type names for the duration overrides.
 	for _, classID in ipairs({ 0, 2, 4 }) do
 		runner:assertEqual(

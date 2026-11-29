@@ -212,19 +212,13 @@ G_RLF.defaults = {
 							gradientEnd = { 0.1, 0.1, 0.1, 0 },
 							textureColor = { 0, 0, 0, 1 },
 						},
-						itemQualityFilter = {
-							[0] = true,
-							[1] = true,
-							[2] = true,
-							[3] = true,
-							[4] = true,
-							[5] = true,
-							[6] = true,
-							[7] = true,
-						},
+						--- Lowest item quality Party Loot shows (0 Poor .. 5 Legendary); anything
+						--- better always shows.
+						minQuality = 0,
+						--- Replaces minQuality while in a raid / any other instance, when enabled.
+						raidOverride = { enabled = true, minQuality = 4 },
+						instanceOverride = { enabled = true, minQuality = 4 },
 						hideServerNames = false,
-						onlyEpicAndAboveInRaid = true,
-						onlyEpicAndAboveInInstance = true,
 						alwaysShowCraftingMaterials = false,
 						ignoreItemIds = {},
 						enableIcon = true,
@@ -503,19 +497,13 @@ G_RLF.defaults = {
 							gradientEnd = { 0.1, 0.1, 0.1, 0 },
 							textureColor = { 0, 0, 0, 1 },
 						},
-						itemQualityFilter = {
-							[0] = true,
-							[1] = true,
-							[2] = true,
-							[3] = true,
-							[4] = true,
-							[5] = true,
-							[6] = true,
-							[7] = true,
-						},
+						--- Lowest item quality Party Loot shows (0 Poor .. 5 Legendary); anything
+						--- better always shows.
+						minQuality = 0,
+						--- Replaces minQuality while in a raid / any other instance, when enabled.
+						raidOverride = { enabled = true, minQuality = 4 },
+						instanceOverride = { enabled = true, minQuality = 4 },
 						hideServerNames = false,
-						onlyEpicAndAboveInRaid = true,
-						onlyEpicAndAboveInInstance = true,
 						alwaysShowCraftingMaterials = false,
 						ignoreItemIds = {},
 						enableIcon = true,

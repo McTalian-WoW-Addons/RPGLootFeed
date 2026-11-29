@@ -316,123 +316,41 @@ describe("PartyLoot Module", function()
 		end)
 	end)
 
-	-- ── SetPartyLootFilters ────────────────────────────────────────────────────
+	-- ── Quality gating moved to the per-frame filter ─────────────────────────
 
-	describe("SetPartyLootFilters", function()
-		local itemInfoPoor
-
-		before_each(function()
-			itemInfoPoor = {
-				itemId = 11111,
-				itemName = "Cheap Sword",
-				itemQuality = 1, -- below Epic (4)
+	describe("crafting material flag on the payload (issue #431)", function()
+		local function payloadFor(overrides)
+			local info = {
+				itemId = 22222,
+				itemName = "Frozen Orb",
+				itemQuality = 1,
 				itemTexture = 1,
-				itemLink = "|cFFFFFFFF|Hitem:11111|h[Cheap Sword]|h|r",
+				itemLink = "|cFFFFFFFF|Hitem:22222|h[Frozen Orb]|h|r",
 				keystoneInfo = nil,
 				GetEquipmentTypeText = function()
 					return nil
 				end,
 			}
+			for k, v in pairs(overrides or {}) do
+				info[k] = v
+			end
+			return PartyLoot:BuildPayload(info, 1, "party1")
+		end
+
+		before_each(function()
 			PartyLoot:OnInitialize()
 		end)
 
-		it("skips poor quality loot when in raid with epic filter", function()
-			PartyLoot.partyLootApi.IsInRaid = function()
-				return true
-			end
-			ns.db.global.partyLoot.onlyEpicAndAboveInRaid = true
-			PartyLoot:SetPartyLootFilters()
-			local buildPayloadSpy = spy.on(PartyLoot, "BuildPayload")
-			PartyLoot:OnPartyReadyToShow(itemInfoPoor, 1, "party1")
-			assert.spy(buildPayloadSpy).was_not.called()
+		it("flags a crafting reagent", function()
+			assert.is_true(payloadFor({ isCraftingReagent = true }).filterIsCraftingMaterial)
 		end)
 
-		it("skips poor quality loot when in instance with epic filter", function()
-			PartyLoot.partyLootApi.IsInRaid = function()
-				return false
-			end
-			PartyLoot.partyLootApi.IsInInstance = function()
-				return true
-			end
-			ns.db.global.partyLoot.onlyEpicAndAboveInInstance = true
-			PartyLoot:SetPartyLootFilters()
-			local buildPayloadSpy = spy.on(PartyLoot, "BuildPayload")
-			PartyLoot:OnPartyReadyToShow(itemInfoPoor, 1, "party1")
-			assert.spy(buildPayloadSpy).was_not.called()
+		it("flags a trade goods item that carries no reagent flag", function()
+			assert.is_true(payloadFor({ classID = 7 }).filterIsCraftingMaterial)
 		end)
 
-		describe("always show crafting materials (issue #431)", function()
-			local function material(overrides)
-				local info = {
-					itemId = 22222,
-					itemName = "Frozen Orb",
-					itemQuality = 1, -- below Epic (4)
-					itemTexture = 1,
-					itemLink = "|cFFFFFFFF|Hitem:22222|h[Frozen Orb]|h|r",
-					keystoneInfo = nil,
-					GetEquipmentTypeText = function()
-						return nil
-					end,
-				}
-				for k, v in pairs(overrides or {}) do
-					info[k] = v
-				end
-				return info
-			end
-
-			before_each(function()
-				PartyLoot.partyLootApi.IsInRaid = function()
-					return true
-				end
-				ns.db.global.partyLoot.onlyEpicAndAboveInRaid = true
-				ns.db.global.partyLoot.itemQualityFilter = { [1] = true }
-				PartyLoot:SetPartyLootFilters()
-			end)
-
-			it("is off by default: a low quality material is still filtered out", function()
-				ns.db.global.partyLoot.alwaysShowCraftingMaterials = false
-				PartyLoot:OnPartyReadyToShow(material({ isCraftingReagent = true }), 1, "party1")
-				assert.spy(sendMessageSpy).was_not.called()
-			end)
-
-			it("shows a crafting reagent despite the epic filter when turned on", function()
-				ns.db.global.partyLoot.alwaysShowCraftingMaterials = true
-				PartyLoot:OnPartyReadyToShow(material({ isCraftingReagent = true }), 1, "party1")
-				assert.spy(sendMessageSpy).was.called(1)
-			end)
-
-			it("shows a trade goods item that carries no reagent flag when turned on", function()
-				ns.db.global.partyLoot.alwaysShowCraftingMaterials = true
-				PartyLoot:OnPartyReadyToShow(material({ classID = 7 }), 1, "party1")
-				assert.spy(sendMessageSpy).was.called(1)
-			end)
-
-			it("still filters out a low quality item that is not a crafting material", function()
-				ns.db.global.partyLoot.alwaysShowCraftingMaterials = true
-				PartyLoot:OnPartyReadyToShow(material({ classID = 2, isCraftingReagent = false }), 1, "party1")
-				assert.spy(sendMessageSpy).was_not.called()
-			end)
-
-			it("does not change what an epic or better item does", function()
-				ns.db.global.partyLoot.alwaysShowCraftingMaterials = true
-				PartyLoot:OnPartyReadyToShow(material({ itemQuality = 4, classID = 2 }), 1, "party1")
-				assert.spy(sendMessageSpy).was.called(1)
-			end)
-		end)
-
-		it("allows all quality when neither epic filter is active", function()
-			PartyLoot.partyLootApi.IsInRaid = function()
-				return false
-			end
-			PartyLoot.partyLootApi.IsInInstance = function()
-				return false
-			end
-			ns.db.global.partyLoot.onlyEpicAndAboveInRaid = false
-			ns.db.global.partyLoot.onlyEpicAndAboveInInstance = false
-			ns.db.global.partyLoot.itemQualityFilter = { [1] = true }
-			PartyLoot:SetPartyLootFilters()
-			PartyLoot:OnPartyReadyToShow(itemInfoPoor, 1, "party1")
-			assert.spy(sendMessageSpy).was.called(1)
+		it("does not flag any other item", function()
+			assert.is_false(payloadFor({ classID = 2, isCraftingReagent = false }).filterIsCraftingMaterial)
 		end)
 	end)
 

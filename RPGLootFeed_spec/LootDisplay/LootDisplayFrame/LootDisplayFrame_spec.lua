@@ -643,25 +643,112 @@ describe("LootDisplayFrameMixin", function()
 			end)
 		end)
 
-		describe("PartyLoot quality filter", function()
-			it("returns true when quality is in itemQualityFilter", function()
-				ns.db.global.frames[ns.Frames.MAIN] = {
-					features = {
-						partyLoot = { enabled = true, itemQualityFilter = { [4] = true } },
-					},
+		describe("PartyLoot minimum quality", function()
+			local inRaid, inInstance
+
+			local function setPartyConfig(overrides)
+				local cfg = {
+					enabled = true,
+					minQuality = 2,
+					raidOverride = { enabled = false, minQuality = 4 },
+					instanceOverride = { enabled = false, minQuality = 4 },
 				}
-				local element = { type = ns.FeatureModule.PartyLoot, filterItemQuality = 4 }
-				assert.is_true(frame:PassesPerFrameFilters(element))
+				for k, v in pairs(overrides or {}) do
+					cfg[k] = v
+				end
+				ns.db.global.frames[ns.Frames.MAIN] = { features = { partyLoot = cfg } }
+			end
+
+			local function passes(quality, extra)
+				local element = { type = ns.FeatureModule.PartyLoot, filterItemQuality = quality }
+				for k, v in pairs(extra or {}) do
+					element[k] = v
+				end
+				return frame:PassesPerFrameFilters(element)
+			end
+
+			before_each(function()
+				inRaid, inInstance = false, false
+				ns.WoWAPI = ns.WoWAPI or {}
+				ns.WoWAPI.PartyLoot = {
+					IsInRaid = function()
+						return inRaid
+					end,
+					IsInInstance = function()
+						return inInstance
+					end,
+				}
 			end)
 
-			it("returns false when quality is not in itemQualityFilter", function()
-				ns.db.global.frames[ns.Frames.MAIN] = {
-					features = {
-						partyLoot = { enabled = true, itemQualityFilter = { [4] = true } },
-					},
-				}
-				local element = { type = ns.FeatureModule.PartyLoot, filterItemQuality = 2 }
-				assert.is_false(frame:PassesPerFrameFilters(element))
+			it("shows this quality and better, hides worse", function()
+				setPartyConfig()
+				assert.is_true(passes(2))
+				assert.is_true(passes(4))
+				assert.is_false(passes(1))
+			end)
+
+			it("always shows qualities above the slider's range", function()
+				setPartyConfig({ minQuality = 5 })
+				assert.is_true(passes(7))
+			end)
+
+			it("uses the raid override in a raid", function()
+				setPartyConfig({ raidOverride = { enabled = true, minQuality = 4 } })
+				inRaid, inInstance = true, true
+				assert.is_false(passes(3))
+				assert.is_true(passes(4))
+			end)
+
+			it("ignores a raid override that is off", function()
+				setPartyConfig()
+				inRaid, inInstance = true, true
+				assert.is_true(passes(2))
+			end)
+
+			it("uses the instance override in a dungeon", function()
+				setPartyConfig({ instanceOverride = { enabled = true, minQuality = 3 } })
+				inInstance = true
+				assert.is_false(passes(2))
+				assert.is_true(passes(3))
+			end)
+
+			it("falls back to the instance override in a raid whose own override is off", function()
+				setPartyConfig({ instanceOverride = { enabled = true, minQuality = 4 } })
+				inRaid, inInstance = true, true
+				assert.is_false(passes(3))
+			end)
+
+			it("can lower the minimum inside an instance", function()
+				setPartyConfig({ minQuality = 4, instanceOverride = { enabled = true, minQuality = 0 } })
+				inInstance = true
+				assert.is_true(passes(0))
+			end)
+
+			describe("always show crafting materials (issue #431)", function()
+				before_each(function()
+					setPartyConfig({
+						alwaysShowCraftingMaterials = true,
+						raidOverride = { enabled = true, minQuality = 4 },
+					})
+					inRaid, inInstance = true, true
+				end)
+
+				it("keeps a material the raid override would hide", function()
+					assert.is_true(passes(2, { filterIsCraftingMaterial = true }))
+				end)
+
+				it("still hides a material below the feed's own minimum", function()
+					assert.is_false(passes(1, { filterIsCraftingMaterial = true }))
+				end)
+
+				it("still hides a low quality item that is not a material", function()
+					assert.is_false(passes(2, { filterIsCraftingMaterial = false }))
+				end)
+
+				it("does nothing when the option is off", function()
+					ns.db.global.frames[ns.Frames.MAIN].features.partyLoot.alwaysShowCraftingMaterials = false
+					assert.is_false(passes(2, { filterIsCraftingMaterial = true }))
+				end)
 			end)
 		end)
 

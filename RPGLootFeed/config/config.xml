@@ -5,6 +5,7 @@
     <Script file="ConfigOptions.lua"/>
     <Script file="General.lua"/>
     <Include file="common/common.xml"/>
+    <Script file="widgets/QualitySlider.lua"/>
     <Include file="Features/features.xml"/>
     <Script file="Positioning.lua"/>
     <Script file="Sizing.lua"/>

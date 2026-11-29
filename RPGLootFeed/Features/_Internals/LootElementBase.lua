@@ -227,6 +227,7 @@ function G_RLF.LootElementBase:fromPayload(payload)
 	-- ── Per-frame filter metadata ─────────────────────────────────────────────
 	element.filterItemId = payload.filterItemId
 	element.filterItemQuality = payload.filterItemQuality
+	element.filterIsCraftingMaterial = payload.filterIsCraftingMaterial
 	element.filterItemClassId = payload.filterItemClassId
 	element.filterCurrencyId = payload.filterCurrencyId
 
@@ -283,6 +284,7 @@ end
 ---@field customBehavior? fun() Click handler for custom links
 ---@field unit? string Unit token for portrait display
 ---@field filterItemId? number Item ID for per-frame deny list filtering (ItemLoot, PartyLoot)
+---@field filterIsCraftingMaterial? boolean Crafting reagent or trade goods, for Party Loot's always-show-materials option
 ---@field filterItemQuality? number Item quality for per-frame quality-tier filtering (ItemLoot, PartyLoot)
 ---@field filterItemClassId? number Item class ID for per-item-type display duration overrides (ItemLoot, PartyLoot)
 ---@field filterCurrencyId? number Currency ID for per-frame deny list filtering (Currency)

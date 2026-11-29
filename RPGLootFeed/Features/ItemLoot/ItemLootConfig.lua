@@ -135,32 +135,11 @@ local TREE_SECTIONS = {
 	"itemDenyList",
 }
 
---- Turn the built Item Loot group into a tree: the enable toggle and the few general
---- controls stay on the group's own page, and each section in TREE_SECTIONS becomes a
---- child page. Only the options layout changes; every setting keeps its DB path.
+--- Turn the built Item Loot group into a tree; see ConfigCommon.LiftSectionsIntoTree.
 ---@param group table The group built by BuildConfigArgs, with its itemLootOptions wrapper
 ---@return table
 local function liftSectionsIntoTree(group)
-	local wrapper = group.args.itemLootOptions
-	group.args.itemLootOptions = nil
-	group.childGroups = "tree"
-
-	local isSection = {}
-	for _, key in ipairs(TREE_SECTIONS) do
-		isSection[key] = true
-	end
-	for key, child in pairs(wrapper.args) do
-		if isSection[key] then
-			child.inline = false
-			-- The wrapper greyed everything out while the feature was off; keep that.
-			child.disabled = child.disabled or wrapper.disabled
-		else
-			-- General controls sit right under the enable toggle (order 1).
-			child.order = 1 + (child.order or 0) / 100
-		end
-		group.args[key] = child
-	end
-	return group
+	return G_RLF.ConfigCommon.LiftSectionsIntoTree(group, "itemLootOptions", TREE_SECTIONS)
 end
 
 ---@param order number
