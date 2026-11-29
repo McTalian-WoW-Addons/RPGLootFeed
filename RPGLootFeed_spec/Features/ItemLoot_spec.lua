@@ -198,6 +198,7 @@ describe("ItemLoot Module", function()
 
 		-- Load real LootElementBase so elements are fully constructed.
 		assert(loadfile("RPGLootFeed/Features/_Internals/LootElementBase.lua"))("TestAddon", ns)
+		assert(loadfile("RPGLootFeed/utils/LootSender.lua"))("TestAddon", ns)
 		assert(loadfile("RPGLootFeed/utils/FeatureRegistry.lua"))("TestAddon", ns)
 		assert.is_not_nil(ns.LootElementBase)
 
@@ -645,6 +646,68 @@ describe("ItemLoot Module", function()
 			)
 
 			assert.spy(ItemLoot.ShowItemLoot).was_not.called()
+		end)
+
+		it("ignores a same-name character on another realm whose guid differs (issue #665)", function()
+			ItemLoot.itemLootApi.UnitName = function()
+				return "MyChar"
+			end
+			local showSpy = spy.on(ItemLoot, "ShowItemLoot")
+			local msg = "You receive loot: " .. ITEM_LINK
+
+			ItemLoot:CHAT_MSG_LOOT(
+				"CHAT_MSG_LOOT",
+				msg,
+				"MyChar-OtherRealm",
+				nil,
+				nil,
+				"MyChar-OtherRealm",
+				nil,
+				nil,
+				nil,
+				nil,
+				nil,
+				42,
+				"Player-9999-DEADBEEF"
+			)
+
+			assert.spy(showSpy).was_not.called()
+		end)
+
+		it("logs who the event named, the guid, the chat line and why it decided", function()
+			ItemLoot.itemLootApi.UnitName = function()
+				return "MyChar"
+			end
+			local logSpy = spy.on(ItemLoot, "LogInfo")
+			local msg = "You receive loot: " .. ITEM_LINK
+
+			ItemLoot:CHAT_MSG_LOOT(
+				"CHAT_MSG_LOOT",
+				msg,
+				"MyChar",
+				nil,
+				nil,
+				"MyChar",
+				nil,
+				nil,
+				nil,
+				nil,
+				nil,
+				1234,
+				GUID
+			)
+
+			local found
+			for _, call in ipairs(logSpy.calls) do
+				if call.vals[2] == "CHAT_MSG_LOOT sender" then
+					found = call.vals[6]
+				end
+			end
+			assert.is_string(found)
+			assert.is_truthy(found:find("me=true", 1, true))
+			assert.is_truthy(found:find("playerName2=MyChar", 1, true))
+			assert.is_truthy(found:find("guid=" .. GUID, 1, true))
+			assert.is_truthy(found:find("lineID=1234", 1, true))
 		end)
 
 		it("processes own loot (Retail: guid match)", function()

@@ -735,7 +735,7 @@ local function extractItemLinks(message)
 end
 
 function ItemLoot:CHAT_MSG_LOOT(eventName, ...)
-	local msg, playerName, _, _, playerName2, _, _, _, _, _, _, guid = ...
+	local msg, playerName, _, _, playerName2, _, _, _, _, _, lineID, guid = ...
 	if self.itemLootApi.IssecretValue(msg) then
 		self:LogWarn(
 			"(" .. eventName .. ") Secret value detected, ignoring chat message",
@@ -755,15 +755,24 @@ function ItemLoot:CHAT_MSG_LOOT(eventName, ...)
 		return
 	end
 
-	-- Sender names may carry a realm suffix that UnitName("player") lacks, and not
-	-- every flavor provides a GUID, so match the bare name first, then the GUID.
-	local sender = (playerName2 or ""):gsub("%-.+", "")
-	-- Forever senders are "First Last"; UnitName("player") returns only the first name.
-	local me = sender == self.itemLootApi.UnitName("player")
-		or (playerName2 or "") == self.itemLootApi.GetUnitName("player", false)
-	if not me and guid and guid ~= "" then
-		me = guid == self.itemLootApi.GetPlayerGuid()
-	end
+	local me, reason = G_RLF.LootSender.IsMe(self.itemLootApi, playerName2, guid)
+	-- Everything the decision rests on, so a row that should not have appeared can be traced
+	-- from /rlf log: who the event named, which GUID, which chat line, and why we agreed.
+	self:LogInfo(
+		"CHAT_MSG_LOOT sender",
+		"WOWEVENT",
+		self.moduleName,
+		nil,
+		string.format(
+			"me=%s (%s) playerName=%s playerName2=%s guid=%s lineID=%s",
+			tostring(me),
+			reason,
+			tostring(playerName),
+			tostring(playerName2),
+			tostring(guid),
+			tostring(lineID)
+		)
+	)
 
 	-- Only process our own loot now, party loot is handled by PartyLoot module
 	if not me then
