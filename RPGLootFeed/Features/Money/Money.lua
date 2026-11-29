@@ -384,7 +384,11 @@ function Money:PLAYER_MONEY(eventName)
 	local payload = Money:BuildPayload(amountInCopper)
 	if payload then
 		self.lootElementBase:fromPayload(payload):Show()
-		Money:PlaySoundIfEnabled()
+		-- The sound replaces the game's money *loot* sound; spending money at a vendor, the mail
+		-- or the auction house is not loot and would only make a sound the game never made.
+		if amountInCopper > 0 then
+			Money:PlaySoundIfEnabled()
+		end
 	end
 end
 
