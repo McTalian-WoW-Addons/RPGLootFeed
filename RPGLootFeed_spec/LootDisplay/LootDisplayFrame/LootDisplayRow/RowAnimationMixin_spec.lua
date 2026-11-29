@@ -279,6 +279,151 @@ describe("RLF_RowAnimationMixin shift animation", function()
 		end)
 	end)
 
+	-- ── GetVisualEdgeY / AbsorbSlideIn ────────────────────────────────────
+	-- Animations are render-only, so layout edges miss a row that is mid-animation.
+
+	describe("visual position of an animating row", function()
+		--- A Translation mid-flight: offsetY total, `progress` of the way along.
+		local function playingTranslation(offsetY, progress)
+			return {
+				IsPlaying = function()
+					return true
+				end,
+				GetOffset = function()
+					return 0, offsetY
+				end,
+				SetOffset = spy.new(function() end),
+				GetSmoothProgress = function()
+					return progress
+				end,
+			}
+		end
+
+		before_each(function()
+			stub(row, "GetBottom").returns(200)
+			stub(row, "GetTop").returns(222)
+		end)
+
+		it("is the anchored edge when nothing is animating", function()
+			assert.equal(200, row:GetVisualEdgeY("BOTTOM"))
+			assert.equal(222, row:GetVisualEdgeY("TOP"))
+		end)
+
+		it("adds the distance a running shift has already covered", function()
+			-- A shift of -30 (down) that is a third done has moved the row -10.
+			row.ShiftAnimation = { translation = playingTranslation(-30, 1 / 3) }
+
+			assert.is_near(190, row:GetVisualEdgeY("BOTTOM"), 0.001)
+		end)
+
+		it("adds the distance a vertical slide-in has already covered", function()
+			-- The row is anchored a row-height below its resting place; the slide is half done.
+			row.EnterAnimation = { slideIn = playingTranslation(22, 0.5) }
+
+			assert.is_near(211, row:GetVisualEdgeY("BOTTOM"), 0.001)
+		end)
+
+		it("adds a shift and a slide-in that are both running", function()
+			row.ShiftAnimation = { translation = playingTranslation(-30, 0.5) }
+			row.EnterAnimation = { slideIn = playingTranslation(22, 0.5) }
+
+			assert.is_near(196, row:GetVisualEdgeY("BOTTOM"), 0.001)
+		end)
+
+		it("ignores a Translation that is not playing", function()
+			local finished = playingTranslation(-30, 1)
+			finished.IsPlaying = function()
+				return false
+			end
+			row.ShiftAnimation = { translation = finished }
+
+			assert.equal(200, row:GetVisualEdgeY("BOTTOM"))
+		end)
+
+		it("falls back to GetProgress where GetSmoothProgress is missing", function()
+			local t = playingTranslation(-30, 0)
+			t.GetSmoothProgress = nil
+			t.GetProgress = function()
+				return 0.5
+			end
+			row.ShiftAnimation = { translation = t }
+
+			assert.is_near(185, row:GetVisualEdgeY("BOTTOM"), 0.001)
+		end)
+
+		it("zeroes only the vertical offset of a playing slide-in", function()
+			local slideIn = playingTranslation(22, 0.5)
+			slideIn.GetOffset = function()
+				return 7, 22
+			end
+			row.EnterAnimation = { slideIn = slideIn }
+
+			row:AbsorbSlideIn()
+
+			assert.spy(slideIn.SetOffset).was.called_with(slideIn, 7, 0)
+		end)
+
+		it("puts a sideways slide's start anchor back after a re-anchor", function()
+			local slideIn = playingTranslation(0, 0.5)
+			-- Slide Left: the row starts 400 to the right and the Translation moves it -400.
+			slideIn.GetOffset = function()
+				return -400, 0
+			end
+			row.EnterAnimation = { slideIn = slideIn }
+			stub(row, "SetPoint")
+
+			row:ReapplySlideStart()
+
+			assert.stub(row.SetPoint).was.called_with(row, "LEFT", 400, 0)
+		end)
+
+		it("anchors a Slide Right start on the right edge", function()
+			local slideIn = playingTranslation(0, 0.5)
+			slideIn.GetOffset = function()
+				return 400, 0
+			end
+			row.EnterAnimation = { slideIn = slideIn }
+			stub(row, "SetPoint")
+
+			row:ReapplySlideStart()
+
+			assert.stub(row.SetPoint).was.called_with(row, "RIGHT", -400, 0)
+		end)
+
+		it("does not re-add a vertical slide start a shift has absorbed", function()
+			local slideIn = playingTranslation(0, 0.5)
+			slideIn.GetOffset = function()
+				return 0, 0
+			end
+			row.EnterAnimation = { slideIn = slideIn }
+			row.anchorTo = {}
+			row.anchorPoint = "BOTTOM"
+			stub(row, "SetPoint")
+
+			row:ReapplySlideStart()
+
+			assert.stub(row.SetPoint).was_not.called()
+		end)
+
+		it("does nothing when no slide-in is playing", function()
+			stub(row, "SetPoint")
+			row:ReapplySlideStart()
+			assert.stub(row.SetPoint).was_not.called()
+		end)
+
+		it("leaves a slide-in that is not playing alone", function()
+			local slideIn = playingTranslation(22, 1)
+			slideIn.IsPlaying = function()
+				return false
+			end
+			row.EnterAnimation = { slideIn = slideIn }
+
+			row:AbsorbSlideIn()
+
+			assert.spy(slideIn.SetOffset).was_not.called()
+		end)
+	end)
+
 	-- ── AnimateShift ──────────────────────────────────────────────────────
 
 	describe("AnimateShift", function()

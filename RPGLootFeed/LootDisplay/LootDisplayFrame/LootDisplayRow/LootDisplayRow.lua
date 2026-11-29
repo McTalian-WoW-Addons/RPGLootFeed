@@ -665,6 +665,8 @@ function LootDisplayRowMixin:UpdatePosition(frame)
 		self.anchorTo = frame
 		self:SetFrameLevel(500)
 	end
+	-- Re-anchoring drops the extra anchor a playing slide-in starts from.
+	self:ReapplySlideStart()
 	self:ResumeGlow()
 end
 
@@ -693,6 +695,7 @@ function LootDisplayRowMixin:UpdateNeighborPositions(frame)
 			_next.anchorTo = frame
 			_next:SetFrameLevel(500)
 		end
+		_next:ReapplySlideStart()
 		_next:ResumeGlow()
 	end
 end
