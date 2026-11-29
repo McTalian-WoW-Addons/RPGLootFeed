@@ -129,6 +129,9 @@ describe("ItemLoot Module", function()
 					return nil
 				end,
 			},
+			HighlightStyle = { GLOW = "glow", INDICATOR = "indicator" },
+			HighlightCorner = { TOPRIGHT = "TOPRIGHT" },
+			HighlightIndicatorAtlases = { mounts = "hud-microbutton-mounts-up", legendary = "questlegendary" },
 			-- Runtime lookups inside function bodies (not captured as locals).
 			equipSlotMap = { INVTYPE_HEAD = 1, INVTYPE_CHEST = 5 },
 			AuctionIntegrations = {
@@ -1084,6 +1087,29 @@ describe("ItemLoot Module", function()
 					end,
 				})
 				assert.equal("rowTint", ItemLoot:BuildPayload(info, 1, nil).highlightStyle)
+			end)
+
+			it("carries the atlas and corner when the reason uses a corner indicator", function()
+				ns.db.global.item.itemHighlights.mounts = true
+				ns.db.global.item.itemHighlightStyles.mounts = "indicator"
+				ns.db.global.item.itemHighlightCorners = { mounts = "BOTTOMRIGHT" }
+				local info = makeItemInfo({
+					IsMount = function()
+						return true
+					end,
+				})
+				local payload = ItemLoot:BuildPayload(info, 1, nil)
+				assert.same({ atlas = "hud-microbutton-mounts-up", corner = "BOTTOMRIGHT" }, payload.highlightIndicator)
+			end)
+
+			it("sends no indicator for the other styles", function()
+				ns.db.global.item.itemHighlights.mounts = true
+				local info = makeItemInfo({
+					IsMount = function()
+						return true
+					end,
+				})
+				assert.is_nil(ItemLoot:BuildPayload(info, 1, nil).highlightIndicator)
 			end)
 
 			it("has no style when nothing is highlighted", function()

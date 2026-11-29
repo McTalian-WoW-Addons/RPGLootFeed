@@ -254,6 +254,29 @@ describe("RLF_RowAnimationMixin shift animation", function()
 			assert.stub(row.ApplyStaticHighlight).was_not.called()
 		end)
 
+		it("shows a corner indicator instead of the glow", function()
+			row.highlightStyle = "indicator"
+			row.highlightIndicator = { atlas = "bags-greenarrow", corner = "TOPRIGHT" }
+			row.highlightColor = { 0, 1, 0 }
+			stub(row, "ApplyIndicator").returns(true)
+
+			row:HighlightIcon()
+
+			assert.stub(row.ApplyIndicator).was.called_with(row, row.highlightIndicator, row.highlightColor)
+			assert.stub(glow.Show).was_not.called()
+		end)
+
+		it("falls back to the glow when the indicator's atlas is missing", function()
+			row.highlightStyle = "indicator"
+			row.highlightIndicator = { atlas = "gone", corner = "TOPRIGHT" }
+			stub(row, "ApplyIndicator").returns(false)
+
+			row:HighlightIcon()
+
+			assert.stub(glow.Show).was.called()
+			assert.stub(row.glowAnimationGroup.Play).was.called()
+		end)
+
 		it("hands the tint and border styles to ApplyStaticHighlight instead of the glow", function()
 			row.highlightStyle = "rowTint"
 			row.highlightColor = { 1, 0, 0 }
@@ -264,6 +287,88 @@ describe("RLF_RowAnimationMixin shift animation", function()
 			assert.stub(row.ApplyStaticHighlight).was.called_with(row, "rowTint", row.highlightColor)
 			assert.stub(glow.Show).was_not.called()
 			assert.stub(row.glowAnimationGroup.Play).was_not.called()
+		end)
+	end)
+
+	-- ── ApplyIndicator ────────────────────────────────────────────────────
+
+	describe("ApplyIndicator", function()
+		local function fakeTexture()
+			local t = { shown = false, points = {} }
+			t.ClearAllPoints = function(self)
+				self.points = {}
+			end
+			t.SetPoint = function(self, ...)
+				table.insert(self.points, { ... })
+			end
+			t.SetTexture = function() end
+			t.SetVertexColor = function(self, r, g, b, a)
+				self.color = { r, g, b, a }
+			end
+			t.SetAtlas = function(self, atlas)
+				self.atlas = atlas
+			end
+			t.Show = function(self)
+				self.shown = true
+			end
+			t.Hide = function(self)
+				self.shown = false
+			end
+			return t
+		end
+
+		before_each(function()
+			row.Icon = {
+				GetWidth = function()
+					return 18
+				end,
+				CreateTexture = function()
+					return fakeTexture()
+				end,
+			}
+			ns.PerfPixel = {
+				PSize = function(texture, w, h)
+					texture.size = { w, h }
+				end,
+			}
+			ns.WoWAPI = ns.WoWAPI or {}
+			ns.WoWAPI.ItemLoot = {
+				AtlasIsMissing = function()
+					return false
+				end,
+			}
+			ns.HighlightCorner = { TOPRIGHT = "TOPRIGHT" }
+		end)
+
+		it("pins the atlas to the chosen corner on a square in the reason's color", function()
+			local shown = row:ApplyIndicator({ atlas = "bags-greenarrow", corner = "BOTTOMLEFT" }, { 0.1, 0.9, 0.2 })
+
+			assert.is_true(shown)
+			assert.equal("bags-greenarrow", row.highlightIndicatorIcon.atlas)
+			assert.same({ "CENTER", row.Icon, "BOTTOMLEFT", 0, 0 }, row.highlightIndicatorBackdrop.points[1])
+			assert.same({ 0.1, 0.9, 0.2 }, { unpack(row.highlightIndicatorBackdrop.color, 1, 3) })
+			assert.is_true(row.highlightIndicatorIcon.shown)
+		end)
+
+		it("sizes the indicator from the icon, with a floor", function()
+			row:ApplyIndicator({ atlas = "a", corner = "TOPRIGHT" }, nil)
+			assert.same({ 10, 10 }, row.highlightIndicatorBackdrop.size)
+			assert.same({ 8, 8 }, row.highlightIndicatorIcon.size)
+		end)
+
+		it("reports false and draws nothing when the atlas is known to be missing", function()
+			ns.WoWAPI.ItemLoot.AtlasIsMissing = function()
+				return true
+			end
+			assert.is_false(row:ApplyIndicator({ atlas = "gone", corner = "TOPRIGHT" }, nil))
+			assert.is_nil(row.highlightIndicatorIcon)
+		end)
+
+		it("is hidden again when the row is recycled", function()
+			row:ApplyIndicator({ atlas = "a", corner = "TOPRIGHT" }, nil)
+			row:ResetHighlightStyle()
+			assert.is_false(row.highlightIndicatorIcon.shown)
+			assert.is_false(row.highlightIndicatorBackdrop.shown)
 		end)
 	end)
 

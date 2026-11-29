@@ -185,6 +185,8 @@ G_RLF.defaults = {
 						itemHighlightColors = G_RLF.DefaultItemHighlightColors(),
 						--- How each highlight reason is shown (see G_RLF.HighlightStyle).
 						itemHighlightStyles = G_RLF.DefaultItemHighlightStyles(),
+						--- Which icon corner a reason's corner indicator uses.
+						itemHighlightCorners = G_RLF.DefaultItemHighlightCorners(),
 						auctionHouseSource = "None",
 						pricesForSellableItems = "vendor",
 						plainTextPrices = false,
@@ -470,6 +472,8 @@ G_RLF.defaults = {
 						itemHighlightColors = G_RLF.DefaultItemHighlightColors(),
 						--- How each highlight reason is shown (see G_RLF.HighlightStyle).
 						itemHighlightStyles = G_RLF.DefaultItemHighlightStyles(),
+						--- Which icon corner a reason's corner indicator uses.
+						itemHighlightCorners = G_RLF.DefaultItemHighlightCorners(),
 						auctionHouseSource = "None",
 						pricesForSellableItems = "vendor",
 						plainTextPrices = false,

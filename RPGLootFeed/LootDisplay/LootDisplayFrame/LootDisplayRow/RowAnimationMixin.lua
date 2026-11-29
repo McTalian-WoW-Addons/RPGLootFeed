@@ -1103,6 +1103,44 @@ end
 local ICON_BORDER_OUTSET = 4
 local ROW_TINT_ALPHA = 0.25
 local ICON_BORDER_ALPHA = 0.9
+local INDICATOR_SIZE_RATIO = 0.55
+local INDICATOR_MIN_SIZE = 10
+local INDICATOR_BACKDROP_ALPHA = 0.85
+
+--- A small atlas icon pinned to a corner of the row icon, on a square in the highlight
+--- reason's color. Returns false when the atlas is known to be missing on this client, so
+--- the caller can fall back to the glow.
+---@param indicator { atlas: string, corner: string }
+---@param color number[]|nil
+---@return boolean shown
+function RLF_RowAnimationMixin:ApplyIndicator(indicator, color)
+	if not indicator or not indicator.atlas or G_RLF.WoWAPI.ItemLoot.AtlasIsMissing(indicator.atlas) then
+		return false
+	end
+	local r, g, b = 1, 1, 1
+	if color then
+		r, g, b = color[1], color[2], color[3]
+	end
+	if not self.highlightIndicatorBackdrop then
+		self.highlightIndicatorBackdrop = self.Icon:CreateTexture(nil, "OVERLAY", nil, 6)
+		self.highlightIndicatorBackdrop:SetTexture("Interface\\Buttons\\WHITE8x8")
+		self.highlightIndicatorIcon = self.Icon:CreateTexture(nil, "OVERLAY", nil, 7)
+	end
+	local size = math.max(INDICATOR_MIN_SIZE, math.floor(self.Icon:GetWidth() * INDICATOR_SIZE_RATIO + 0.5))
+	local corner = indicator.corner or G_RLF.HighlightCorner.TOPRIGHT
+	for _, texture in ipairs({ self.highlightIndicatorBackdrop, self.highlightIndicatorIcon }) do
+		texture:ClearAllPoints()
+		-- Centered on the corner, so half of it overhangs the icon.
+		texture:SetPoint("CENTER", self.Icon, corner, 0, 0)
+	end
+	G_RLF.PerfPixel.PSize(self.highlightIndicatorBackdrop, size, size)
+	G_RLF.PerfPixel.PSize(self.highlightIndicatorIcon, size - 2, size - 2)
+	self.highlightIndicatorBackdrop:SetVertexColor(r, g, b, INDICATOR_BACKDROP_ALPHA)
+	self.highlightIndicatorIcon:SetAtlas(indicator.atlas, TextureKitConstants and TextureKitConstants.IgnoreAtlasSize)
+	self.highlightIndicatorBackdrop:Show()
+	self.highlightIndicatorIcon:Show()
+	return true
+end
 
 --- Static (non-animated) highlight styles: a solid frame around the icon, or a tint over
 --- the row. Textures are created on first use and hidden again by ResetHighlightStyle.
@@ -1144,6 +1182,34 @@ function RLF_RowAnimationMixin:ResetHighlightStyle()
 	if self.highlightRowTint then
 		self.highlightRowTint:Hide()
 	end
+	if self.highlightIndicatorBackdrop then
+		self.highlightIndicatorBackdrop:Hide()
+		self.highlightIndicatorIcon:Hide()
+	end
+end
+
+--- The animated icon glow, tinted by the highlight reason's color.
+function RLF_RowAnimationMixin:PlayGlow()
+	-- A highlight reason's color tints the glow. The stock texture is gold, so
+	-- desaturate it first or every tint would be multiplied with that gold.
+	local color = self.highlightColor
+	if color then
+		self.glowTexture:SetDesaturated(true)
+		self.glowTexture:SetVertexColor(color[1], color[2], color[3])
+	else
+		self.glowTexture:SetDesaturated(false)
+		self.glowTexture:SetVertexColor(1, 1, 1)
+	end
+	-- Show the glow texture and play the animation
+	self.glowTexture:SetAlpha(0.75)
+	self.glowTexture:Show()
+	if self:IsShifting() then
+		-- The row is about to be re-anchored; start the glow when the
+		-- shift finishes rather than animating through the move.
+		self._glowWasPlaying = true
+	else
+		self.glowAnimationGroup:Play()
+	end
 end
 
 function RLF_RowAnimationMixin:HighlightIcon()
@@ -1154,29 +1220,15 @@ function RLF_RowAnimationMixin:HighlightIcon()
 				self:PlayTransmogEffect()
 			elseif style == G_RLF.HighlightStyle.NONE then
 				return
+			elseif style == G_RLF.HighlightStyle.INDICATOR then
+				-- A client that lacks the indicator's atlas still gets a highlight.
+				if not self:ApplyIndicator(self.highlightIndicator, self.highlightColor) then
+					self:PlayGlow()
+				end
 			elseif style ~= G_RLF.HighlightStyle.GLOW then
 				self:ApplyStaticHighlight(style, self.highlightColor)
 			else
-				-- A highlight reason's color tints the glow. The stock texture is gold, so
-				-- desaturate it first or every tint would be multiplied with that gold.
-				local color = self.highlightColor
-				if color then
-					self.glowTexture:SetDesaturated(true)
-					self.glowTexture:SetVertexColor(color[1], color[2], color[3])
-				else
-					self.glowTexture:SetDesaturated(false)
-					self.glowTexture:SetVertexColor(1, 1, 1)
-				end
-				-- Show the glow texture and play the animation
-				self.glowTexture:SetAlpha(0.75)
-				self.glowTexture:Show()
-				if self:IsShifting() then
-					-- The row is about to be re-anchored; start the glow when the
-					-- shift finishes rather than animating through the move.
-					self._glowWasPlaying = true
-				else
-					self.glowAnimationGroup:Play()
-				end
+				self:PlayGlow()
 			end
 		end)
 	end

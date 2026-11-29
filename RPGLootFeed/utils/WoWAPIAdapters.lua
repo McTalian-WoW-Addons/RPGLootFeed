@@ -447,6 +447,11 @@ G_RLF.WoWAPI.ItemLoot = {
 	HasAtlas = function(atlas)
 		return C_Texture ~= nil and C_Texture.GetAtlasInfo ~= nil and C_Texture.GetAtlasInfo(atlas) ~= nil
 	end,
+	--- Is the atlas known to be missing? False when the client cannot say (Classic Era has no
+	--- C_Texture.GetAtlasInfo), so a caller can trust an atlas it has checked elsewhere.
+	AtlasIsMissing = function(atlas)
+		return C_Texture ~= nil and C_Texture.GetAtlasInfo ~= nil and C_Texture.GetAtlasInfo(atlas) == nil
+	end,
 	PlaySoundFile = function(sound)
 		return PlaySoundFile(sound)
 	end,

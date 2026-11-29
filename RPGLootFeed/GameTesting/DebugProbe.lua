@@ -178,9 +178,13 @@ local STYLE_ROWS = {
 	{ style = "glow", reason = "mounts" },
 	{ style = "iconBorder", reason = "legendary" },
 	{ style = "rowTint", reason = "betterThanEquipped" },
-	{ style = "iconBorder", reason = "quest" },
-	{ style = "rowTint", reason = "hasTertiaryOrSocket" },
 	{ style = "none", reason = "transmog" },
+	{ style = "indicator", reason = "mounts", corner = "TOPRIGHT" },
+	{ style = "indicator", reason = "legendary", corner = "BOTTOMRIGHT" },
+	{ style = "indicator", reason = "betterThanEquipped", corner = "BOTTOMLEFT" },
+	{ style = "indicator", reason = "hasTertiaryOrSocket", corner = "TOPRIGHT" },
+	{ style = "indicator", reason = "quest", corner = "BOTTOMRIGHT" },
+	{ style = "indicator", reason = "transmog", corner = "BOTTOMLEFT" },
 }
 
 --- Fire a highlighted row for each of the STYLE_ROWS, using the main frame's configured
@@ -204,8 +208,22 @@ function TestMode:FireStyleRows()
 				payload.highlight = true
 				payload.highlightStyle = spec.style
 				payload.highlightColor = itemConfig.itemHighlightColors[spec.reason]
+				if spec.style == "indicator" then
+					payload.highlightIndicator = {
+						atlas = G_RLF.HighlightIndicatorAtlases[spec.reason],
+						corner = spec.corner,
+					}
+				end
 				payload.key = tostring(payload.key) .. "#debugstyle" .. index
-				emit(index .. ". " .. spec.style .. " in the " .. spec.reason .. " color") -- nocheck
+				emit(
+					index
+						.. ". "
+						.. spec.style
+						.. " in the "
+						.. spec.reason
+						.. " color"
+						.. (spec.corner and (", " .. spec.corner) or "")
+				) -- nocheck
 				G_RLF.LootElementBase:fromPayload(payload):Show(info.itemName, info.itemQuality)
 			end
 		end

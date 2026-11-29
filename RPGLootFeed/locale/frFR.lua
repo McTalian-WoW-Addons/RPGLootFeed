@@ -30,6 +30,7 @@ end
 -- L["CompactWinnersDesc"] = "Show the winner of a roll as the player's name, an icon for the roll type and the number, for example Bob (dice icon) 55, instead of Bob won (Need, 55). Off by default."
 -- L["Condense Roll Tooltip"] = "Condense Roll Tooltip"
 -- L["CondenseRollTooltipDesc"] = "In the roll details tooltip, list every Need roll in full and show only a count for Greed, Transmog, Disenchant and Pass, plus your own choice. If nobody needed, the Greed group is listed in full once the roll resolves. Turn this off to list every roll."
+-- L["Corner Indicator"] = "Corner indicator"
 -- L["Different Minimum in Instances"] = "Different Minimum in Instances"
 -- L["Different Minimum in Raids"] = "Different Minimum in Raids"
 -- L["Edit Item Lists"] = "Edit Item Lists"
@@ -40,9 +41,11 @@ end
 -- L["Highlight Color"] = "Color"
 -- L["Highlight Style"] = "Style"
 -- L["HighlightColorDesc"] = "The color of the glow around the icon when an item is highlighted for this reason, so you can tell the reasons apart. New transmog highlights on Retail use the game's own effect and ignore this color."
--- L["HighlightStyleDesc"] = "How the row shows this highlight: an animated glow around the icon, a solid border around the icon, a tint over the whole row, or nothing at all (sounds and text overrides still apply). The color to the left is used by every style. New transmog highlights on Retail use the game's own effect and ignore this setting."
+-- L["HighlightStyleDesc"] = "How the row shows this highlight: an animated glow around the icon, a solid border around the icon, a tint over the whole row, a small icon on a corner of the item icon (in this reason's color), or nothing at all (sounds and text overrides still apply). The color to the left is used by every style. New transmog highlights on Retail use the game's own effect and ignore this setting."
 -- L["Icon Border"] = "Icon border"
 -- L["Icon Glow"] = "Icon glow"
+-- L["Indicator Corner"] = "Corner"
+-- L["IndicatorCornerDesc"] = "Which corner of the item icon the indicator sits in. The top-left corner is left free for the item level."
 -- L["Instance Minimum Quality"] = "Instance Minimum Quality"
 -- L["InvalidItemId"] = "That is not a valid item ID or item link."
 -- L["Item Lists"] = "Item Lists"
@@ -111,6 +114,9 @@ end
 -- L["ShowWaitingCountDesc"] = "While a roll is open, show how many players have not rolled yet. Needs secondary row text enabled."
 -- L["Win Color"] = "Win Color"
 -- L["WinColorDesc"] = "Color for your own wins and winning rolls."
+L["Bottom Left"] = "Bas à gauche"
+L["Bottom Right"] = "Bas à droite"
+L["Top Right"] = "Haut à droite"
 --#endregion
 
 --#region 1.39.0
