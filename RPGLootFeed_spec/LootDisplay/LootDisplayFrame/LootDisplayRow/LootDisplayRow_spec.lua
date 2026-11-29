@@ -1199,6 +1199,106 @@ describe("LootDisplayRowMixin", function()
 		end)
 	end)
 
+	-- ── Chain anchoring ────────────────────────────────────────────────────
+
+	describe("chain anchoring", function()
+		local mockFrame
+
+		local function anchorRow()
+			local r = buildRow()
+			stub(r, "ClearAllPoints")
+			stub(r, "SetPoint")
+			stub(r, "SetFrameLevel")
+			r.PauseGlow = spy.new(function() end)
+			r.ResumeGlow = spy.new(function() end)
+			r.ReapplySlideStart = spy.new(function() end)
+			return r
+		end
+
+		before_each(function()
+			mockFrame = { vertDir = "BOTTOM", opposite = "TOP", yOffset = 6 }
+		end)
+
+		it("anchors the first row to the frame edge at the base frame level", function()
+			row = anchorRow()
+			row._prev = nil
+
+			row:UpdatePosition(mockFrame)
+
+			assert.stub(row.SetPoint).was.called_with(match.ref(row), "BOTTOM", match.ref(mockFrame), "BOTTOM")
+			assert.stub(row.SetFrameLevel).was.called_with(match.ref(row), 500)
+			assert.equal(mockFrame, row.anchorTo)
+			assert.is_nil(row.opposite)
+			assert.is_nil(row.yOffset)
+		end)
+
+		it("anchors a later row below the row before it, ten frame levels lower", function()
+			row = anchorRow()
+			local prev = {
+				GetFrameLevel = function()
+					return 300
+				end,
+			}
+			row._prev = prev
+
+			row:UpdatePosition(mockFrame)
+
+			assert.stub(row.SetPoint).was.called_with(match.ref(row), "BOTTOM", match.ref(prev), "TOP", 0, 6)
+			assert.stub(row.SetFrameLevel).was.called_with(match.ref(row), 290)
+			assert.equal(prev, row.anchorTo)
+			assert.equal("TOP", row.opposite)
+			assert.equal(6, row.yOffset)
+		end)
+
+		it("pauses the glow around the move and restores a playing slide's start", function()
+			row = anchorRow()
+
+			row:UpdatePosition(mockFrame)
+
+			assert.spy(row.PauseGlow).was.called(1)
+			assert.spy(row.ReapplySlideStart).was.called(1)
+			assert.spy(row.ResumeGlow).was.called(1)
+		end)
+
+		it("re-anchors the next row after the released row's predecessor", function()
+			row = anchorRow()
+			local nextRow = anchorRow()
+			local prev = {
+				GetFrameLevel = function()
+					return 300
+				end,
+			}
+			row._prev = prev
+			row._next = nextRow
+
+			row:UpdateNeighborPositions(mockFrame)
+
+			assert.stub(nextRow.SetPoint).was.called_with(match.ref(nextRow), "BOTTOM", match.ref(prev), "TOP", 0, 6)
+		end)
+
+		it("moves the next row to the frame edge when the released row was first", function()
+			row = anchorRow()
+			local nextRow = anchorRow()
+			row._prev = nil
+			row._next = nextRow
+
+			row:UpdateNeighborPositions(mockFrame)
+
+			assert.stub(nextRow.SetPoint).was.called_with(match.ref(nextRow), "BOTTOM", match.ref(mockFrame), "BOTTOM")
+		end)
+
+		it("leaves a pinned next row alone", function()
+			row = anchorRow()
+			local nextRow = anchorRow()
+			nextRow.isPinned = true
+			row._next = nextRow
+
+			row:UpdateNeighborPositions(mockFrame)
+
+			assert.stub(nextRow.ClearAllPoints).was_not.called()
+		end)
+	end)
+
 	-- ── PinPosition ────────────────────────────────────────────────────────
 
 	describe("PinPosition", function()
@@ -1287,6 +1387,7 @@ describe("LootDisplayRowMixin", function()
 						return 100
 					end,
 					RestoreRowChain = spy.new(function() end),
+					RetargetShiftsAfter = spy.new(function() end),
 				}
 
 				row:PinPosition(mockFrame)
@@ -1307,6 +1408,7 @@ describe("LootDisplayRowMixin", function()
 						return 100
 					end,
 					RestoreRowChain = spy.new(function() end),
+					RetargetShiftsAfter = spy.new(function() end),
 				}
 
 				row:PinPosition(mockFrame)
@@ -1315,6 +1417,41 @@ describe("LootDisplayRowMixin", function()
 				assert.equal(1, mockFrame.shiftingRowCount)
 				-- Other rows are still shifting, so they restore the chain when they finish.
 				assert.spy(mockFrame.RestoreRowChain).was_not.called()
+			end)
+
+			it("retargets the rows after it, whose shifts assumed it would finish moving", function()
+				row = shiftingPinRow(250)
+				local mockFrame = {
+					vertDir = "BOTTOM",
+					hasPinnedRow = false,
+					shiftingRowCount = 2,
+					GetBottom = function()
+						return 100
+					end,
+					RestoreRowChain = spy.new(function() end),
+					RetargetShiftsAfter = spy.new(function() end),
+				}
+
+				row:PinPosition(mockFrame)
+
+				assert.spy(mockFrame.RetargetShiftsAfter).was.called_with(match.ref(mockFrame), match.ref(row))
+			end)
+
+			it("does not retarget anything when the pinned row was not shifting", function()
+				row = buildPinRow()
+				ns.db.global.interactions = { pinOnHover = true }
+				local mockFrame = {
+					vertDir = "BOTTOM",
+					hasPinnedRow = false,
+					GetBottom = function()
+						return 100
+					end,
+					RetargetShiftsAfter = spy.new(function() end),
+				}
+
+				row:PinPosition(mockFrame)
+
+				assert.spy(mockFrame.RetargetShiftsAfter).was_not.called()
 			end)
 
 			it("restores the chain when it was the last row shifting", function()
@@ -1327,6 +1464,7 @@ describe("LootDisplayRowMixin", function()
 						return 100
 					end,
 					RestoreRowChain = spy.new(function() end),
+					RetargetShiftsAfter = spy.new(function() end),
 				}
 
 				row:PinPosition(mockFrame)
@@ -1346,6 +1484,7 @@ describe("LootDisplayRowMixin", function()
 						return 100
 					end,
 					RestoreRowChain = function() end,
+					RetargetShiftsAfter = function() end,
 				}
 
 				row:PinPosition(mockFrame)
