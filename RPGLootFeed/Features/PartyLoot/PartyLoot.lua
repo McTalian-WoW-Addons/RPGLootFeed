@@ -15,7 +15,15 @@ local PartyLoot = G_RLF.FeatureBase:new("PartyLoot", {
 	logging = true,
 }, "AceEvent-3.0")
 
-local onlyEpicPartyLoot = false
+--- Is this a crafting material (issue #431)? Counts the game's crafting reagent flag
+--- and the trade goods item class, since older materials such as Frozen Orb and Chaos
+--- Orb may not carry the flag on every flavor.
+---@param info table
+---@return boolean
+local function isCraftingMaterial(info)
+	local tradegoods = (Enum and Enum.ItemClass and Enum.ItemClass.Tradegoods) or 7
+	return info.isCraftingReagent == true or info.classID == tradegoods
+end
 
 --- Builds a uniform payload table for a party loot event.
 --- Filtering (quality, ignore list) must be applied by the caller before
@@ -39,6 +47,7 @@ function PartyLoot:BuildPayload(info, amount, unit)
 	payload.filterItemId = info.itemId
 	payload.filterItemQuality = info.itemQuality
 	payload.filterItemClassId = info.classID
+	payload.filterIsCraftingMaterial = isCraftingMaterial(info)
 
 	payload.icon = info.itemTexture
 	local partyConfig = G_RLF.DbAccessor:AnyFeatureConfig("partyLoot") or {}
@@ -129,7 +138,6 @@ function PartyLoot:OnEnable()
 	self:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 	self:RegisterEvent("GROUP_ROSTER_UPDATE")
 	self:SetNameUnitMap()
-	self:SetPartyLootFilters()
 	self:LogDebug("OnEnable", addonName, self.moduleName)
 end
 
@@ -170,41 +178,8 @@ function PartyLoot:SetNameUnitMap()
 	end
 end
 
-function PartyLoot:SetPartyLootFilters()
-	local plConfig = G_RLF.DbAccessor:AnyFeatureConfig("partyLoot") or {}
-	if self.partyLootApi.IsInRaid() and plConfig.onlyEpicAndAboveInRaid then
-		onlyEpicPartyLoot = true
-		return
-	end
-
-	if self.partyLootApi.IsInInstance() and plConfig.onlyEpicAndAboveInInstance then
-		onlyEpicPartyLoot = true
-		return
-	end
-
-	onlyEpicPartyLoot = false
-end
-
---- Is this a crafting material the player asked to keep seeing even while the
---- "Only Epic and Above" filter is on (issue #431)? Counts the game's crafting
---- reagent flag and the trade goods item class, since older materials such as Frozen
---- Orb and Chaos Orb may not carry the flag on every flavor.
----@param info table
----@return boolean
-function PartyLoot:ShowsCraftingMaterial(info)
-	local plConfig = G_RLF.DbAccessor:AnyFeatureConfig("partyLoot") or {}
-	if not plConfig.alwaysShowCraftingMaterials then
-		return false
-	end
-	local tradegoods = (Enum and Enum.ItemClass and Enum.ItemClass.Tradegoods) or 7
-	return info.isCraftingReagent == true or info.classID == tradegoods
-end
-
 function PartyLoot:OnPartyReadyToShow(info, amount, unit)
 	if not unit then
-		return
-	end
-	if onlyEpicPartyLoot and info.itemQuality < self.itemQualEnum.Epic and not self:ShowsCraftingMaterial(info) then
 		return
 	end
 	-- Quality filter and deny list have moved to LootDisplayFrame:PassesPerFrameFilters
@@ -347,7 +322,6 @@ end
 function PartyLoot:GROUP_ROSTER_UPDATE(eventName, ...)
 	self:LogInfo(eventName, "WOWEVENT", self.moduleName, nil, eventName)
 	self:SetNameUnitMap()
-	self:SetPartyLootFilters()
 end
 
 return PartyLoot

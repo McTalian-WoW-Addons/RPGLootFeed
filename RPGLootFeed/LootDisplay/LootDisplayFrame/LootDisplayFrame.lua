@@ -51,6 +51,23 @@ function LootDisplayFrameMixin:IsFeatureEnabled(element)
 	return featureCfg and featureCfg.enabled or false
 end
 
+--- The lowest quality Party Loot shows right now: the raid override in a raid, the
+--- instance override in any other instance, otherwise the frame's own minimum.
+---@param featureCfg table
+---@return number minQuality
+---@return boolean overridden
+local function partyLootMinQuality(featureCfg)
+	local partyApi = G_RLF.WoWAPI and G_RLF.WoWAPI.PartyLoot
+	local raid, instance = featureCfg.raidOverride, featureCfg.instanceOverride
+	if partyApi and raid and raid.enabled and partyApi.IsInRaid() then
+		return raid.minQuality or 0, true
+	end
+	if partyApi and instance and instance.enabled and partyApi.IsInInstance() then
+		return instance.minQuality or 0, true
+	end
+	return featureCfg.minQuality or 0, false
+end
+
 --- Check whether the element passes per-frame configuration filters such as
 --- item quality tiers and user-defined deny lists.  Called after IsFeatureEnabled
 --- confirms the feature is turned on for this frame.
@@ -79,8 +96,17 @@ function LootDisplayFrameMixin:PassesPerFrameFilters(element)
 				return false
 			end
 		elseif featureKey == "partyLoot" then
-			if not (featureCfg.itemQualityFilter or {})[element.filterItemQuality] then
-				return false
+			local minQuality, overridden = partyLootMinQuality(featureCfg)
+			if element.filterItemQuality < minQuality then
+				-- A crafting material the user asked to keep seeing is only held to the
+				-- frame's own minimum, not to a raid or instance override (issue #431).
+				local keepsMaterial = overridden
+					and element.filterIsCraftingMaterial
+					and featureCfg.alwaysShowCraftingMaterials
+					and element.filterItemQuality >= (featureCfg.minQuality or 0)
+				if not keepsMaterial then
+					return false
+				end
 			end
 		end
 	end

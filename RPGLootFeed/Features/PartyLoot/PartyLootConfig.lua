@@ -4,6 +4,21 @@ local addonName, ns = ...
 ---@class G_RLF
 local G_RLF = ns
 
+--- The sections of the Party Loot options that get their own page in the left-hand tree,
+--- the way Item Loot's do.
+local TREE_SECTIONS = {
+	"backgroundOverride",
+	"partyQualityFilter",
+	"partyDenyList",
+}
+
+--- Turn the built Party Loot group into a tree; see ConfigCommon.LiftSectionsIntoTree.
+---@param group table
+---@return table
+local function liftSectionsIntoTree(group)
+	return G_RLF.ConfigCommon.LiftSectionsIntoTree(group, "partyLootOptions", TREE_SECTIONS)
+end
+
 --- Build the AceConfig options group for Party Loot on the given frame.
 --- Called from the config system by function name.
 ---@param frameId integer
@@ -13,7 +28,7 @@ function G_RLF.PartyLoot:BuildConfigArgs(frameId, order)
 	local function fc()
 		return G_RLF.db.global.frames[frameId].features.partyLoot
 	end
-	return {
+	return liftSectionsIntoTree({
 		type = "group",
 		name = G_RLF.L["Party Loot Config"],
 		order = order,
@@ -101,93 +116,160 @@ function G_RLF.PartyLoot:BuildConfigArgs(frameId, order)
 						end,
 						order = 1.5,
 					},
-					itemQualityFilter = {
-						type = "multiselect",
-						name = G_RLF.L["Party Item Quality Filter"],
-						desc = G_RLF.L["PartyItemQualityFilterDesc"],
-						values = {
-							[G_RLF.ItemQualEnum.Poor] = G_RLF.L["Poor"],
-							[G_RLF.ItemQualEnum.Common] = G_RLF.L["Common"],
-							[G_RLF.ItemQualEnum.Uncommon] = G_RLF.L["Uncommon"],
-							[G_RLF.ItemQualEnum.Rare] = G_RLF.L["Rare"],
-							[G_RLF.ItemQualEnum.Epic] = G_RLF.L["Epic"],
-							[G_RLF.ItemQualEnum.Legendary] = G_RLF.L["Legendary"],
-							[G_RLF.ItemQualEnum.Artifact] = G_RLF.L["Artifact"],
-							[G_RLF.ItemQualEnum.Heirloom] = G_RLF.L["Heirloom"],
-						},
-						get = function(_, key)
-							return fc().itemQualityFilter[key]
-						end,
-						set = function(_, key, value)
-							fc().itemQualityFilter[key] = value
-						end,
-						order = 2,
-					},
-					onlyEpicAndAboveInRaid = {
-						type = "toggle",
-						name = G_RLF.L["Only Epic and Above in Raid"],
-						desc = G_RLF.L["OnlyEpicAndAboveInRaidDesc"],
-						width = "double",
-						get = function()
-							return fc().onlyEpicAndAboveInRaid
-						end,
-						set = function(_, value)
-							fc().onlyEpicAndAboveInRaid = value
-							local partyLoot = G_RLF.RLF:GetModule(G_RLF.FeatureModule.PartyLoot)
-							partyLoot:SetPartyLootFilters()
-						end,
-						order = 3,
-					},
-					onlyEpicAndAboveInInstance = {
-						type = "toggle",
-						name = G_RLF.L["Only Epic and Above in Instance"],
-						desc = G_RLF.L["OnlyEpicAndAboveInInstanceDesc"],
-						width = "double",
-						get = function()
-							return fc().onlyEpicAndAboveInInstance
-						end,
-						set = function(_, value)
-							fc().onlyEpicAndAboveInInstance = value
-							local partyLoot = G_RLF.RLF:GetModule(G_RLF.FeatureModule.PartyLoot)
-							partyLoot:SetPartyLootFilters()
-						end,
-						order = 4,
-					},
-					alwaysShowCraftingMaterials = {
-						type = "toggle",
-						name = G_RLF.L["Always Show Crafting Materials"],
-						desc = G_RLF.L["AlwaysShowCraftingMaterialsDesc"],
-						width = "double",
-						get = function()
-							return fc().alwaysShowCraftingMaterials
-						end,
-						set = function(_, value)
-							fc().alwaysShowCraftingMaterials = value
-						end,
-						order = 4.5,
-					},
-					ignoreItemIds = {
-						type = "input",
-						name = G_RLF.L["Ignore Item IDs"],
-						desc = G_RLF.L["IgnoreItemIDsDesc"],
-						multiline = true,
-						width = "double",
-						get = function()
-							return table.concat(fc().ignoreItemIds, ", ")
-						end,
-						set = function(_, value)
-							local ids = {}
-							for id in value:gmatch("%d+") do
-								table.insert(ids, tonumber(id))
-							end
-							fc().ignoreItemIds = ids
-						end,
+					partyQualityFilter = {
+						type = "group",
+						name = G_RLF.L["Party Quality Filter"],
+						inline = true,
 						order = 5,
+						args = {
+							minimumHeader = {
+								type = "header",
+								name = G_RLF.L["Party Header Minimum"],
+								order = 1,
+							},
+							minQuality = {
+								type = "range",
+								dialogControl = "RLF_QualitySlider",
+								width = "full",
+								name = G_RLF.L["Minimum Item Quality"],
+								desc = G_RLF.L["PartyMinQualityDesc"],
+								min = 0,
+								max = 5,
+								step = 1,
+								get = function()
+									return fc().minQuality
+								end,
+								set = function(_, value)
+									fc().minQuality = value
+								end,
+								order = 2,
+							},
+							raidHeader = {
+								type = "header",
+								name = G_RLF.L["Party Header Raids"],
+								order = 3,
+							},
+							raidOverrideEnabled = {
+								type = "toggle",
+								name = G_RLF.L["Different Minimum in Raids"],
+								desc = G_RLF.L["PartyRaidOverrideDesc"],
+								width = "double",
+								get = function()
+									return fc().raidOverride.enabled
+								end,
+								set = function(_, value)
+									fc().raidOverride.enabled = value
+								end,
+								order = 4,
+							},
+							raidOverrideMinQuality = {
+								type = "range",
+								dialogControl = "RLF_QualitySlider",
+								width = "full",
+								name = G_RLF.L["Raid Minimum Quality"],
+								desc = G_RLF.L["PartyMinQualityDesc"],
+								min = 0,
+								max = 5,
+								step = 1,
+								disabled = function()
+									return not fc().raidOverride.enabled
+								end,
+								get = function()
+									return fc().raidOverride.minQuality
+								end,
+								set = function(_, value)
+									fc().raidOverride.minQuality = value
+								end,
+								order = 5,
+							},
+							instanceHeader = {
+								type = "header",
+								name = G_RLF.L["Party Header Instances"],
+								order = 6,
+							},
+							instanceOverrideEnabled = {
+								type = "toggle",
+								name = G_RLF.L["Different Minimum in Instances"],
+								desc = G_RLF.L["PartyInstanceOverrideDesc"],
+								width = "double",
+								get = function()
+									return fc().instanceOverride.enabled
+								end,
+								set = function(_, value)
+									fc().instanceOverride.enabled = value
+								end,
+								order = 7,
+							},
+							instanceOverrideMinQuality = {
+								type = "range",
+								dialogControl = "RLF_QualitySlider",
+								width = "full",
+								name = G_RLF.L["Instance Minimum Quality"],
+								desc = G_RLF.L["PartyMinQualityDesc"],
+								min = 0,
+								max = 5,
+								step = 1,
+								disabled = function()
+									return not fc().instanceOverride.enabled
+								end,
+								get = function()
+									return fc().instanceOverride.minQuality
+								end,
+								set = function(_, value)
+									fc().instanceOverride.minQuality = value
+								end,
+								order = 8,
+							},
+							materialsHeader = {
+								type = "header",
+								name = G_RLF.L["Party Header Materials"],
+								order = 9,
+							},
+							alwaysShowCraftingMaterials = {
+								type = "toggle",
+								name = G_RLF.L["Always Show Crafting Materials"],
+								desc = G_RLF.L["AlwaysShowCraftingMaterialsDesc"],
+								width = "double",
+								get = function()
+									return fc().alwaysShowCraftingMaterials
+								end,
+								set = function(_, value)
+									fc().alwaysShowCraftingMaterials = value
+								end,
+								order = 10,
+							},
+						},
+					},
+					partyDenyList = {
+						type = "group",
+						name = G_RLF.L["Party Loot Deny List"],
+						inline = true,
+						order = 6,
+						args = {
+							ignoreItemIds = {
+								type = "input",
+								name = G_RLF.L["Ignore Item IDs"],
+								desc = G_RLF.L["IgnoreItemIDsDesc"],
+								multiline = true,
+								width = "double",
+								get = function()
+									return table.concat(fc().ignoreItemIds, ", ")
+								end,
+								set = function(_, value)
+									local ids = {}
+									for id in value:gmatch("%d+") do
+										table.insert(ids, tonumber(id))
+									end
+									fc().ignoreItemIds = ids
+								end,
+								order = 5,
+							},
+						},
 					},
 				},
 			},
 		},
-	}
+	})
 end
 
 return {}

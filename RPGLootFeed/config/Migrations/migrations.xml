@@ -13,4 +13,5 @@
     <Script file="v7.lua"/>
     <Script file="v8.lua"/>
     <Script file="v9.lua"/>
+    <Script file="v10.lua"/>
 </Ui>

@@ -450,6 +450,36 @@ function ConfigCommon.CreateFeatureBackgroundOverrideGroup(opts)
 	})
 end
 
+--- Turn a feature's options group into a tree: the enable toggle and the few general
+--- controls stay on the group's own page, and each named section becomes a child page.
+--- Only the layout changes; every setting keeps its DB path.
+---@param group table The built group, with its options wrapped in `group.args[wrapperKey]`
+---@param wrapperKey string Key of the wrapper group that holds the feature's options
+---@param sections string[] Keys inside the wrapper to give their own page
+---@return table
+function ConfigCommon.LiftSectionsIntoTree(group, wrapperKey, sections)
+	local wrapper = group.args[wrapperKey]
+	group.args[wrapperKey] = nil
+	group.childGroups = "tree"
+
+	local isSection = {}
+	for _, key in ipairs(sections) do
+		isSection[key] = true
+	end
+	for key, child in pairs(wrapper.args) do
+		if isSection[key] then
+			child.inline = false
+			-- The wrapper greyed everything out while the feature was off; keep that.
+			child.disabled = child.disabled or wrapper.disabled
+		else
+			-- General controls sit right under the enable toggle (order 1).
+			child.order = 1 + (child.order or 0) / 100
+		end
+		group.args[key] = child
+	end
+	return group
+end
+
 G_RLF.ConfigCommon = ConfigCommon
 
 return ConfigCommon
