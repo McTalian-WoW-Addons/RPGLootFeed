@@ -965,6 +965,11 @@ function RLF_LootRollRowMixin:CleanupLootRoll()
 	self.rollID = nil
 	self._rolled = false
 	self._resolved = nil
+	-- Only OnRollResolved cleared this, so a roll row released before it resolved (cancelled,
+	-- dismissed, or a test row that expired) left its pooled frame marked as a roll row, and
+	-- the next ordinary row to use it lost its tooltip, right-click dismissal, fade and
+	-- single-line secondary text.
+	self._isLootRollRow = false
 	self._rollTimerBarActive = nil
 
 	if self._rollButtons then
