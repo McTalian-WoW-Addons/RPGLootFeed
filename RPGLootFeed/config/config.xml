@@ -17,6 +17,7 @@
     <Script file="DbMigrations.lua"/>
     <Script file="DbAccessors.lua"/>
     <Include file="Migrations/migrations.xml"/>
+    <Script file="Support.lua"/>
     <Script file="About.lua"/>
     <Script file="SettingsRecovery.lua"/>
 </Ui>

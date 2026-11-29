@@ -134,7 +134,47 @@ local function secretSanitization(value, field)
 	return value
 end
 
+--- The tag a log message starts with, such as "PIN" for "[PIN] Row:OnEnter ...", or nil.
+---@param message any
+---@return string?
+local function logCategoryOf(message)
+	if type(message) ~= "string" then
+		return nil
+	end
+	return message:match("^%[(%u+)%]")
+end
+
+--- Is this message in a log category the player has turned off in the Support options?
+--- A message without a tag is never hidden.
+---@param message any
+---@return boolean
+function G_RLF:IsLogCategoryHidden(message)
+	local category = logCategoryOf(message)
+	if not category then
+		return false
+	end
+	local logging = G_RLF.db and G_RLF.db.global and G_RLF.db.global.logging
+	return logging ~= nil and logging.hiddenCategories ~= nil and logging.hiddenCategories[category] == true
+end
+
+--- How many log entries release builds keep before the oldest are dropped.
+---@return number
+function G_RLF:GetLogMaxEntries()
+	local logging = G_RLF.db and G_RLF.db.global and G_RLF.db.global.logging
+	local maxEntries = logging and logging.maxEntries
+	if type(maxEntries) ~= "number" or maxEntries < 1 then
+		return 100
+	end
+	return maxEntries
+end
+
 local function log(...)
+	-- The arguments are (level, message, source, type, id, content, amount, isNew).
+	local _, rawMessage = ...
+	if G_RLF:IsLogCategoryHidden(rawMessage) then
+		-- Skip the work entirely: these are the lines that flood a log (row hover tracking).
+		return
+	end
 	local message, _, _, id, content, amount = ...
 	message = secretSanitization(message, "message")
 	id = secretSanitization(id, "id")

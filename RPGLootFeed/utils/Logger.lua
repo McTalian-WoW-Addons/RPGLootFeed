@@ -120,7 +120,7 @@ function Logger:addLogEntry(level, message, source, type, id, content, amount, i
 	end
 	table.insert(logTable, entry)
 	--[===[@non-alpha@
-	while #logTable > 100 do
+	while #logTable > G_RLF:GetLogMaxEntries() do
 		table.remove(logTable, 1)
 	end
 	--@end-non-alpha@]===]
