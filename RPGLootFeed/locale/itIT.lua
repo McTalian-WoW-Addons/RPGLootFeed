@@ -411,6 +411,7 @@ end
 -- L["Test Transmog Sound"] = "Test Transmog Sound"
 -- L["TestBetterThanEquippedSoundDesc"] = "Test the sound you have selected for items better than what you have equipped"
 -- L["TestLegendarySoundDesc"] = "Test the sound you have selected for Legendary items"
+-- L["TestMoneySoundDesc"] = "Test the sound you have selected for money loot"
 -- L["TestMountSoundDesc"] = "Test the sound you have selected for Mounts"
 -- L["TestTransmogSoundDesc"] = "Test the sound you have selected for Transmog items"
 -- L["Transmog Config"] = "Transmog Config"

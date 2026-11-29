@@ -186,6 +186,21 @@ function G_RLF.Money:BuildConfigArgs(frameId, order)
 						width = "double",
 						order = 5,
 					},
+					playMoneyLootSound = {
+						type = "execute",
+						name = CreateAtlasMarkup("common-icon-forwardarrow", 16, 16),
+						desc = G_RLF.L["TestMoneySoundDesc"],
+						func = function()
+							G_RLF.SoundService:PlaySound(fc().moneyLootSound)
+						end,
+						disabled = function()
+							return not fc().enabled
+								or not fc().overrideMoneyLootSound
+								or (fc().moneyLootSound or "") == ""
+						end,
+						width = 0.35,
+						order = 5.5,
+					},
 					moneyLootSound = {
 						type = "select",
 						name = G_RLF.L["Money Loot Sound"],
