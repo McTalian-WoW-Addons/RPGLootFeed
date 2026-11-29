@@ -84,6 +84,15 @@ G_RLF.WoWAPI.Experience = {
 -- without patching _G directly.
 ---@class RLF_WoWAPI_Money
 G_RLF.WoWAPI.Money = {
+	--- Does this client have the named event? Registering one it lacks throws.
+	---@param event string
+	---@return boolean
+	IsValidEvent = function(event)
+		if C_EventUtils and C_EventUtils.IsEventValid then
+			return C_EventUtils.IsEventValid(event) and true or false
+		end
+		return true
+	end,
 	GetCoinTextureString = function(amount)
 		return C_CurrencyInfo.GetCoinTextureString(amount)
 	end,

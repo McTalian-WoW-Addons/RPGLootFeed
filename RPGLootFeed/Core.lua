@@ -248,12 +248,9 @@ function RLF:PLAYER_ENTERING_WORLD(event, isLogin, isReload)
 		C_CVar.SetCVar("autoLootDefault", "1")
 	end
 	G_RLF.AuctionIntegrations:Init()
-	local moneyConfig = G_RLF.DbAccessor:AnyFeatureConfig("money") or {}
-	if moneyConfig.overrideMoneyLootSound then
-		MuteSoundFile(G_RLF.GameSounds.LOOT_SMALL_COIN)
-	else
-		UnmuteSoundFile(G_RLF.GameSounds.LOOT_SMALL_COIN)
-	end
+	-- The game's coin sound is muted only while looting now (see SoundService). Earlier versions
+	-- muted it for the whole session, and a muted file stays muted across /reload, so start clean.
+	G_RLF.SoundService:ReleaseMoneyLootMute()
 end
 
 local isOpen = false

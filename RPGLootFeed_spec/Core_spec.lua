@@ -37,6 +37,10 @@ describe("Core module", function()
 			ns.WoWAPI.ItemLoot.GetItemQualityColor = function()
 				return 1, 0.5, 0
 			end
+			ns.SoundService = {
+				SetMoneyLootGameSoundsMuted = function() end,
+				ReleaseMoneyLootMute = function() end,
+			}
 			RLF = assert(loadfile("RPGLootFeed/Core.lua"))("TestAddon", ns)
 		end)
 

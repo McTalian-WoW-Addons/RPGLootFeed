@@ -667,7 +667,7 @@ end
 -- L["OnlyShiftOnEnterDesc"] = "Only show the tooltip if Shift is held as you mouseover the item/currency."
 -- L["Outline"] = "Outline"
 -- L["Override Money Loot Sound"] = "Override Money Loot Sound"
--- L["OverrideMoneyLootSoundDesc"] = "If checked, use a custom sound for money loot."
+-- L["OverrideMoneyLootSoundDesc"] = "If checked, use a custom sound for money loot. The game's own coin sound is silenced only while a loot window is open, so other sounds that share it, such as the auction house, are left alone."
 -- L["Parentheses"] = "(Parentheses)"
 -- L["Party Loot"] = "Party Loot"
 -- L["Party Loot Config"] = "Party Loot Config"

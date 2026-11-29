@@ -272,6 +272,16 @@ G_RLF.WrapCharEnum = {
 ---@enum G_RLF.GameSounds
 G_RLF.GameSounds = {
 	LOOT_SMALL_COIN = 567428,
+	-- The game plays this one for larger amounts of money.
+	LOOT_LARGE_COIN = 567413,
+}
+
+--- Every sound the game can play when money is looted. The override has to silence all of
+--- them: muting only the small one leaves the large one audible for bigger amounts.
+---@type number[]
+G_RLF.MoneyLootGameSounds = {
+	G_RLF.GameSounds.LOOT_SMALL_COIN,
+	G_RLF.GameSounds.LOOT_LARGE_COIN,
 }
 
 ---@enum G_RLF.DefaultIcons

@@ -178,10 +178,9 @@ function G_RLF.Money:BuildConfigArgs(frameId, order)
 						end,
 						set = function(_, value)
 							fc().overrideMoneyLootSound = value
-							if value then
-								MuteSoundFile(G_RLF.GameSounds.LOOT_SMALL_COIN)
-							else
-								UnmuteSoundFile(G_RLF.GameSounds.LOOT_SMALL_COIN)
+							if not value then
+								-- Turned off in the middle of a loot: give the game's sound back now.
+								G_RLF.SoundService:ReleaseMoneyLootMute()
 							end
 						end,
 						width = "double",
@@ -203,9 +202,6 @@ function G_RLF.Money:BuildConfigArgs(frameId, order)
 						end,
 						set = function(_, value)
 							fc().moneyLootSound = value
-							if fc().overrideMoneyLootSound then
-								MuteSoundFile(G_RLF.GameSounds.LOOT_SMALL_COIN)
-							end
 						end,
 						disabled = function()
 							return not fc().enabled or not fc().overrideMoneyLootSound

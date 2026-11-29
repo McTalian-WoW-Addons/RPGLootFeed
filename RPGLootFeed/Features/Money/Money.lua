@@ -315,6 +315,13 @@ function Money:OnEnable()
 
 	self:RegisterEvent("PLAYER_MONEY")
 	self:RegisterEvent("PLAYER_ENTERING_WORLD")
+	-- The game's coin sound is muted only while a loot window is open (see SoundService).
+	self:RegisterEvent("LOOT_OPENED")
+	self:RegisterEvent("LOOT_CLOSED")
+	-- Fires before LOOT_OPENED, so the mute is in place before the sound; not on every client.
+	if self.moneyApi.IsValidEvent("LOOT_READY") then
+		self:RegisterEvent("LOOT_READY")
+	end
 	self.startingMoney = self.moneyApi.GetMoney()
 end
 
@@ -324,6 +331,38 @@ function Money:OnDisable()
 
 	self:UnregisterEvent("PLAYER_MONEY")
 	self:UnregisterEvent("PLAYER_ENTERING_WORLD")
+	self:UnregisterEvent("LOOT_OPENED")
+	self:UnregisterEvent("LOOT_CLOSED")
+	if self.moneyApi.IsValidEvent("LOOT_READY") then
+		self:UnregisterEvent("LOOT_READY")
+	end
+	-- Never leave the game's coin sound muted behind a disabled module.
+	self.soundService:ReleaseMoneyLootMute()
+end
+
+--- Is the money loot sound override on?
+---@return boolean
+local function overrideEnabled()
+	local moneyConfig = G_RLF.DbAccessor:AnyFeatureConfig("money") or {}
+	return moneyConfig.overrideMoneyLootSound and true or false
+end
+
+--- A loot window is opening: silence the game's coin sound so the override can replace it.
+function Money:LOOT_READY()
+	if overrideEnabled() then
+		self.soundService:BeginMoneyLootMute()
+	end
+end
+
+function Money:LOOT_OPENED()
+	if overrideEnabled() then
+		self.soundService:BeginMoneyLootMute()
+	end
+end
+
+--- The loot window closed: the game's coin sound comes back after a short tail.
+function Money:LOOT_CLOSED()
+	self.soundService:EndMoneyLootMute()
 end
 
 function Money:PLAYER_ENTERING_WORLD(eventName)
