@@ -92,7 +92,9 @@ function PartyLoot:BuildPayload(info, amount, unit)
 		end
 	end
 
-	local equipmentTypeText = info:GetEquipmentTypeText()
+	-- The text names what dropped. It is not judged for the viewer: "red, you cannot use it"
+	-- would read as a statement about the party member this row is about.
+	local equipmentTypeText = info:GetEquipmentTypeText(false)
 	if equipmentTypeText then
 		payload.secondaryText = payload.secondaryText .. equipmentTypeText
 	end

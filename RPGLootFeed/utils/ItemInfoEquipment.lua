@@ -191,7 +191,14 @@ end
 
 -- ── Equipment type text ──────────────────────────────────────────────────────
 
-function G_RLF.ItemInfo:GetEquipmentTypeText()
+--- The item's slot and weapon or armor type, such as " [Two-Hand - Staves]".
+---
+--- By default the text is colored for the player: red when they cannot use that type, white
+--- when they can. Pass `false` for loot that belongs to someone else (a party member's), where
+--- "can I use this" says nothing about the person the row is about; the text is plain white.
+---@param judgeForPlayer? boolean Defaults to true
+---@return string?
+function G_RLF.ItemInfo:GetEquipmentTypeText(judgeForPlayer)
 	if not self.itemEquipLoc or not self:IsEquippableItem() then
 		return nil
 	end
@@ -254,7 +261,7 @@ function G_RLF.ItemInfo:GetEquipmentTypeText()
 		)
 	end
 
-	if self:IsUnusableType() then
+	if judgeForPlayer ~= false and self:IsUnusableType() then
 		equipmentTypeText = string.format("%s%s|r", G_RLF:RGBAToHexFormat(1, 0, 0, 1), equipmentTypeText)
 	else
 		equipmentTypeText = string.format("%s%s|r", G_RLF:RGBAToHexFormat(1, 1, 1, 1), equipmentTypeText)
