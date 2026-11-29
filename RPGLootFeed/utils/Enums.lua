@@ -160,8 +160,42 @@ G_RLF.HighlightStyle = {
 	GLOW = "glow",
 	ICON_BORDER = "iconBorder",
 	ROW_TINT = "rowTint",
+	INDICATOR = "indicator",
 	NONE = "none",
 }
+
+--- Which corner of the row icon a corner indicator sits in. The top-left corner is not
+--- offered: it carries the item level on equippable items.
+---@enum G_RLF.HighlightCorner
+G_RLF.HighlightCorner = {
+	TOPRIGHT = "TOPRIGHT",
+	BOTTOMLEFT = "BOTTOMLEFT",
+	BOTTOMRIGHT = "BOTTOMRIGHT",
+}
+
+--- The atlas each highlight reason shows as a corner indicator. Every one is present on
+--- Retail, WoW Forever, Classic Era, TBC Anniversary and MoP Classic (checked against each
+--- build's atlas data); a row still falls back to the glow if a client reports one missing.
+---@type table<string, string>
+G_RLF.HighlightIndicatorAtlases = {
+	mounts = "hud-microbutton-mounts-up",
+	legendary = "questlegendary",
+	betterThanEquipped = "bags-greenarrow",
+	hasTertiaryOrSocket = "socket-prismatic-closed",
+	quest = "QuestNormal",
+	transmog = "transmog-icon-checkmark",
+}
+
+--- Indicator corner per item highlight reason. Returns a fresh table each call for AceDB
+--- defaults.
+---@return table<string, string>
+function G_RLF.DefaultItemHighlightCorners()
+	local corners = {}
+	for key in pairs(G_RLF.DefaultItemHighlightColors()) do
+		corners[key] = G_RLF.HighlightCorner.TOPRIGHT
+	end
+	return corners
+end
 
 --- Highlight style per item highlight reason (the itemHighlights keys). Returns a fresh
 --- table each call for AceDB defaults.

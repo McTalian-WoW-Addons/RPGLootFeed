@@ -649,6 +649,24 @@ local function testClientDependentFeatures()
 		end
 	end
 
+	runner:assertEqual(type(G_RLF.HighlightIndicatorAtlases), "table", "Highlight: HighlightIndicatorAtlases")
+	for key in pairs(G_RLF.DefaultItemHighlightColors()) do
+		local atlas = G_RLF.HighlightIndicatorAtlases[key]
+		runner:assertEqual(type(atlas) == "string", true, "Highlight: indicator atlas for " .. key)
+		if type(atlas) == "string" and C_Texture and C_Texture.GetAtlasInfo then
+			-- Only a client that can answer is asked; Classic Era cannot.
+			runner:assertEqual(
+				C_Texture.GetAtlasInfo(atlas) ~= nil,
+				true,
+				"Highlight: indicator atlas exists: " .. atlas
+			)
+		end
+		if mainItemCfg then
+			local corner = mainItemCfg.itemHighlightCorners and mainItemCfg.itemHighlightCorners[key]
+			runner:assertEqual(type(corner) == "string", true, "Highlight: itemHighlightCorners." .. key)
+		end
+	end
+
 	-- The options' quality slider is an AceGUI widget; create one the way AceConfig does.
 	local AceGUI = LibStub("AceGUI-3.0", true)
 	if AceGUI then

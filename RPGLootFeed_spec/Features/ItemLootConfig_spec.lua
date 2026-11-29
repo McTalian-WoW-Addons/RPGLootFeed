@@ -333,6 +333,64 @@ describe("ItemLootConfig module", function()
 		end
 	end)
 
+	describe("item highlight corners (issue #670)", function()
+		local highlightArgs, itemLootCfg
+
+		before_each(function()
+			itemLootCfg = {}
+			for k, v in pairs(ns.defaults.global.frames["**"].features.itemLoot) do
+				itemLootCfg[k] = v
+			end
+			itemLootCfg.enabled = true
+			ns.db = {
+				global = { frames = { [1] = { features = { itemLoot = itemLootCfg } } }, interactions = {} },
+			}
+			highlightArgs = ns.ItemLoot:BuildConfigArgs(1, 5).args.itemHighlights.args
+		end)
+
+		it("defaults every reason to the top-right corner", function()
+			for key in pairs(ns.DefaultItemHighlightColors()) do
+				assert.equal(ns.HighlightCorner.TOPRIGHT, itemLootCfg.itemHighlightCorners[key], key)
+			end
+		end)
+
+		it("has an atlas for every highlight reason", function()
+			for key in pairs(ns.DefaultItemHighlightColors()) do
+				assert.is_string(ns.HighlightIndicatorAtlases[key], key)
+			end
+		end)
+
+		it("never offers the top-left corner, which carries the item level", function()
+			local values = highlightArgs.highlightMountCorner.values()
+			assert.is_nil(values.TOPLEFT)
+			assert.is_not_nil(values.TOPRIGHT)
+		end)
+
+		for arg, key in pairs({
+			highlightMountCorner = "mounts",
+			highlightLegendaryCorner = "legendary",
+			highlightBetterThanEquippedCorner = "betterThanEquipped",
+			hasTertiaryOrSocketCorner = "hasTertiaryOrSocket",
+			highlightQuestCorner = "quest",
+			highlightTransmogCorner = "transmog",
+		}) do
+			it("has a corner dropdown for " .. key, function()
+				local option = highlightArgs[arg]
+				assert.equal("select", option.type)
+				option.set(nil, ns.HighlightCorner.BOTTOMLEFT)
+				assert.equal(ns.HighlightCorner.BOTTOMLEFT, itemLootCfg.itemHighlightCorners[key])
+				assert.equal(ns.HighlightCorner.BOTTOMLEFT, option.get())
+			end)
+
+			it("shows the " .. key .. " corner only for the indicator style", function()
+				itemLootCfg.itemHighlightStyles[key] = ns.HighlightStyle.GLOW
+				assert.is_true(highlightArgs[arg].hidden())
+				itemLootCfg.itemHighlightStyles[key] = ns.HighlightStyle.INDICATOR
+				assert.is_false(highlightArgs[arg].hidden())
+			end)
+		end
+	end)
+
 	describe("item type durations option (issue #415)", function()
 		local group, typeArgs, itemLootCfg
 

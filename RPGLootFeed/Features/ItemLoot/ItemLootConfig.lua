@@ -99,14 +99,31 @@ local highlightStyleSorting = {
 	G_RLF.HighlightStyle.GLOW,
 	G_RLF.HighlightStyle.ICON_BORDER,
 	G_RLF.HighlightStyle.ROW_TINT,
+	G_RLF.HighlightStyle.INDICATOR,
 	G_RLF.HighlightStyle.NONE,
 }
+
+--- Corners a corner indicator can sit in, in the order they are listed.
+local highlightCornerSorting = {
+	G_RLF.HighlightCorner.TOPRIGHT,
+	G_RLF.HighlightCorner.BOTTOMRIGHT,
+	G_RLF.HighlightCorner.BOTTOMLEFT,
+}
+
+local function highlightCornerValues()
+	return {
+		[G_RLF.HighlightCorner.TOPRIGHT] = G_RLF.L["Top Right"],
+		[G_RLF.HighlightCorner.BOTTOMRIGHT] = G_RLF.L["Bottom Right"],
+		[G_RLF.HighlightCorner.BOTTOMLEFT] = G_RLF.L["Bottom Left"],
+	}
+end
 
 local function highlightStyleValues()
 	return {
 		[G_RLF.HighlightStyle.GLOW] = G_RLF.L["Icon Glow"],
 		[G_RLF.HighlightStyle.ICON_BORDER] = G_RLF.L["Icon Border"],
 		[G_RLF.HighlightStyle.ROW_TINT] = G_RLF.L["Row Tint"],
+		[G_RLF.HighlightStyle.INDICATOR] = G_RLF.L["Corner Indicator"],
 		[G_RLF.HighlightStyle.NONE] = G_RLF.L["No Highlight"],
 	}
 end
@@ -994,6 +1011,27 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 								end,
 								order = 2.5,
 							},
+							highlightMountCorner = {
+								type = "select",
+								name = G_RLF.L["Indicator Corner"],
+								desc = G_RLF.L["IndicatorCornerDesc"],
+								width = "normal",
+								values = highlightCornerValues,
+								sorting = highlightCornerSorting,
+								hidden = function()
+									return fc().itemHighlightStyles.mounts ~= G_RLF.HighlightStyle.INDICATOR
+								end,
+								disabled = function()
+									return not fc().enabled or not fc().itemHighlights.mounts
+								end,
+								get = function()
+									return fc().itemHighlightCorners.mounts
+								end,
+								set = function(_, value)
+									fc().itemHighlightCorners.mounts = value
+								end,
+								order = 2.75,
+							},
 							highlightLegendary = {
 								type = "toggle",
 								name = G_RLF.L["Highlight Legendary Items"],
@@ -1040,6 +1078,27 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 									fc().itemHighlightStyles.legendary = value
 								end,
 								order = 4.5,
+							},
+							highlightLegendaryCorner = {
+								type = "select",
+								name = G_RLF.L["Indicator Corner"],
+								desc = G_RLF.L["IndicatorCornerDesc"],
+								width = "normal",
+								values = highlightCornerValues,
+								sorting = highlightCornerSorting,
+								hidden = function()
+									return fc().itemHighlightStyles.legendary ~= G_RLF.HighlightStyle.INDICATOR
+								end,
+								disabled = function()
+									return not fc().enabled or not fc().itemHighlights.legendary
+								end,
+								get = function()
+									return fc().itemHighlightCorners.legendary
+								end,
+								set = function(_, value)
+									fc().itemHighlightCorners.legendary = value
+								end,
+								order = 4.75,
 							},
 							highlightBetterThanEquipped = {
 								type = "toggle",
@@ -1088,6 +1147,27 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 								end,
 								order = 6.5,
 							},
+							highlightBetterThanEquippedCorner = {
+								type = "select",
+								name = G_RLF.L["Indicator Corner"],
+								desc = G_RLF.L["IndicatorCornerDesc"],
+								width = "normal",
+								values = highlightCornerValues,
+								sorting = highlightCornerSorting,
+								hidden = function()
+									return fc().itemHighlightStyles.betterThanEquipped ~= G_RLF.HighlightStyle.INDICATOR
+								end,
+								disabled = function()
+									return not fc().enabled or not fc().itemHighlights.betterThanEquipped
+								end,
+								get = function()
+									return fc().itemHighlightCorners.betterThanEquipped
+								end,
+								set = function(_, value)
+									fc().itemHighlightCorners.betterThanEquipped = value
+								end,
+								order = 6.75,
+							},
 							hasTertiaryOrSocket = {
 								type = "toggle",
 								name = G_RLF.L["Highlight Items with Tertiary Stats or Sockets"],
@@ -1134,6 +1214,28 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 									fc().itemHighlightStyles.hasTertiaryOrSocket = value
 								end,
 								order = 8.5,
+							},
+							hasTertiaryOrSocketCorner = {
+								type = "select",
+								name = G_RLF.L["Indicator Corner"],
+								desc = G_RLF.L["IndicatorCornerDesc"],
+								width = "normal",
+								values = highlightCornerValues,
+								sorting = highlightCornerSorting,
+								hidden = function()
+									return fc().itemHighlightStyles.hasTertiaryOrSocket
+										~= G_RLF.HighlightStyle.INDICATOR
+								end,
+								disabled = function()
+									return not fc().enabled or not fc().itemHighlights.hasTertiaryOrSocket
+								end,
+								get = function()
+									return fc().itemHighlightCorners.hasTertiaryOrSocket
+								end,
+								set = function(_, value)
+									fc().itemHighlightCorners.hasTertiaryOrSocket = value
+								end,
+								order = 8.75,
 							},
 							highlightQuest = {
 								type = "toggle",
@@ -1182,6 +1284,27 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 								end,
 								order = 10.5,
 							},
+							highlightQuestCorner = {
+								type = "select",
+								name = G_RLF.L["Indicator Corner"],
+								desc = G_RLF.L["IndicatorCornerDesc"],
+								width = "normal",
+								values = highlightCornerValues,
+								sorting = highlightCornerSorting,
+								hidden = function()
+									return fc().itemHighlightStyles.quest ~= G_RLF.HighlightStyle.INDICATOR
+								end,
+								disabled = function()
+									return not fc().enabled or not fc().itemHighlights.quest
+								end,
+								get = function()
+									return fc().itemHighlightCorners.quest
+								end,
+								set = function(_, value)
+									fc().itemHighlightCorners.quest = value
+								end,
+								order = 10.75,
+							},
 							highlightTransmog = {
 								type = "toggle",
 								name = G_RLF.L["Highlight New Transmog Items"],
@@ -1228,6 +1351,27 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 									fc().itemHighlightStyles.transmog = value
 								end,
 								order = 12.5,
+							},
+							highlightTransmogCorner = {
+								type = "select",
+								name = G_RLF.L["Indicator Corner"],
+								desc = G_RLF.L["IndicatorCornerDesc"],
+								width = "normal",
+								values = highlightCornerValues,
+								sorting = highlightCornerSorting,
+								hidden = function()
+									return fc().itemHighlightStyles.transmog ~= G_RLF.HighlightStyle.INDICATOR
+								end,
+								disabled = function()
+									return not fc().enabled or not fc().itemHighlights.transmog
+								end,
+								get = function()
+									return fc().itemHighlightCorners.transmog
+								end,
+								set = function(_, value)
+									fc().itemHighlightCorners.transmog = value
+								end,
+								order = 12.75,
 							},
 						},
 					},

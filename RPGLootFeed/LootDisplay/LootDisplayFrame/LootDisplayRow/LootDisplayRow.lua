@@ -16,6 +16,7 @@ local G_RLF = ns
 ---@field highlight boolean
 ---@field highlightColor? number[]
 ---@field highlightStyle? string
+---@field highlightIndicator? { atlas: string, corner: string }
 ---@field isHistoryMode boolean
 ---@field pendingElement table
 ---@field updatePending boolean
@@ -135,6 +136,7 @@ function LootDisplayRowMixin:Reset()
 	self.highlight = nil
 	self.highlightColor = nil
 	self.highlightStyle = nil
+	self.highlightIndicator = nil
 	self.isHistoryMode = false
 	self.isSampleRow = false
 	self.hasElementFadeOverride = false
@@ -525,6 +527,7 @@ function LootDisplayRowMixin:BootstrapFromElement(element)
 	self.highlight = highlight
 	self.highlightColor = element.highlightColor
 	self.highlightStyle = element.highlightStyle
+	self.highlightIndicator = element.highlightIndicator
 	RunNextFrame(function()
 		self:Enter()
 		self:UpdateItemCount()

@@ -395,6 +395,13 @@ function ItemLoot:BuildPayload(info, quantity, fromLink)
 	local highlight = highlightKey and true or false
 	local highlightColor = highlightKey and (itemConfig.itemHighlightColors or {})[highlightKey] or nil
 	local highlightStyle = highlightKey and (itemConfig.itemHighlightStyles or {})[highlightKey] or nil
+	local highlightIndicator = nil
+	if highlightStyle == G_RLF.HighlightStyle.INDICATOR then
+		highlightIndicator = {
+			atlas = G_RLF.HighlightIndicatorAtlases[highlightKey],
+			corner = (itemConfig.itemHighlightCorners or {})[highlightKey] or G_RLF.HighlightCorner.TOPRIGHT,
+		}
+	end
 	if highlight then
 		self:LogDebug("Highlighted because of " .. highlightKey, addonName, self.moduleName, key)
 	end
@@ -466,6 +473,7 @@ function ItemLoot:BuildPayload(info, quantity, fromLink)
 		highlight = highlight,
 		highlightColor = highlightColor,
 		highlightStyle = highlightStyle,
+		highlightIndicator = highlightIndicator,
 		sound = soundPath,
 		r = r,
 		g = g,
