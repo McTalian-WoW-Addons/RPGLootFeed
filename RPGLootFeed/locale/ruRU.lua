@@ -378,6 +378,7 @@ L["ShowTravelPointIconDesc"] = "Если включено, иконка очко
 --#endregion
 
 --#region 1.25.0
+-- L["TestMoneySoundDesc"] = "Test the sound you have selected for money loot"
 L["AtlasIconDescription"] = "Исходные данные ниже взяты из Atlas Texture, а не из путей к файлам. Вы можете использовать аддон TextureAtlasViewer для поиска действующих текстур Atlas. Размеры приведенных ниже иконок основаны на параметре размера вторичного шрифта. Пожалуйста, обратитесь ко мне, если размер иконки, который вы хотите, у вас не работает."
 L["Auction House Icon Texture"] = "Иконка аукциона из Atlas Texture"
 L["Auction Price then Vendor Price"] = "Цена на аукционе, затем у продавца"

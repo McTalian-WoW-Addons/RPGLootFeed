@@ -4,6 +4,7 @@ local busted = require("busted")
 local describe = busted.describe
 local it = busted.it
 local setup = busted.setup
+local before_each = busted.before_each
 
 -- Feature defaults (ns.defaults.global.frames["**"].features.money) are
 -- already covered end-to-end by RPGLootFeed_spec/config/ConfigOptions_spec.lua.
@@ -47,5 +48,59 @@ describe("MoneyConfig module", function()
 		assert.is_table(group.args.moneyOptions)
 		assert.is_table(group.args.moneyOptions.args.moneyTotalOptions)
 		assert.is_table(group.args.moneyOptions.args.moneyLootSound)
+	end)
+
+	describe("money loot sound test button", function()
+		local playMoneyLootSound, moneyCfg, played
+
+		before_each(function()
+			moneyCfg = {}
+			for k, v in pairs(ns.defaults.global.frames["**"].features.money) do
+				moneyCfg[k] = v
+			end
+			moneyCfg.enabled = true
+			moneyCfg.overrideMoneyLootSound = true
+			moneyCfg.moneyLootSound = "Interface\\AddOns\\RPGLootFeed\\Sounds\\Pickup_Gold_04.ogg"
+			ns.db = { global = { frames = { [1] = { features = { money = moneyCfg } } } } }
+			played = {}
+			ns.SoundService = {
+				PlaySound = function(_, path)
+					table.insert(played, path)
+					return true
+				end,
+			}
+			playMoneyLootSound = ns.Money:BuildConfigArgs(1, 4).args.moneyOptions.args.playMoneyLootSound
+		end)
+
+		it("is a button that plays the selected money sound", function()
+			assert.equal("execute", playMoneyLootSound.type)
+			playMoneyLootSound.func()
+			assert.same({ moneyCfg.moneyLootSound }, played)
+		end)
+
+		it("follows the override toggle on the same row, like the item sound buttons", function()
+			local args = ns.Money:BuildConfigArgs(1, 4).args.moneyOptions.args
+			assert.is_true(args.overrideMoneyLootSound.order < playMoneyLootSound.order)
+			assert.is_true(playMoneyLootSound.order < args.moneyLootSound.order)
+			assert.equal(0.35, playMoneyLootSound.width)
+		end)
+
+		it("is disabled when the override is off", function()
+			assert.is_false(playMoneyLootSound.disabled())
+			moneyCfg.overrideMoneyLootSound = false
+			assert.is_true(playMoneyLootSound.disabled())
+		end)
+
+		it("is disabled when no sound is chosen", function()
+			moneyCfg.moneyLootSound = ""
+			assert.is_true(playMoneyLootSound.disabled())
+			moneyCfg.moneyLootSound = nil
+			assert.is_true(playMoneyLootSound.disabled())
+		end)
+
+		it("is disabled when money is not enabled", function()
+			moneyCfg.enabled = false
+			assert.is_true(playMoneyLootSound.disabled())
+		end)
 	end)
 end)
