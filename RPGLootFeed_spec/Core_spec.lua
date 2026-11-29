@@ -31,6 +31,12 @@ describe("Core module", function()
 		before_each(function()
 			---@type test_G_RLF
 			ns = nsMocks:unitLoadedAfter(nsMocks.LoadSections.All)
+			-- In-game the adapters load before OnInitialize runs.
+			ns.WoWAPI = ns.WoWAPI or {}
+			ns.WoWAPI.ItemLoot = ns.WoWAPI.ItemLoot or {}
+			ns.WoWAPI.ItemLoot.GetItemQualityColor = function()
+				return 1, 0.5, 0
+			end
 			RLF = assert(loadfile("RPGLootFeed/Core.lua"))("TestAddon", ns)
 		end)
 
