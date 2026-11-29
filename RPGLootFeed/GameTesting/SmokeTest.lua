@@ -10,7 +10,7 @@ local C = LibStub("C_Everywhere")
 -- trunk-ignore-begin(no-invalid-prints/invalid-print)
 ---@type RLF_TestMode
 local TestMode = G_RLF.RLF:GetModule(G_RLF.SupportModule.TestMode) --[[@as RLF_TestMode]]
-local runner = G_RLF.GameTestRunner:new("Smoke Test", {
+local runner = LibStub("LibGameTest-1.0"):NewRunner("Smoke Test", {
 	printHeader = function(msg)
 		G_RLF:Print(msg)
 	end,
@@ -719,7 +719,7 @@ end
 
 --- The checks that need real items. Items are not cached at login, so ask for all of them,
 --- wait for them to load, then assert; this runs after the main smoke test and records its own result.
-local itemRunner = G_RLF.GameTestRunner:new("Smoke Test: Items", {
+local itemRunner = LibStub("LibGameTest-1.0"):NewRunner("Smoke Test: Items", {
 	printHeader = function(msg)
 		G_RLF:Print(msg)
 	end,
@@ -817,9 +817,6 @@ end
 
 --- Request the control items, wait until they have all loaded (or a timeout), then check.
 local function startItemControlChecks()
-	if not (Item and Item.CreateFromItemID) then
-		return
-	end
 	local questStartItemId
 	if G_RLF:IsRetail() and not G_RLF:IsForever() then
 		questStartItemId = UnitFactionGroup("player") == "Alliance" and 49644 or 49643
@@ -827,46 +824,25 @@ local function startItemControlChecks()
 		questStartItemId = UnitFactionGroup("player") == "Alliance" and 18423 or 18422
 	end
 	local typeControlIds = { 25, 35, 36, 37, 2092, 23201 }
-	local ids = { questStartItemId, 6948 }
-	for _, id in ipairs(typeControlIds) do
-		table.insert(ids, id)
-	end
 
-	-- The equipped items are checked too, so wait for those as well.
-	local itemLinks = {}
+	-- The control items, the Hearthstone and everything the character wears.
+	local items = { questStartItemId, 6948 }
+	for _, id in ipairs(typeControlIds) do
+		table.insert(items, id)
+	end
 	for slot = 1, 19 do
 		local equippedLink = G_RLF.WoWAPI.ItemLoot.GetInventoryItemLink("player", slot)
 		if equippedLink then
-			table.insert(itemLinks, equippedLink)
+			table.insert(items, equippedLink)
 		end
 	end
 
 	TestMode:BeginTestRun("Smoke Test: Items")
-	local pending, finished = #ids + #itemLinks, false
-	local function finish()
-		if finished then
-			return
-		end
-		finished = true
-		-- A tooltip can lag a moment behind the item data, so give it a beat.
-		C_Timer.After(1, function()
-			runItemControlChecks(questStartItemId, typeControlIds)
-		end)
-	end
-	local function onLoaded()
-		pending = pending - 1
-		if pending == 0 then
-			finish()
-		end
-	end
-	for _, id in ipairs(ids) do
-		Item:CreateFromItemID(id):ContinueOnItemLoad(onLoaded)
-	end
-	for _, link in ipairs(itemLinks) do
-		Item:CreateFromItemLink(link):ContinueOnItemLoad(onLoaded)
-	end
-	-- Items the realm does not have never load; do not wait for them forever.
-	C_Timer.After(10, finish)
+	-- Items the realm does not have never load, so the wait is bounded; a tooltip can lag
+	-- a moment behind the item data, so it settles for a second after the last one.
+	LibStub("LibGameTest-1.0"):WhenItemsLoaded(items, function()
+		runItemControlChecks(questStartItemId, typeControlIds)
+	end, { timeout = 10, settle = 1 })
 end
 
 function TestMode:SmokeTest()

@@ -19,4 +19,7 @@
   <Script file="Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua"/>
   <Script file="Libs\LibEasyMenu\LibEasyMenu.lua"/>
   <Include file="Libs\LibPixelPerfect-1.0\lib.xml"/>
+  <!--@alpha@-->
+  <Include file="Libs\LibGameTest-1.0\lib.xml"/>
+  <!--@end-alpha@-->
 </Ui>

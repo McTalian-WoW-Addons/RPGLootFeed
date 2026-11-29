@@ -8,7 +8,7 @@ local G_RLF = ns
 -- trunk-ignore-begin(no-invalid-prints/invalid-print)
 ---@type RLF_TestMode
 local TestMode = G_RLF.RLF:GetModule(G_RLF.SupportModule.TestMode) --[[@as RLF_TestMode]]
-local runner = G_RLF.GameTestRunner:new("Integration Test", {
+local runner = LibStub("LibGameTest-1.0"):NewRunner("Integration Test", {
 	printHeader = function(msg)
 		G_RLF:Print(msg)
 	end,
