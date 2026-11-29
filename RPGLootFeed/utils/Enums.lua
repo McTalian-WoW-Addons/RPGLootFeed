@@ -153,6 +153,27 @@ function G_RLF.DefaultItemHighlightColors()
 	}
 end
 
+--- How a highlighted row shows its highlight reason. GLOW is the animated icon glow
+--- every highlight used before styles existed, so it is the default for every reason.
+---@enum G_RLF.HighlightStyle
+G_RLF.HighlightStyle = {
+	GLOW = "glow",
+	ICON_BORDER = "iconBorder",
+	ROW_TINT = "rowTint",
+	NONE = "none",
+}
+
+--- Highlight style per item highlight reason (the itemHighlights keys). Returns a fresh
+--- table each call for AceDB defaults.
+---@return table<string, string>
+function G_RLF.DefaultItemHighlightStyles()
+	local styles = {}
+	for key in pairs(G_RLF.DefaultItemHighlightColors()) do
+		styles[key] = G_RLF.HighlightStyle.GLOW
+	end
+	return styles
+end
+
 ---@enum G_RLF.BlizzModule
 G_RLF.BlizzModule = {
 	BossBanner = "BossBanner",

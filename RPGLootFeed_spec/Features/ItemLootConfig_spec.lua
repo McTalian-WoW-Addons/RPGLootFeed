@@ -282,6 +282,57 @@ describe("ItemLootConfig module", function()
 		end
 	end)
 
+	describe("item highlight styles (issue #670)", function()
+		local highlightArgs, itemLootCfg
+
+		before_each(function()
+			itemLootCfg = {}
+			for k, v in pairs(ns.defaults.global.frames["**"].features.itemLoot) do
+				itemLootCfg[k] = v
+			end
+			itemLootCfg.enabled = true
+			ns.db = {
+				global = { frames = { [1] = { features = { itemLoot = itemLootCfg } } }, interactions = {} },
+			}
+			highlightArgs = ns.ItemLoot:BuildConfigArgs(1, 5).args.itemHighlights.args
+		end)
+
+		it("defaults every reason to the icon glow, so nothing changes for existing profiles", function()
+			for key in pairs(ns.DefaultItemHighlightColors()) do
+				assert.equal(ns.HighlightStyle.GLOW, itemLootCfg.itemHighlightStyles[key], key)
+			end
+		end)
+
+		for arg, key in pairs({
+			highlightMountStyle = "mounts",
+			highlightLegendaryStyle = "legendary",
+			highlightBetterThanEquippedStyle = "betterThanEquipped",
+			hasTertiaryOrSocketStyle = "hasTertiaryOrSocket",
+			highlightQuestStyle = "quest",
+			highlightTransmogStyle = "transmog",
+		}) do
+			it("has a style dropdown for " .. key, function()
+				local option = highlightArgs[arg]
+				assert.is_table(option)
+				assert.equal("select", option.type)
+				for _, style in pairs(ns.HighlightStyle) do
+					assert.is_not_nil(option.values()[style], style .. " has no label")
+				end
+
+				option.set(nil, ns.HighlightStyle.ROW_TINT)
+				assert.equal(ns.HighlightStyle.ROW_TINT, itemLootCfg.itemHighlightStyles[key])
+				assert.equal(ns.HighlightStyle.ROW_TINT, option.get())
+			end)
+
+			it("disables the " .. key .. " style while its highlight is off", function()
+				itemLootCfg.itemHighlights[key] = true
+				assert.is_false(highlightArgs[arg].disabled())
+				itemLootCfg.itemHighlights[key] = false
+				assert.is_true(highlightArgs[arg].disabled())
+			end)
+		end
+	end)
+
 	describe("item type durations option (issue #415)", function()
 		local group, typeArgs, itemLootCfg
 

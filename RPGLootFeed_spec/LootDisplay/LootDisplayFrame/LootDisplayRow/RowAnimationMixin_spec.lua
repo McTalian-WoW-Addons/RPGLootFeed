@@ -242,6 +242,29 @@ describe("RLF_RowAnimationMixin shift animation", function()
 			assert.stub(glow.SetDesaturated).was.called_with(glow, false)
 			assert.stub(glow.SetVertexColor).was.called_with(glow, 1, 1, 1)
 		end)
+
+		it("shows no glow for the None style", function()
+			row.highlightStyle = "none"
+			stub(row, "ApplyStaticHighlight")
+
+			row:HighlightIcon()
+
+			assert.stub(glow.Show).was_not.called()
+			assert.stub(row.glowAnimationGroup.Play).was_not.called()
+			assert.stub(row.ApplyStaticHighlight).was_not.called()
+		end)
+
+		it("hands the tint and border styles to ApplyStaticHighlight instead of the glow", function()
+			row.highlightStyle = "rowTint"
+			row.highlightColor = { 1, 0, 0 }
+			stub(row, "ApplyStaticHighlight")
+
+			row:HighlightIcon()
+
+			assert.stub(row.ApplyStaticHighlight).was.called_with(row, "rowTint", row.highlightColor)
+			assert.stub(glow.Show).was_not.called()
+			assert.stub(row.glowAnimationGroup.Play).was_not.called()
+		end)
 	end)
 
 	-- ── StyleShiftAnimation ───────────────────────────────────────────────

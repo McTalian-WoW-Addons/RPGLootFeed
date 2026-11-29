@@ -172,6 +172,47 @@ function TestMode:FireTestRows()
 	fireTestRow(1)
 end
 
+--- Rows the "RLF Styles" button fires: one per highlight style, each in a reason's own
+--- color, so the styles and colors can be compared on screen.
+local STYLE_ROWS = {
+	{ style = "glow", reason = "mounts" },
+	{ style = "iconBorder", reason = "legendary" },
+	{ style = "rowTint", reason = "betterThanEquipped" },
+	{ style = "iconBorder", reason = "quest" },
+	{ style = "rowTint", reason = "hasTertiaryOrSocket" },
+	{ style = "none", reason = "transmog" },
+}
+
+--- Fire a highlighted row for each of the STYLE_ROWS, using the main frame's configured
+--- reason colors.
+function TestMode:FireStyleRows()
+	TestMode:BeginTestRun("Debug Styles")
+	local emit = emitter("Debug Styles")
+	local itemApi = G_RLF.WoWAPI.ItemLoot
+	local itemModule = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot) --[[@as RLF_ItemLoot]]
+	local itemConfig = G_RLF.db.global.frames[G_RLF.Frames.MAIN].features.itemLoot
+	local itemId = 25
+	Item:CreateFromItemID(itemId):ContinueOnItemLoad(function()
+		local info = G_RLF.ItemInfo:new(itemId, itemApi.GetItemInfo("item:" .. itemId))
+		if not info then
+			emit("could not load the test item") -- nocheck
+			return
+		end
+		for index, spec in ipairs(STYLE_ROWS) do
+			local payload = itemModule:BuildPayload(info, 1)
+			if payload then
+				payload.highlight = true
+				payload.highlightStyle = spec.style
+				payload.highlightColor = itemConfig.itemHighlightColors[spec.reason]
+				payload.key = tostring(payload.key) .. "#debugstyle" .. index
+				emit(index .. ". " .. spec.style .. " in the " .. spec.reason .. " color") -- nocheck
+				G_RLF.LootElementBase:fromPayload(payload):Show(info.itemName, info.itemQuality)
+			end
+		end
+		emit("Style rows done") -- nocheck
+	end)
+end
+
 --- How many local units one physical pixel is for a region. Coordinates and sizes are in
 --- the region's own scaled units, so the global pixel-to-UI-unit factor has to be divided
 --- by the region's effective scale.
@@ -308,6 +349,12 @@ local buttons = LibStub("LibGameTest-1.0"):NewDebugButtons({
 		"RLF Rows",
 		function()
 			TestMode:FireTestRows()
+		end,
+	},
+	{
+		"RLF Styles",
+		function()
+			TestMode:FireStyleRows()
 		end,
 	},
 	{

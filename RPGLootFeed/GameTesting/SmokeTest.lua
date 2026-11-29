@@ -637,6 +637,18 @@ local function testClientDependentFeatures()
 		end
 	end
 
+	runner:assertEqual(type(G_RLF.DefaultItemHighlightStyles), "function", "Highlight: DefaultItemHighlightStyles")
+	if mainItemCfg then
+		for key in pairs(G_RLF.DefaultItemHighlightStyles()) do
+			local style = mainItemCfg.itemHighlightStyles and mainItemCfg.itemHighlightStyles[key]
+			runner:assertEqual(
+				type(style) == "string" and style ~= "",
+				true,
+				"Highlight: itemHighlightStyles." .. key .. " in the main frame's DB"
+			)
+		end
+	end
+
 	-- Item type names for the duration overrides.
 	for _, classID in ipairs({ 0, 2, 4 }) do
 		runner:assertEqual(
