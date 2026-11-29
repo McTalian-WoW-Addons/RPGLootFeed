@@ -418,6 +418,33 @@ describe("ItemInfoEquipment", function()
 			local mace = makeItem(Enum.ItemClass.Weapon, 4, "INVTYPE_WEAPON")
 			assert.matches("|cFFFF0000", mace:GetEquipmentTypeText())
 		end)
+
+		it("stays plain white for someone else's loot, even for a type the player cannot use", function()
+			_G["INVTYPE_WEAPON"] = "One-Hand"
+			ns.WoWAPI.ItemLoot.ItemTypeUnusable = function()
+				return true
+			end
+			ns.RGBAToHexFormat = function(_, r, g)
+				return r == 1 and g == 0 and "|cFFFF0000" or "|cFFFFFFFF"
+			end
+			local mace = makeItem(Enum.ItemClass.Weapon, 4, "INVTYPE_WEAPON")
+			local text = mace:GetEquipmentTypeText(false)
+			assert.matches("|cFFFFFFFF", text)
+			assert.is_nil(text:find("|cFFFF0000", 1, true))
+			assert.matches("%[", text)
+		end)
+
+		it("still judges for the player when no argument is given", function()
+			_G["INVTYPE_WEAPON"] = "One-Hand"
+			ns.WoWAPI.ItemLoot.ItemTypeUnusable = function()
+				return false
+			end
+			ns.RGBAToHexFormat = function(_, r, g)
+				return r == 1 and g == 0 and "|cFFFF0000" or "|cFFFFFFFF"
+			end
+			local sword = makeItem(Enum.ItemClass.Weapon, 7, "INVTYPE_WEAPON")
+			assert.matches("|cFFFFFFFF", sword:GetEquipmentTypeText())
+		end)
 	end)
 
 	describe("IsEligibleEquipment (Classic pre-Cata)", function()

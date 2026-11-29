@@ -319,6 +319,28 @@ describe("PartyLoot Module", function()
 
 	-- ── Quality gating moved to the per-frame filter ─────────────────────────
 
+	describe("equipment type text on a party row", function()
+		it("asks for the text unjudged, so it does not say whether the viewer can use the item", function()
+			PartyLoot:OnInitialize()
+			local asked
+			local info = {
+				itemId = 33333,
+				itemName = "Rough Wooden Staff",
+				itemQuality = 1,
+				itemTexture = 1,
+				itemLink = "|cFFFFFFFF|Hitem:33333|h[Rough Wooden Staff]|h|r",
+				keystoneInfo = nil,
+				GetEquipmentTypeText = function(_, judgeForPlayer)
+					asked = judgeForPlayer
+					return " [Staves]"
+				end,
+			}
+			local payload = PartyLoot:BuildPayload(info, 1, "party1")
+			assert.is_false(asked)
+			assert.matches("%[Staves%]", payload.secondaryText)
+		end)
+	end)
+
 	describe("crafting material flag on the payload (issue #431)", function()
 		local function payloadFor(overrides)
 			local info = {
