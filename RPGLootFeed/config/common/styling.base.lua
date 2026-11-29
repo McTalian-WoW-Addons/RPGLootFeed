@@ -23,6 +23,8 @@ local StylingBase = {}
 ---@class RLF_ConfigStyling
 StylingBase.defaultDb = {
 	enabledSecondaryRowText = false,
+	--- Put the secondary text on the primary line, after the item name, instead of below it.
+	secondaryRowTextInline = false,
 	textAlignment = "LEFT",
 	growUp = true,
 	rowBackgroundType = G_RLF.RowBackground.GRADIENT,
@@ -117,6 +119,9 @@ end
 ---@field SetEnableIconQualityBorder fun(info: any, value: boolean)
 ---@field GetEnabledSecondaryRowText fun(): boolean
 ---@field SetEnabledSecondaryRowText fun(info: any, value: boolean)
+---@field GetSecondaryRowTextInline fun(): boolean
+---@field SetSecondaryRowTextInline fun(info: any, value: boolean)
+---@field IsSecondaryRowTextInlineDisabled fun(): boolean
 ---@field GetEnableTopLeftIconText fun(): boolean
 ---@field SetEnableTopLeftIconText fun(info: any, value: boolean)
 ---@field IsTopLeftIconTextDisabled fun(): boolean
@@ -508,6 +513,19 @@ function StylingBase.CreateEnableIconQualityBorderToggle()
 end
 
 ---@private
+function StylingBase.CreateSecondaryRowTextInlineToggle()
+	return G_RLF.ConfigCommon.CreateToggle({
+		name = G_RLF.L["Secondary Text on the Same Line"],
+		desc = G_RLF.L["SecondaryRowTextInlineDesc"],
+		get = "GetSecondaryRowTextInline",
+		set = "SetSecondaryRowTextInline",
+		disabled = "IsSecondaryRowTextInlineDisabled",
+		width = "double",
+		order = 2.6,
+	})
+end
+
+---@private
 function StylingBase.CreateEnableSecondaryRowTextToggle()
 	return G_RLF.ConfigCommon.CreateToggle({
 		name = G_RLF.L["Enable Secondary Row Text"],
@@ -822,6 +840,7 @@ function StylingBase.CreateCustomFontsGroup()
 	group.args.font = StylingBase.CreateFontFaceSelect()
 	group.args.fontSize = StylingBase.CreatePrimaryFontSizeRange()
 	group.args.enableSecondaryRowText = StylingBase.CreateEnableSecondaryRowTextToggle()
+	group.args.secondaryRowTextInline = StylingBase.CreateSecondaryRowTextInlineToggle()
 	group.args.secondaryFontSize = StylingBase.CreateSecondaryFontSizeRange()
 	group.args.fontFlags = StylingBase.CreateFontFlagsMultiSelect()
 	group.args.disableSlug = StylingBase.CreateDisableSlugToggle()

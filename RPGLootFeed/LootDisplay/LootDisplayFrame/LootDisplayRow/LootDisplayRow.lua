@@ -206,6 +206,9 @@ function LootDisplayRowMixin:Reset()
 	self._secondaryR, self._secondaryG, self._secondaryB, self._secondaryA = nil, nil, nil, nil
 	self.SecondaryText:Hide()
 	self.SecondaryLineLayout:Hide()
+	-- The next row to use this frame may want the secondary text somewhere else; forget
+	-- how it was laid out so the layout is rebuilt rather than inherited.
+	self.cachedSecondaryInline = nil
 	self.AmountText:SetText(nil)
 	self.AmountText:Hide()
 	self.ItemCountText:SetText(nil)

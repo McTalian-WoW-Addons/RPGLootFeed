@@ -649,6 +649,14 @@ local function testClientDependentFeatures()
 		end
 	end
 
+	local mainStyling = frames and frames[G_RLF.Frames.MAIN] and frames[G_RLF.Frames.MAIN].styling
+	if mainStyling then
+		runner:assertEqual(
+			type(mainStyling.secondaryRowTextInline),
+			"boolean",
+			"SecondaryText: styling.secondaryRowTextInline in the main frame's DB"
+		)
+	end
 	runner:assertEqual(type(G_RLF.HighlightIndicatorAtlases), "table", "Highlight: HighlightIndicatorAtlases")
 	for key in pairs(G_RLF.DefaultItemHighlightColors()) do
 		local atlas = G_RLF.HighlightIndicatorAtlases[key]

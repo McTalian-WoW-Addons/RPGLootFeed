@@ -430,6 +430,8 @@ L["ShowMoneyIconDesc"] = "如果勾选，在拾取信息流中的金钱数额旁
 --#endregion
 
 --#region 1.0.0 - 1.22.0
+-- L["Secondary Text on the Same Line"] = "Secondary Text on the Same Line"
+-- L["SecondaryRowTextInlineDesc"] = "Show the secondary text on the same line as the item name, after it, instead of on a second line below. A long item name is shortened last: the secondary text gives way first, and disappears if there is no room. Loot roll rows always use two lines."
 L["Abbreviate Total"] = "缩写总计"
 L["AbbreviateTotalDesc"] = "缩写拾取通报中的金币总额 (金币超过1000时)"
 L["About"] = "关于"

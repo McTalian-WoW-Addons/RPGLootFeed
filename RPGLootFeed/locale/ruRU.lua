@@ -431,6 +431,8 @@ L["ShowMoneyIconDesc"] = "Показывать иконку перед сумм�
 --#region 1.0.0 - 1.22.0
 -- L["Ignore Item IDs"] = "Ignore Item IDs"
 -- L["IgnoreItemIDsDesc"] = "Enter a comma-separated list of item IDs to ignore in the Party Loot Feed"
+-- L["Secondary Text on the Same Line"] = "Secondary Text on the Same Line"
+-- L["SecondaryRowTextInlineDesc"] = "Show the secondary text on the same line as the item name, after it, instead of on a second line below. A long item name is shortened last: the secondary text gives way first, and disappears if there is no room. Loot roll rows always use two lines."
 L["Abbreviate Total"] = "Сокращать общее количество"
 L["AbbreviateTotalDesc"] = "Сокращать общее количество денег в ленте добычи (для золота свыше 1000)"
 L["About"] = "О аддоне"

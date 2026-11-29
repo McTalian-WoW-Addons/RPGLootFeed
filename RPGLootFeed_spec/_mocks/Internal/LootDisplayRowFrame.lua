@@ -59,6 +59,9 @@ local FONT = {
 	"SetWordWrap",
 	"SetWidth",
 	"IsShown",
+	"SetParent",
+	"GetParent",
+	"GetFont",
 }
 
 --- Creates a mock FontString element with layout + font stubs.
@@ -68,6 +71,7 @@ local function mockFontString()
 	local fs = {}
 	stubMethods(fs, LAYOUT)
 	stubMethods(fs, FONT)
+	fs.GetFont.returns("Fonts\\FRIZQT__.TTF", 12, "")
 	fs.GetStringWidth:returns(100)
 	fs.GetStringHeight:returns(20)
 	fs.GetUnboundedStringWidth = function()
