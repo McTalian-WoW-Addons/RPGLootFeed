@@ -3,16 +3,19 @@ Generate the hidden currencies table from the game's own data.
 
 Currencies the client files under the "Hidden" CurrencyCategory (ID 142) are the
 ones Blizzard keeps out of the currency UI -- tracking/bookkeeping currencies
-that should not produce loot feed rows. This reads the retail CurrencyTypes
-table from wago.tools and emits every currency in that category as a Lua table
-with the currency ID as key and "true" as value. The currency name is included
+that should not produce loot feed rows. This reads the CurrencyTypes table of
+the latest live Retail and WoW Forever builds from wago.tools and emits every
+currency in that category, from either product, as one Lua table with the
+currency ID as key and "true" as value. The currency name is included
 as a comment on each line for reference. The keys are sorted in descending
 order so the highest IDs (i.e. likely most current/recent) are at the top.
 
 Currencies in `ignored_currencies` are emitted as "false": they are filed under
 Hidden but should still appear in the feed.
 
-Retail only. Other flavors are tracked separately.
+Classic Era, TBC Anniversary and MoP Classic have no Hidden category and are
+not read. The two products' IDs do not overlap today; if an ID ever appears in
+both with different names the script fails rather than picking one.
 
 Usage:
     uv run .scripts/get_hidden_currencies.py [path/to/HiddenCurrencies.lua]
@@ -21,19 +24,20 @@ With a path, the content between the START/END_GENERATED_CONTENT markers in that
 file is replaced; without one, the table is printed to stdout.
 """
 
-import csv
-import io
 import sys
 from dataclasses import dataclass
 from typing import Dict, List
 
-from wago_lookup import BASE, _fetch
+from wago_lookup import builds, db2
 
 HIDDEN_CATEGORY_ID = 142  # CurrencyCategory "Hidden"
-CURRENCY_TYPES_URL = f"{BASE}/db2/CurrencyTypes/csv"
-# CurrencyCategory 142 held 534 currencies when this was written. A result far
-# below that means a truncated or error response, not a real change in the data.
-MIN_HIDDEN_CURRENCIES = 400
+# wago product -> minimum Hidden currencies expected. Retail held 534 and
+# Forever 4 when this was written. A result below the floor means a truncated or
+# error response (or a changed category ID), not a real change in the data.
+PRODUCTS: Dict[str, int] = {
+    "wow": 400,  # Retail
+    "wowf": 1,  # WoW Forever
+}
 REQUIRED_COLUMNS = ("ID", "Name_lang", "CategoryID")
 
 
@@ -72,17 +76,18 @@ ignored_currencies = [
 ]
 
 
-def parse_hidden_currencies(raw: bytes) -> Dict[int, HiddenCurrency]:
-    reader = csv.DictReader(io.StringIO(raw.decode("utf-8")))
-    missing = [c for c in REQUIRED_COLUMNS if c not in (reader.fieldnames or [])]
+def parse_hidden_currencies(
+    rows: List[Dict[str, str]], product: str, min_count: int
+) -> Dict[int, HiddenCurrency]:
+    missing = [c for c in REQUIRED_COLUMNS if not rows or c not in rows[0]]
     if missing:
         raise RuntimeError(
-            f"CurrencyTypes CSV is missing columns {missing}; "
-            f"got {reader.fieldnames!r} -- the response is not the expected table"
+            f"{product}: CurrencyTypes is missing columns {missing} -- "
+            "the response is not the expected table"
         )
 
     hidden_currencies: Dict[int, HiddenCurrency] = {}
-    for row in reader:
+    for row in rows:
         if int(row["CategoryID"]) != HIDDEN_CATEGORY_ID:
             continue
         currency_id = int(row["ID"])
@@ -92,17 +97,43 @@ def parse_hidden_currencies(raw: bytes) -> Dict[int, HiddenCurrency]:
             value=currency_id not in ignored_currencies,
         )
 
-    if len(hidden_currencies) < MIN_HIDDEN_CURRENCIES:
+    if len(hidden_currencies) < min_count:
         raise RuntimeError(
-            f"Only {len(hidden_currencies)} currencies in category {HIDDEN_CATEGORY_ID}, "
-            f"expected at least {MIN_HIDDEN_CURRENCIES} -- the response looks truncated, "
-            "or the Hidden category ID changed"
+            f"{product}: only {len(hidden_currencies)} currencies in category "
+            f"{HIDDEN_CATEGORY_ID}, expected at least {min_count} -- the response "
+            "looks truncated, or the Hidden category ID changed"
         )
     return hidden_currencies
 
 
+def merge_hidden_currencies(
+    per_product: Dict[str, Dict[int, HiddenCurrency]],
+) -> Dict[int, HiddenCurrency]:
+    merged: Dict[int, HiddenCurrency] = {}
+    owner: Dict[int, str] = {}
+    for product, currencies in per_product.items():
+        for currency_id, entry in currencies.items():
+            existing = merged.get(currency_id)
+            if existing is not None and existing.name != entry.name:
+                raise RuntimeError(
+                    f"currency {currency_id} is hidden in both {owner[currency_id]} "
+                    f"({existing.name!r}) and {product} ({entry.name!r}); resolve the "
+                    "collision by hand before generating"
+                )
+            merged.setdefault(currency_id, entry)
+            owner.setdefault(currency_id, product)
+    return merged
+
+
 def get_hidden_currencies() -> Dict[int, HiddenCurrency]:
-    return parse_hidden_currencies(_fetch(CURRENCY_TYPES_URL))
+    latest = builds()
+    per_product: Dict[str, Dict[int, HiddenCurrency]] = {}
+    for product, min_count in PRODUCTS.items():
+        if product not in latest:
+            raise RuntimeError(f"wago has no build for product {product!r}")
+        rows = db2("CurrencyTypes", latest[product])
+        per_product[product] = parse_hidden_currencies(rows, product, min_count)
+    return merge_hidden_currencies(per_product)
 
 
 def render_lua(hidden_currencies: Dict[int, HiddenCurrency]) -> str:
