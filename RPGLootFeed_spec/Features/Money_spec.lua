@@ -10,6 +10,7 @@ local stub = busted.stub
 
 describe("Money", function()
 	local _ = match._
+	local muteCalls
 	---@type RLF_Money, table
 	local Money, ns, sendMessageSpy, logWarnSpy
 
@@ -98,6 +99,9 @@ describe("Money", function()
 		ns.DI:Register("ItemQualEnum", ns.ItemQualEnum)
 		ns.DI:Register("TextTemplateEngine", ns.TextTemplateEngine)
 		ns.DI:Register("WoWAPI.Money", {
+			IsValidEvent = function()
+				return true
+			end,
 			GetCoinTextureString = function(amount)
 				local gold = math.floor(amount / 10000)
 				local silver = math.floor((amount % 10000) / 100)
@@ -112,6 +116,9 @@ describe("Money", function()
 			PlaySound = function()
 				return true
 			end,
+			BeginMoneyLootMute = function() end,
+			EndMoneyLootMute = function() end,
+			ReleaseMoneyLootMute = function() end,
 		})
 
 		-- Mock FeatureBase – returns a minimal stub module so Money tests
@@ -169,6 +176,9 @@ describe("Money", function()
 
 		-- Override DI-resolved mocks for full test isolation per test run.
 		Money.moneyApi = {
+			IsValidEvent = function()
+				return true
+			end,
 			GetCoinTextureString = function(amount)
 				local gold = math.floor(amount / 10000)
 				local silver = math.floor((amount % 10000) / 100)
@@ -188,9 +198,19 @@ describe("Money", function()
 				return "c"
 			end,
 		}
+		muteCalls = {}
 		Money.soundService = {
 			PlaySound = function()
 				return true
+			end,
+			BeginMoneyLootMute = function()
+				table.insert(muteCalls, "begin")
+			end,
+			EndMoneyLootMute = function()
+				table.insert(muteCalls, "end")
+			end,
+			ReleaseMoneyLootMute = function()
+				table.insert(muteCalls, "release")
 			end,
 		}
 	end)
@@ -564,6 +584,60 @@ describe("Money", function()
 			-- Force an error by making textFn call into bad elementData.
 			-- We can't easily reach inside the closure, so verify the element has a valid textFn first.
 			assert.is_function(element.textFn)
+		end)
+	end)
+
+	describe("muting the game's coin sound while looting", function()
+		before_each(function()
+			ns.db.global.money.overrideMoneyLootSound = true
+		end)
+
+		it("mutes when a loot window is about to open and when it opens", function()
+			Money:LOOT_READY()
+			Money:LOOT_OPENED()
+			assert.same({ "begin", "begin" }, muteCalls)
+		end)
+
+		it("does not touch the game's sound when the override is off", function()
+			ns.db.global.money.overrideMoneyLootSound = false
+			Money:LOOT_READY()
+			Money:LOOT_OPENED()
+			assert.same({}, muteCalls)
+		end)
+
+		it("gives the sound back (after its tail) when the loot window closes", function()
+			Money:LOOT_CLOSED()
+			assert.same({ "end" }, muteCalls)
+		end)
+
+		it("releases the mute when the module is disabled", function()
+			Money:OnEnable()
+			Money:OnDisable()
+			assert.same({ "release" }, muteCalls)
+		end)
+
+		it("listens for the loot window events when enabled", function()
+			local registered = {}
+			Money.RegisterEvent = function(_, event)
+				registered[event] = true
+			end
+			Money:OnEnable()
+			assert.is_true(registered.LOOT_OPENED)
+			assert.is_true(registered.LOOT_CLOSED)
+			assert.is_true(registered.LOOT_READY)
+		end)
+
+		it("skips LOOT_READY on a client that does not have it", function()
+			local registered = {}
+			Money.RegisterEvent = function(_, event)
+				registered[event] = true
+			end
+			Money.moneyApi.IsValidEvent = function(event)
+				return event ~= "LOOT_READY"
+			end
+			Money:OnEnable()
+			assert.is_nil(registered.LOOT_READY)
+			assert.is_true(registered.LOOT_OPENED)
 		end)
 	end)
 
