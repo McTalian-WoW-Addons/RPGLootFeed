@@ -530,6 +530,13 @@ G_RLF.WoWAPI.LootRolls = {
 		end
 		return true
 	end,
+	--- Does this client ship the named atlas? Classic Era has neither the loot roll button
+	--- atlases nor C_Texture.GetAtlasInfo, so it reports false there.
+	---@param atlas string
+	---@return boolean
+	HasAtlas = function(atlas)
+		return C_Texture ~= nil and C_Texture.GetAtlasInfo ~= nil and C_Texture.GetAtlasInfo(atlas) ~= nil
+	end,
 	GetLootRollItemInfo = function(rollID)
 		return GetLootRollItemInfo(rollID)
 	end,

@@ -69,6 +69,9 @@ describe("RLF_LootRollRowMixin", function()
 				GetLootRollTimeLeft = function()
 					return nil
 				end,
+				HasAtlas = function()
+					return true
+				end,
 			},
 		}
 
@@ -1322,6 +1325,48 @@ describe("RLF_LootRollRowMixin", function()
 			assert.stub(row.ItemCountText.Hide).was.called(1)
 			assert.is_nil(row._rollTimerFrame)
 			assert.stub(row.ResetTimerBar).was.called(1)
+		end)
+	end)
+
+	describe("_ResolveButtonArt", function()
+		local function applied(art, state)
+			local tex = {
+				SetAtlas = spy.new(function() end),
+				SetTexture = spy.new(function() end),
+			}
+			art.apply(tex, state)
+			return tex
+		end
+
+		it("uses the atlas when the client has it", function()
+			_G.TextureKitConstants = { IgnoreAtlasSize = true }
+			ns.WoWAPI.LootRolls.HasAtlas = function(name)
+				return name == "lootroll-toast-icon-need-up"
+			end
+			local tex = applied(row:_ResolveButtonArt(_G.LOOT_ROLL_TYPE_NEED), "down")
+			assert.spy(tex.SetAtlas).was.called_with(tex, "lootroll-toast-icon-need-down", match._)
+			assert.spy(tex.SetTexture).was_not.called()
+		end)
+
+		it("falls back to the classic textures when the atlas is missing (Classic Era)", function()
+			ns.WoWAPI.LootRolls.HasAtlas = function()
+				return false
+			end
+			local need = applied(row:_ResolveButtonArt(_G.LOOT_ROLL_TYPE_NEED), "up")
+			assert.spy(need.SetTexture).was.called_with(need, "Interface\\Buttons\\UI-GroupLoot-Dice-Up")
+			assert.spy(need.SetAtlas).was_not.called()
+			local greed = applied(row:_ResolveButtonArt(_G.LOOT_ROLL_TYPE_GREED), "highlight")
+			assert.spy(greed.SetTexture).was.called_with(greed, "Interface\\Buttons\\UI-GroupLoot-Coin-Highlight")
+			local pass = applied(row:_ResolveButtonArt(_G.LOOT_ROLL_TYPE_PASS), "down")
+			assert.spy(pass.SetTexture).was.called_with(pass, "Interface\\Buttons\\UI-GroupLoot-Pass-Down")
+		end)
+
+		it("returns nil, so the text button is drawn, when there is neither atlas nor texture", function()
+			ns.WoWAPI.LootRolls.HasAtlas = function()
+				return false
+			end
+			assert.is_nil(row:_ResolveButtonArt(4))
+			assert.is_nil(row:_ResolveButtonArt(_G.LOOT_ROLL_TYPE_DISENCHANT))
 		end)
 	end)
 end)

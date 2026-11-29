@@ -29,6 +29,40 @@ local ROLL_BUTTON_ATLAS = {
 	[4] = { base = "lootroll-toast-icon-transmog" }, -- Transmog
 }
 
+--- Button textures for clients without the roll button atlases (Classic Era). Same art
+--- Blizzard's own roll frame uses there. Transmog and Disenchant have no such texture.
+local ROLL_BUTTON_TEXTURE = {
+	[LOOT_ROLL_TYPE_NEED] = "Interface\\Buttons\\UI-GroupLoot-Dice-",
+	[LOOT_ROLL_TYPE_GREED] = "Interface\\Buttons\\UI-GroupLoot-Coin-",
+	[LOOT_ROLL_TYPE_PASS] = "Interface\\Buttons\\UI-GroupLoot-Pass-",
+}
+local ROLL_BUTTON_TEXTURE_STATE = { up = "Up", down = "Down", highlight = "Highlight" }
+
+--- What to draw on a roll button: the atlas when this client has it, else the classic
+--- texture, else nil (the caller draws a text-and-backdrop button). Never returns an
+--- atlas the client lacks, which would draw nothing.
+---@param id number
+---@return { apply: fun(tex: Texture, state: "up"|"down"|"highlight") }|nil
+function RLF_LootRollRowMixin:_ResolveButtonArt(id)
+	local atlasInfo = ROLL_BUTTON_ATLAS[id]
+	if atlasInfo and G_RLF.WoWAPI.LootRolls.HasAtlas(atlasInfo.base .. "-up") then
+		return {
+			apply = function(tex, state)
+				tex:SetAtlas(atlasInfo.base .. "-" .. state, TextureKitConstants.IgnoreAtlasSize)
+			end,
+		}
+	end
+	local base = ROLL_BUTTON_TEXTURE[id]
+	if base then
+		return {
+			apply = function(tex, state)
+				tex:SetTexture(base .. ROLL_BUTTON_TEXTURE_STATE[state])
+			end,
+		}
+	end
+	return nil
+end
+
 --- Resolves a player class's color through the LootRolls WoWAPI adapter
 --- rather than indexing the global RAID_CLASS_COLORS table directly, mirroring
 --- PartyLoot's expansion-gated GetClassColor/GetRaidClassColor split.
@@ -120,30 +154,31 @@ function RLF_LootRollRowMixin:_CreateRollButton(label, id, enabled, reason)
 	btn:SetSize(btnSize, btnSize)
 	btn:SetMotionScriptsWhileDisabled(true)
 
+	local art = self:_ResolveButtonArt(id)
+
 	local nt = btn:CreateTexture(nil, "BACKGROUND")
-	local atlasInfo = ROLL_BUTTON_ATLAS[id]
-	if atlasInfo then
-		nt:SetAtlas(atlasInfo.base .. "-up", TextureKitConstants.IgnoreAtlasSize)
+	if art then
+		art.apply(nt, "up")
 	end
 	nt:SetAllPoints()
 	btn:SetNormalTexture(nt)
 
 	local pt = btn:CreateTexture(nil, "BACKGROUND")
-	if atlasInfo then
-		pt:SetAtlas(atlasInfo.base .. "-down", TextureKitConstants.IgnoreAtlasSize)
+	if art then
+		art.apply(pt, "down")
 	end
 	pt:SetAllPoints()
 	btn:SetPushedTexture(pt)
 
 	local ht = btn:CreateTexture(nil, "HIGHLIGHT")
-	if atlasInfo then
-		ht:SetAtlas(atlasInfo.base .. "-highlight", TextureKitConstants.IgnoreAtlasSize)
+	if art then
+		art.apply(ht, "highlight")
 	end
 	ht:SetAllPoints()
 	ht:SetBlendMode("ADD")
 	btn:SetHighlightTexture(ht)
 
-	if not atlasInfo then
+	if not art then
 		btn:SetBackdrop({
 			bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
 			insets = { left = 1, right = 1, top = 1, bottom = 1 },
