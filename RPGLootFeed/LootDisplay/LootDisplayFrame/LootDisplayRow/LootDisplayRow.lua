@@ -324,7 +324,7 @@ function LootDisplayRowMixin:SetClickThrough(enabled)
 	end
 end
 
---- Lock this row at its current visual position so it is not moved by
+--- Lock this row where it is drawn right now so it is not moved by
 --- Phase 2's FLIP repositioning when nearby rows exit.
 --- @param frame RLF_LootDisplayFrame
 function LootDisplayRowMixin:PinPosition(frame)
@@ -345,16 +345,36 @@ function LootDisplayRowMixin:PinPosition(frame)
 	end
 
 	local frameEdgeY = (frame.vertDir == "BOTTOM") and frame:GetBottom() or frame:GetTop()
-	local edgeY = (frame.vertDir == "BOTTOM") and self:GetBottom() or self:GetTop()
+	-- Pin where the row is drawn, not where it is anchored: a row hovered while it is still
+	-- gliding (or sliding in) is partway along a Translation that GetBottom/GetTop ignore.
+	local edgeY = self:GetVisualEdgeY(frame.vertDir)
+
+	-- A shift still running would finish by anchoring the row at its own destination and
+	-- quietly undo the pin.  Stop it, and take it out of the frame's shift count: a stopped
+	-- shift never fires OnFinished, so nothing else would.
+	local stoppedShift = false
+	if self:IsShifting() then
+		self.ShiftAnimation:Stop()
+		frame.shiftingRowCount = math.max(0, (frame.shiftingRowCount or 0) - 1)
+		stoppedShift = true
+	end
+	-- Same for a vertical slide-in: the pin anchor already includes how far it has moved.
+	self:AbsorbSlideIn()
 
 	self.pinnedFrameOffset = edgeY - frameEdgeY
 	self:PauseGlow()
 	self:ClearAllPoints()
 	self:SetPoint(frame.vertDir, frame, frame.vertDir, 0, self.pinnedFrameOffset)
+	self:ReapplySlideStart()
 	self:ResumeGlow()
 
 	self.isPinned = true
 	frame.hasPinnedRow = true
+	-- If this was the last row still shifting, nothing else will restore the chain.
+	-- (Pinned rows are skipped, so this does not move the row just pinned.)
+	if stoppedShift and frame.shiftingRowCount == 0 then
+		frame:RestoreRowChain()
+	end
 	G_RLF:LogDebug(
 		"[PIN] PinPosition: PINNED key=" .. tostring(self.key) .. " offset=" .. tostring(self.pinnedFrameOffset),
 		addonName

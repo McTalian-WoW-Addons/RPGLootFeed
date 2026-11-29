@@ -1210,6 +1210,16 @@ describe("LootDisplayRowMixin", function()
 			stub(r, "SetPoint")
 			r.PauseGlow = function() end
 			r.ResumeGlow = function() end
+			-- Animation-mixin methods PinPosition relies on; a row that is not animating
+			-- reports its anchored edge.
+			r.GetVisualEdgeY = function(self, vertDir)
+				return vertDir == "BOTTOM" and self:GetBottom() or self:GetTop()
+			end
+			r.IsShifting = function()
+				return false
+			end
+			r.AbsorbSlideIn = spy.new(function() end)
+			r.ReapplySlideStart = spy.new(function() end)
 			r.isPinned = false
 			r.pinnedFrameOffset = nil
 			return r
@@ -1251,6 +1261,98 @@ describe("LootDisplayRowMixin", function()
 			assert.is_true(row.isPinned)
 			assert.equal(-178, row.pinnedFrameOffset) -- 322 - 500
 			assert.is_true(mockFrame.hasPinnedRow)
+		end)
+
+		describe("while the row is still moving", function()
+			local function shiftingPinRow(drawnEdge)
+				local r = buildPinRow()
+				ns.db.global.interactions = { pinOnHover = true }
+				r.GetVisualEdgeY = function()
+					return drawnEdge
+				end
+				r.IsShifting = function()
+					return true
+				end
+				r.ShiftAnimation = { Stop = spy.new(function() end) }
+				return r
+			end
+
+			it("pins at the drawn position, not the anchored one", function()
+				row = shiftingPinRow(250) -- anchored at 300, drawn at 250
+				local mockFrame = {
+					vertDir = "BOTTOM",
+					hasPinnedRow = false,
+					shiftingRowCount = 2,
+					GetBottom = function()
+						return 100
+					end,
+					RestoreRowChain = spy.new(function() end),
+				}
+
+				row:PinPosition(mockFrame)
+
+				assert.equal(150, row.pinnedFrameOffset) -- 250 - 100
+				assert
+					.stub(row.SetPoint).was
+					.called_with(match.ref(row), "BOTTOM", match.ref(mockFrame), "BOTTOM", 0, 150)
+			end)
+
+			it("stops the shift so its OnFinished cannot undo the pin, and counts it out", function()
+				row = shiftingPinRow(250)
+				local mockFrame = {
+					vertDir = "BOTTOM",
+					hasPinnedRow = false,
+					shiftingRowCount = 2,
+					GetBottom = function()
+						return 100
+					end,
+					RestoreRowChain = spy.new(function() end),
+				}
+
+				row:PinPosition(mockFrame)
+
+				assert.spy(row.ShiftAnimation.Stop).was.called(1)
+				assert.equal(1, mockFrame.shiftingRowCount)
+				-- Other rows are still shifting, so they restore the chain when they finish.
+				assert.spy(mockFrame.RestoreRowChain).was_not.called()
+			end)
+
+			it("restores the chain when it was the last row shifting", function()
+				row = shiftingPinRow(250)
+				local mockFrame = {
+					vertDir = "BOTTOM",
+					hasPinnedRow = false,
+					shiftingRowCount = 1,
+					GetBottom = function()
+						return 100
+					end,
+					RestoreRowChain = spy.new(function() end),
+				}
+
+				row:PinPosition(mockFrame)
+
+				assert.equal(0, mockFrame.shiftingRowCount)
+				assert.spy(mockFrame.RestoreRowChain).was.called(1)
+				assert.is_true(row.isPinned)
+			end)
+
+			it("folds a playing slide-in into the pin and keeps a sideways slide's start", function()
+				row = shiftingPinRow(250)
+				local mockFrame = {
+					vertDir = "BOTTOM",
+					hasPinnedRow = false,
+					shiftingRowCount = 2,
+					GetBottom = function()
+						return 100
+					end,
+					RestoreRowChain = function() end,
+				}
+
+				row:PinPosition(mockFrame)
+
+				assert.spy(row.AbsorbSlideIn).was.called(1)
+				assert.spy(row.ReapplySlideStart).was.called(1)
+			end)
 		end)
 
 		it("is a no-op when already pinned", function()

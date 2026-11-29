@@ -366,6 +366,33 @@ function RLF_RowAnimationMixin:ReapplySlideStart()
 	end
 end
 
+--- Put the row where it belongs once its slide-in Translation ends.  The Translation
+--- stops moving the row, so the extra anchor that started it has to go; where the row is
+--- anchored instead depends on who owns its position now.
+function RLF_RowAnimationMixin:OnSlideInFinished()
+	local frame = self:GetParent() --[[@as RLF_LootDisplayFrame]]
+	if not frame then
+		self:ClearAllPoints()
+		return
+	end
+	if self.isPinned then
+		-- Hovered mid-slide: the pin owns the position, not the chain.
+		self:ClearAllPoints()
+		self:SetPoint(frame.vertDir, frame, frame.vertDir, 0, self.pinnedFrameOffset)
+	elseif self:IsShifting() then
+		-- A shift re-anchored this row mid-slide and owns its position now; putting it
+		-- back on the chain here would snap it across the rest of the shift.
+		if self._shiftAnchorY then
+			self:ClearAllPoints()
+			self:SetPoint(frame.vertDir, frame, frame.vertDir, 0, self._shiftAnchorY)
+		end
+	else
+		self:ClearAllPoints()
+		self:UpdatePosition(frame)
+	end
+	self.waiting = false
+end
+
 --- Animate this row from its old visual edge position to its new anchor
 --- position via a Translation animation (FLIP technique).
 ---
@@ -650,26 +677,7 @@ function RLF_RowAnimationMixin:StyleEnterAnimation()
 
 			-- Reset the final position after the animation completes
 			self.EnterAnimation.slideIn:SetScript("OnFinished", function()
-				-- A shift re-anchored this row mid-slide and owns its position now; putting
-				-- it back on the chain here would snap it across the rest of the shift.
-				if self:IsShifting() then
-					-- Only the slide-start anchor needs to go: the Translation that justified
-					-- it has ended, and leaving it would park the row a slide away.
-					local shiftFrame = self:GetParent() --[[@as RLF_LootDisplayFrame]]
-					if shiftFrame and self._shiftAnchorY then
-						self:ClearAllPoints()
-						self:SetPoint(shiftFrame.vertDir, shiftFrame, shiftFrame.vertDir, 0, self._shiftAnchorY)
-					end
-					self.waiting = false
-					return
-				end
-				self:ClearAllPoints()
-				local frame = self:GetParent() --[[@as RLF_LootDisplayFrame]]
-				if not frame then
-					return
-				end
-				self:UpdatePosition(frame)
-				self.waiting = false
+				self:OnSlideInFinished()
 			end)
 		end
 	end

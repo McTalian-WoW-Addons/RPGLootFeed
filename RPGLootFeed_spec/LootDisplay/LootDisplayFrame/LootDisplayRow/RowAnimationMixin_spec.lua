@@ -424,6 +424,64 @@ describe("RLF_RowAnimationMixin shift animation", function()
 		end)
 	end)
 
+	-- ── OnSlideInFinished ─────────────────────────────────────────────────
+
+	describe("OnSlideInFinished", function()
+		before_each(function()
+			stub(row, "GetParent").returns(frame)
+			stub(row, "ClearAllPoints")
+			stub(row, "SetPoint")
+			stub(row, "UpdatePosition")
+			row.waiting = true
+		end)
+
+		it("puts a plain row back on the chain", function()
+			row:OnSlideInFinished()
+
+			assert.stub(row.ClearAllPoints).was.called(1)
+			assert.stub(row.UpdatePosition).was.called_with(match.ref(row), match.ref(frame))
+			assert.is_false(row.waiting)
+		end)
+
+		it("keeps a pinned row at its pin, not the chain", function()
+			row.isPinned = true
+			row.pinnedFrameOffset = 77
+
+			row:OnSlideInFinished()
+
+			assert.stub(row.UpdatePosition).was_not.called()
+			assert.stub(row.SetPoint).was.called_with(match.ref(row), "BOTTOM", match.ref(frame), "BOTTOM", 0, 77)
+			assert.is_false(row.waiting)
+		end)
+
+		it("keeps a shifting row at the shift's anchor, not the chain", function()
+			row.ShiftAnimation = {
+				IsPlaying = function()
+					return true
+				end,
+			}
+			row._shiftAnchorY = 55
+
+			row:OnSlideInFinished()
+
+			assert.stub(row.UpdatePosition).was_not.called()
+			assert.stub(row.SetPoint).was.called_with(match.ref(row), "BOTTOM", match.ref(frame), "BOTTOM", 0, 55)
+			assert.is_false(row.waiting)
+		end)
+
+		it("only clears the anchors when the row has no parent", function()
+			row.GetParent = function()
+				return nil
+			end
+
+			row:OnSlideInFinished()
+
+			assert.stub(row.ClearAllPoints).was.called(1)
+			assert.stub(row.UpdatePosition).was_not.called()
+			assert.is_true(row.waiting)
+		end)
+	end)
+
 	-- ── AnimateShift ──────────────────────────────────────────────────────
 
 	describe("AnimateShift", function()
