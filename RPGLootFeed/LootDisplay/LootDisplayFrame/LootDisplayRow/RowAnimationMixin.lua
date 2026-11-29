@@ -34,6 +34,7 @@ local G_RLF = ns
 ---@class RLF_RowAnimationMixin
 ---@field ShiftAnimation RLF_RowShiftAnimationGroup
 ---@field _shiftFinalFrameOffset number
+---@field _shiftAnchorY number
 ---@field _shiftFinalFrameLevel number
 RLF_RowAnimationMixin = {}
 
@@ -284,6 +285,7 @@ function RLF_RowAnimationMixin:StyleShiftAnimation()
 			-- offset-clear → UpdatePosition gap.
 			self:ClearAllPoints()
 			self:SetPoint(frame.vertDir, frame, frame.vertDir, 0, self._shiftFinalFrameOffset)
+			self:ReapplySlideStart()
 			-- Preserve correct frame level so borders render properly
 			self:SetFrameLevel(self._shiftFinalFrameLevel)
 			-- Restart glow animation if it was playing before the shift
@@ -297,6 +299,98 @@ function RLF_RowAnimationMixin:StyleShiftAnimation()
 			end
 		end)
 	end
+end
+
+--- How far a playing Translation has already moved a region vertically from its anchor.
+--- Animations are render-only: GetBottom/GetTop ignore them, so this is the only way to
+--- know where a row is actually being drawn mid-animation.
+--- @param translation Translation|nil
+--- @return number
+local function translationOffsetY(translation)
+	if not translation or not translation:IsPlaying() then
+		return 0
+	end
+	local _, offsetY = translation:GetOffset()
+	local progress = translation.GetSmoothProgress and translation:GetSmoothProgress() or translation:GetProgress()
+	return (offsetY or 0) * (progress or 0)
+end
+
+--- The Y of this row's vertDir edge as it is drawn right now: its anchored edge plus
+--- whatever its running shift and slide-in Translations have already moved it.  Use this,
+--- not GetBottom/GetTop, as the start of a FLIP so an interrupted row glides on from where
+--- it is instead of being snapped somewhere first.
+--- @param vertDir string "BOTTOM" or "TOP"
+--- @return number|nil
+function RLF_RowAnimationMixin:GetVisualEdgeY(vertDir)
+	local edge = (vertDir == "BOTTOM") and self:GetBottom() or self:GetTop()
+	if not edge then
+		return nil
+	end
+	local shift = self.ShiftAnimation and self.ShiftAnimation.translation
+	local slideIn = self.EnterAnimation and self.EnterAnimation.slideIn
+	return edge + translationOffsetY(shift) + translationOffsetY(slideIn)
+end
+
+--- Fold a playing vertical slide-in into the row's anchor.  The slide is a Translation
+--- on top of an anchor that starts a row-height out; once AnimateShift re-anchors the row
+--- at its drawn position the Translation would move it a second time.  Zeroing the
+--- vertical offset leaves the rest of the enter animation (fade, stagger) untouched; the
+--- slide's OnPlay restores the offset for the next entrance.
+function RLF_RowAnimationMixin:AbsorbSlideIn()
+	local slideIn = self.EnterAnimation and self.EnterAnimation.slideIn
+	if slideIn and slideIn:IsPlaying() then
+		local offsetX, offsetY = slideIn:GetOffset()
+		if offsetY and offsetY ~= 0 then
+			slideIn:SetOffset(offsetX or 0, 0)
+		end
+	end
+end
+
+--- Put back the extra anchor that gives a playing slide-in its starting position.  The
+--- slide is a Translation toward the resting place, so the row has to start a feed-width
+--- (or row-height) away: OnPlay adds that as a second anchor.  Any ClearAllPoints drops it,
+--- and the Translation would then carry the row a full slide past where it should be.  Call
+--- this after re-anchoring a row that may still be sliding in.  A vertical slide that a
+--- shift has absorbed has no vertical offset left, so it adds nothing.
+function RLF_RowAnimationMixin:ReapplySlideStart()
+	local slideIn = self.EnterAnimation and self.EnterAnimation.slideIn
+	if not slideIn or not slideIn:IsPlaying() then
+		return
+	end
+	local offsetX, offsetY = slideIn:GetOffset()
+	local startX, startY = -(offsetX or 0), -(offsetY or 0)
+	if startX ~= 0 then
+		self:SetPoint(startX > 0 and "LEFT" or "RIGHT", startX, 0)
+	elseif startY ~= 0 and self.anchorTo and self.anchorPoint then
+		self:SetPoint(self.anchorPoint, self.anchorTo, self.opposite or self.anchorPoint, 0, startY)
+	end
+end
+
+--- Put the row where it belongs once its slide-in Translation ends.  The Translation
+--- stops moving the row, so the extra anchor that started it has to go; where the row is
+--- anchored instead depends on who owns its position now.
+function RLF_RowAnimationMixin:OnSlideInFinished()
+	local frame = self:GetParent() --[[@as RLF_LootDisplayFrame]]
+	if not frame then
+		self:ClearAllPoints()
+		return
+	end
+	if self.isPinned then
+		-- Hovered mid-slide: the pin owns the position, not the chain.
+		self:ClearAllPoints()
+		self:SetPoint(frame.vertDir, frame, frame.vertDir, 0, self.pinnedFrameOffset)
+	elseif self:IsShifting() then
+		-- A shift re-anchored this row mid-slide and owns its position now; putting it
+		-- back on the chain here would snap it across the rest of the shift.
+		if self._shiftAnchorY then
+			self:ClearAllPoints()
+			self:SetPoint(frame.vertDir, frame, frame.vertDir, 0, self._shiftAnchorY)
+		end
+	else
+		self:ClearAllPoints()
+		self:UpdatePosition(frame)
+	end
+	self.waiting = false
 end
 
 --- Animate this row from its old visual edge position to its new anchor
@@ -348,9 +442,16 @@ function RLF_RowAnimationMixin:AnimateShift(yDelta, oldEdgeY)
 	-- cannot lose it.)
 	self:PauseGlow()
 
+	-- A row still sliding in is drawn partway along that slide; oldEdgeY already includes
+	-- it, so stop the slide from moving the row a second time.
+	self:AbsorbSlideIn()
+
 	-- Temporarily anchor to the parent frame at the old visual position
 	self:ClearAllPoints()
-	self:SetPoint(frame.vertDir, frame, frame.vertDir, 0, oldEdgeY - frameEdgeY)
+	self._shiftAnchorY = oldEdgeY - frameEdgeY
+	self:SetPoint(frame.vertDir, frame, frame.vertDir, 0, self._shiftAnchorY)
+	-- A row still sliding in sideways needs its slide start back (ClearAllPoints removed it).
+	self:ReapplySlideStart()
 
 	-- Translation slides from anchor (oldEdgeY) toward newEdgeY
 	-- WoW Translation goes FROM (0,0) TO the offset, so -yDelta moves
@@ -561,6 +662,8 @@ function RLF_RowAnimationMixin:StyleEnterAnimation()
 
 			-- Set the starting position before the animation begins
 			self.EnterAnimation.slideIn:SetScript("OnPlay", function()
+				-- A shift may have zeroed the vertical offset on an earlier entrance.
+				self.EnterAnimation.slideIn:SetOffset(-initialOffsetX, -initialOffsetY)
 				if slideDirection == G_RLF.SlideDirection.LEFT or slideDirection == G_RLF.SlideDirection.RIGHT then
 					self:SetPoint(slideDirection == G_RLF.SlideDirection.LEFT and "LEFT" or "RIGHT", initialOffsetX, 0)
 				elseif slideDirection == G_RLF.SlideDirection.UP or slideDirection == G_RLF.SlideDirection.DOWN then
@@ -574,13 +677,7 @@ function RLF_RowAnimationMixin:StyleEnterAnimation()
 
 			-- Reset the final position after the animation completes
 			self.EnterAnimation.slideIn:SetScript("OnFinished", function()
-				self:ClearAllPoints()
-				local frame = self:GetParent() --[[@as RLF_LootDisplayFrame]]
-				if not frame then
-					return
-				end
-				self:UpdatePosition(frame)
-				self.waiting = false
+				self:OnSlideInFinished()
 			end)
 		end
 	end

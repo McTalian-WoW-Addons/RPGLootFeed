@@ -310,6 +310,109 @@ function LootDisplayFrameMixin:SetDisableAllInteraction(disabled)
 	self:UpdateScrollWheelTargetMouse()
 end
 
+--- The Y of a row's vertDir edge as it is anchored (layout), ignoring any animation.
+--- After the chain is restored this is the row's final destination.
+--- @param row RLF_LootDisplayRow
+--- @return number|nil
+function LootDisplayFrameMixin:GetRowEdgeY(row)
+	if self.vertDir == "BOTTOM" then
+		return row:GetBottom()
+	end
+	return row:GetTop()
+end
+
+--- FLIP "Invert" and "Play": animate each snapshotted row from where it was drawn to where
+--- it is anchored now.  All deltas are computed before any row is animated, because
+--- AnimateShift re-anchors the row and reading positions while doing that gives
+--- order-dependent results with pairs().
+--- @param snapshots table<RLF_LootDisplayRow, number> from SnapshotVisualEdges
+--- @return boolean anyShifting whether at least one row was animated
+function LootDisplayFrameMixin:PlayShifts(snapshots)
+	local shifts = {}
+	for r, oldEdgeY in pairs(snapshots) do
+		---@cast r RLF_LootDisplayRow
+		local yDelta = oldEdgeY - self:GetRowEdgeY(r)
+		if math.abs(yDelta) > 0.5 then -- ignore sub-pixel deltas
+			shifts[r] = { yDelta = yDelta, oldEdgeY = oldEdgeY }
+		end
+	end
+
+	local anyShifting = false
+	for r, info in pairs(shifts) do
+		---@cast r RLF_LootDisplayRow
+		r:AnimateShift(info.yDelta, info.oldEdgeY)
+		anyShifting = true
+	end
+	return anyShifting
+end
+
+--- Where each row is drawn right now, keyed by row: its anchored edge plus whatever shift
+--- or slide-in Translation is still moving it.  Must be taken before any anchor changes
+--- and before StopRunningShifts, which discards the progress it reads.
+--- @param skipRow? RLF_LootDisplayRow row left out (the one being released)
+--- @return table<RLF_LootDisplayRow, number>
+function LootDisplayFrameMixin:SnapshotVisualEdges(skipRow)
+	local snapshots = {}
+	for r in self.rows:iterate() do
+		---@cast r RLF_LootDisplayRow
+		if r ~= skipRow then
+			snapshots[r] = r:GetVisualEdgeY(self.vertDir)
+		end
+	end
+	return snapshots
+end
+
+--- Stop a row's running shift and take it out of shiftingRowCount.  A stopped shift never
+--- fires OnFinished, so nothing else would decrement the count.  The row is left at its
+--- temporary anchor; callers re-anchor it (chain restore or AnimateShift) before the next
+--- frame is drawn.
+--- @param frame RLF_LootDisplayFrame
+--- @param r RLF_LootDisplayRow
+local function stopShift(frame, r)
+	if r.ShiftAnimation and r.ShiftAnimation:IsPlaying() then
+		r.ShiftAnimation:Stop()
+		frame.shiftingRowCount = math.max(0, frame.shiftingRowCount - 1)
+	end
+end
+
+--- Stop every running shift animation (see stopShift).
+--- @param skipRow? RLF_LootDisplayRow row left alone (handled by the caller)
+function LootDisplayFrameMixin:StopRunningShifts(skipRow)
+	for r in self.rows:iterate() do
+		---@cast r RLF_LootDisplayRow
+		if r ~= skipRow then
+			stopShift(self, r)
+		end
+	end
+end
+
+--- A row pinned partway through its shift stays where it is, so every row chained after it
+--- now has a different destination than the shift it is running was aimed at.  Left alone
+--- those rows would glide to the old destination and then snap back above the pinned row.
+--- Restart their glide from where they are drawn toward the new destination.  Call after
+--- the pinned row is anchored, since the first row after it chains to it.
+--- @param pinnedRow RLF_LootDisplayRow
+--- @return boolean anyShifting whether at least one row was set gliding again
+function LootDisplayFrameMixin:RetargetShiftsAfter(pinnedRow)
+	local followers = {}
+	local snapshots = {}
+	local follower = pinnedRow._next
+	while follower do
+		if not follower.isPinned then
+			table.insert(followers, follower)
+			snapshots[follower] = follower:GetVisualEdgeY(self.vertDir)
+		end
+		follower = follower._next
+	end
+	for _, r in ipairs(followers) do
+		stopShift(self, r)
+	end
+	for _, r in ipairs(followers) do
+		r:UpdatePosition(self)
+	end
+	return self:PlayShifts(snapshots)
+end
+
 --- Release the pin on a hovered row, animating it from its pinned position
 --- to its current chain position (FLIP technique, mirroring ReleaseRow).
 --- Called from SetClickThrough (combat start) and SetUpHoverEffect OnLeave.
@@ -320,41 +423,11 @@ function LootDisplayFrameMixin:ReleasePin(row)
 		return
 	end
 
-	local getEdgeY = (self.vertDir == "BOTTOM") and function(r)
-		return r:GetBottom()
-	end or function(r)
-		return r:GetTop()
-	end
-
-	-- Fast-forward any running shift animations to their intended final position
-	-- before snapshotting, so the delta base is visually stable (not mid-animation).
-	for r in self.rows:iterate() do
-		---@cast r RLF_LootDisplayRow
-		if r.ShiftAnimation and r.ShiftAnimation:IsPlaying() then
-			r.ShiftAnimation:Stop()
-			if r._shiftFinalFrameOffset ~= nil then
-				r:ClearAllPoints()
-				r:SetPoint(self.vertDir, self, self.vertDir, 0, r._shiftFinalFrameOffset)
-			else
-				-- Fallback: restore chain anchor (safe, old behaviour)
-				r:UpdatePosition(self)
-			end
-			-- The shift paused the glow; its OnFinished will not run now.
-			r:ResumeGlow()
-			r.PrimaryLineLayout:SetAlpha(1)
-			r.SecondaryLineLayout:SetAlpha(1)
-			r._textHiddenForShift = false
-			self.shiftingRowCount = math.max(0, self.shiftingRowCount - 1)
-		end
-	end
-
-	-- FLIP Phase 1: Snapshot visual positions of all rows (including pinned
-	-- row AND rows below it) after fast-forwarding, so the delta base is stable.
-	local snapshots = {}
-	for r in self.rows:iterate() do
-		---@cast r RLF_LootDisplayRow
-		snapshots[r] = getEdgeY(r)
-	end
+	-- FLIP Phase 1: Snapshot where every row (including the pinned row AND rows below
+	-- it) is drawn right now, then stop any shift still running.  A row mid-shift keeps
+	-- gliding from where it is; the old fast-forward jumped it to its destination first.
+	local snapshots = self:SnapshotVisualEdges()
+	self:StopRunningShifts()
 
 	-- Clear pin state BEFORE chain restore so UpdateNeighborPositions / FLIP
 	-- iterators don't treat this row as pinned anymore.
@@ -362,41 +435,13 @@ function LootDisplayFrameMixin:ReleasePin(row)
 	row.pinnedFrameOffset = nil
 	self.hasPinnedRow = false
 
-	-- FLIP Phase 2: Restore the chain anchor for the unpinned row.
-	-- WoW cascades: all rows below snap to their new chain positions.
-	row:UpdatePosition(self)
+	-- FLIP Phase 2: Restore every row's chain anchor, the unpinned row included, so the
+	-- deltas below are measured to each row's final destination.  Rows a previous
+	-- AnimateShift broke out of the chain won't follow a cascade, so each is re-anchored.
+	self:RestoreRowChain()
 
-	-- Restore chain anchors for rows that were fast-forwarded (frame-directly-
-	-- anchored) so Phase 3 getEdgeY calls return correct final positions.
-	-- Same reasoning as the ReleaseRow fix: cascade won't reach rows that
-	-- AnimateShift already broke out of the chain.
-	for r in self.rows:iterate() do
-		---@cast r RLF_LootDisplayRow
-		if not r.isPinned then
-			r:UpdatePosition(self)
-		end
-	end
-
-	-- FLIP Phase 3: Pre-compute all deltas.
-	local shifts = {}
-	for r, oldEdgeY in pairs(snapshots) do
-		---@cast r RLF_LootDisplayRow
-		local newEdgeY = getEdgeY(r)
-		local yDelta = oldEdgeY - newEdgeY
-		if math.abs(yDelta) > 0.5 then
-			shifts[r] = { yDelta = yDelta, oldEdgeY = oldEdgeY }
-		end
-	end
-
-	-- FLIP Phase 4: Play.
-	local anyShifting = false
-	for r, info in pairs(shifts) do
-		---@cast r RLF_LootDisplayRow
-		r:AnimateShift(info.yDelta, info.oldEdgeY)
-		anyShifting = true
-	end
-
-	if not anyShifting then
+	-- FLIP Phases 3 and 4: Invert and Play.
+	if not self:PlayShifts(snapshots) then
 		G_RLF:SendMessage("RLF_ROW_RETURNED", self.frameType)
 	end
 end
@@ -930,65 +975,29 @@ function LootDisplayFrameMixin:ReleaseRow(row)
 		self:StoreRowHistory(row)
 	end
 
-	-- FLIP Phase 1: Snapshot visual edge positions of all remaining rows
-	-- (before ANY anchor changes; GetBottom/GetTop returns the visual position
-	-- including any ongoing Translation offset)
+	-- FLIP Phase 1 (below): Snapshot where all remaining rows are drawn, before ANY
+	-- anchor changes.  GetBottom/GetTop ignore animations, so SnapshotVisualEdges adds
+	-- each row's in-flight Translation progress.
 	local animationsDb = G_RLF.DbAccessor:Animations(self.frameType)
 	local useShiftAnimation = not self.bypassShiftAnimation and animationsDb.reposition.duration > 0.04
-	-- Handle the releasing row itself: stop and restore text alpha. Runs even
+	-- Handle the releasing row itself: stop its shift. Runs even
 	-- when shift animations are bypassed (ClearFeed) or disabled — a shift
 	-- stopped here never fires OnFinished, so skipping the decrement leaves
 	-- shiftingRowCount stuck above 0 and the queue never drains.
 	-- No position restore needed — the row is about to be removed.
 	if row.ShiftAnimation and row.ShiftAnimation:IsPlaying() then
 		row.ShiftAnimation:Stop()
-		row.PrimaryLineLayout:SetAlpha(1)
-		row.SecondaryLineLayout:SetAlpha(1)
-		row._textHiddenForShift = false
 		self.shiftingRowCount = math.max(0, self.shiftingRowCount - 1)
 	end
 
 	local snapshots = {}
 
 	if useShiftAnimation then
-		local getEdgeY = (self.vertDir == "BOTTOM") and function(r)
-			return r:GetBottom()
-		end or function(r)
-			return r:GetTop()
-		end
-
-		-- Fast-forward any running shift animations to their intended final
-		-- position.  Stop() alone snaps the row back to its frame-relative temp
-		-- anchor (oldEdgeY), and the old UpdatePosition call then snapped it
-		-- again to the chain position — both jumps visible to the player.
-		-- Fast-forwarding to _shiftFinalFrameOffset lands the row at the stable
-		-- position it was heading toward, eliminating the backward snap.
-		for r in self.rows:iterate() do
-			---@cast r RLF_LootDisplayRow
-			if r ~= row and r.ShiftAnimation and r.ShiftAnimation:IsPlaying() then
-				r.ShiftAnimation:Stop()
-				if r._shiftFinalFrameOffset ~= nil then
-					r:ClearAllPoints()
-					r:SetPoint(self.vertDir, self, self.vertDir, 0, r._shiftFinalFrameOffset)
-				else
-					-- Fallback: restore chain anchor (safe, old behaviour)
-					r:UpdatePosition(self)
-				end
-				r.PrimaryLineLayout:SetAlpha(1)
-				r.SecondaryLineLayout:SetAlpha(1)
-				r._textHiddenForShift = false
-				self.shiftingRowCount = math.max(0, self.shiftingRowCount - 1)
-			end
-		end
-
-		-- Snapshot visual edge positions AFTER fast-forwarding so the base
-		-- for Phase 3 deltas is measured from a visually stable position.
-		for r in self.rows:iterate() do
-			---@cast r RLF_LootDisplayRow
-			if r ~= row then
-				snapshots[r] = getEdgeY(r)
-			end
-		end
+		-- Snapshot where each remaining row is drawn right now (its anchored edge plus any
+		-- shift or slide-in still moving it), then stop the running shifts.  Rows keep
+		-- gliding from where they are instead of being snapped to a destination first.
+		snapshots = self:SnapshotVisualEdges(row)
+		self:StopRunningShifts(row)
 	end
 
 	-- FLIP Phase 2: Re-anchor the chain (WoW snaps downstream rows here)
@@ -1008,59 +1017,21 @@ function LootDisplayFrameMixin:ReleaseRow(row)
 	row:Reset()
 	self.rowFramePool:Release(row)
 
-	-- Restore chain anchors for all remaining rows before Phase 3 so that
-	-- getEdgeY returns each row's correct final destination, not a stale
-	-- fast-forwarded frame-relative offset.  Rows broken out of the chain
-	-- by a previous AnimateShift batch are frame-directly-anchored and won't
-	-- benefit from WoW's cascade, so we re-anchor each one explicitly.
-	-- All changes occur within the same script invocation so WoW batches
-	-- them — AnimateShift's own ClearAllPoints+SetPoint overwrites these
-	-- anchors before the renderer draws a frame, so no visual snap occurs.
+	-- Restore chain anchors for all remaining rows before Phase 3 so that each row's
+	-- anchored edge is its correct final destination, not a stale frame-relative
+	-- offset.  Rows broken out of the chain by a previous AnimateShift batch won't
+	-- benefit from WoW's cascade, so they are re-anchored explicitly.  All of this
+	-- happens within one script invocation, and AnimateShift's own anchors overwrite
+	-- these before the renderer draws a frame, so no visual snap occurs.
 	if useShiftAnimation then
-		for r in self.rows:iterate() do
-			---@cast r RLF_LootDisplayRow
-			if not r.isPinned then
-				r:UpdatePosition(self)
-			end
-		end
+		self:RestoreRowChain()
 	end
 
-	-- FLIP Phase 3: Invert — pre-compute all deltas before modifying any
-	-- anchors.  AnimateShift breaks each row out of the chain via
-	-- ClearAllPoints, so reading positions and modifying them in the same
-	-- loop produces order-dependent results with pairs().
-	local shifts
-	if useShiftAnimation then
-		local getEdgeY = (self.vertDir == "BOTTOM") and function(r)
-			return r:GetBottom()
-		end or function(r)
-			return r:GetTop()
-		end
-
-		shifts = {}
-		for r, oldEdgeY in pairs(snapshots) do
-			---@cast r RLF_LootDisplayRow
-			local newEdgeY = getEdgeY(r)
-			local yDelta = oldEdgeY - newEdgeY
-			if math.abs(yDelta) > 0.5 then -- ignore sub-pixel deltas
-				shifts[r] = { yDelta = yDelta, oldEdgeY = oldEdgeY }
-			end
-		end
-	end
-
-	-- FLIP Phase 4: Play — apply animations with pre-computed values.
-	local anyShifting = false
-	if shifts then
-		for r, info in pairs(shifts) do
-			r:AnimateShift(info.yDelta, info.oldEdgeY)
-			anyShifting = true
-		end
-	end
-
-	-- Only send RLF_ROW_RETURNED immediately when no shift animation was
-	-- started. When shifts ARE active, OnFinished sends it once shiftingRowCount
-	-- reaches 0 — a single deterministic drain trigger, no double-fire.
-	if not anyShifting then
+	-- FLIP Phases 3 and 4: Invert and Play.  Only send RLF_ROW_RETURNED immediately
+	-- when no shift animation was started. When shifts ARE active, OnFinished sends it
+	-- once shiftingRowCount reaches 0 — a single deterministic drain trigger, no
+	-- double-fire.
+	if not self:PlayShifts(snapshots) then
 		G_RLF:SendMessage("RLF_ROW_RETURNED", self.frameType)
 	end
 	self:UpdateTabVisibility()

@@ -940,11 +940,11 @@ describe("LootDisplayFrameMixin", function()
 				GetTop = function()
 					return bottomY + 22
 				end,
+				GetVisualEdgeY = function(self, vertDir)
+					return vertDir == "BOTTOM" and self:GetBottom() or self:GetTop()
+				end,
 				ShiftAnimation = nil,
 				_shiftFinalFrameOffset = nil,
-				_textHiddenForShift = false,
-				PrimaryLineLayout = { SetAlpha = spy.new(function() end) },
-				SecondaryLineLayout = { SetAlpha = spy.new(function() end) },
 				Dump = function()
 					return key
 				end,
@@ -1079,20 +1079,23 @@ describe("LootDisplayFrameMixin", function()
 			assert.spy(nsMocks.SendMessage).was.called_with(ns, "RLF_ROW_RETURNED", ns.Frames.MAIN)
 		end)
 
-		it("fast-forwards a mid-shift row to _shiftFinalFrameOffset before re-FLIP", function()
+		it("starts a mid-shift row's next glide from where it is drawn, without fast-forwarding", function()
 			mockAnimations.returns({ reposition = { duration = 0.2 } })
 			local releasedRow = makeShiftRow("key1", 100)
 			local remainingRow = makeShiftRow("key2", 150)
+			-- Anchored at 150 but a running shift has already drawn it at 140.
+			remainingRow.GetVisualEdgeY = function()
+				return 140
+			end
+			-- After the chain restore its destination is 120.
+			local restored = false
+			remainingRow.UpdatePosition = spy.new(function()
+				restored = true
+			end)
 			remainingRow.GetBottom = function()
-				return 150
+				return restored and 120 or 150
 			end
 			remainingRow._shiftFinalFrameOffset = 35
-			-- Capture the args passed to SetPoint so we can verify them
-			local capturedSetPointArgs
-			remainingRow.SetPoint = function(self, ...)
-				capturedSetPointArgs = { ... }
-			end
-			-- Simulate an in-progress ShiftAnimation on the remaining row
 			remainingRow.ShiftAnimation = {
 				IsPlaying = function()
 					return true
@@ -1106,28 +1109,18 @@ describe("LootDisplayFrameMixin", function()
 			frame:ReleaseRow(releasedRow)
 
 			assert.spy(remainingRow.ShiftAnimation.Stop).was.called(1)
-			assert.spy(remainingRow.ClearAllPoints).was.called(1)
-			assert.is_not_nil(capturedSetPointArgs)
-			assert.equal(frame.vertDir, capturedSetPointArgs[1])
-			assert.equal(frame, capturedSetPointArgs[2])
-			assert.equal(frame.vertDir, capturedSetPointArgs[3])
-			assert.equal(0, capturedSetPointArgs[4])
-			assert.equal(35, capturedSetPointArgs[5])
-			-- The chain-restore loop (added to fix upstream-row blink) also calls
-			-- UpdatePosition once on each remaining row after fast-forwarding.
-			assert.spy(remainingRow.UpdatePosition).was.called(1)
-			assert.spy(remainingRow.PrimaryLineLayout.SetAlpha).was.called_with(remainingRow.PrimaryLineLayout, 1)
-			assert.spy(remainingRow.SecondaryLineLayout.SetAlpha).was.called_with(remainingRow.SecondaryLineLayout, 1)
+			-- The old fast-forward re-anchored the row at _shiftFinalFrameOffset.
+			assert.spy(remainingRow.SetPoint).was_not.called()
+			-- The new glide covers 140 -> 120, not 150 -> 120.
+			assert.spy(remainingRow.AnimateShift).was.called_with(remainingRow, 20, 140)
+			-- The stopped shift left the count; the new one is counted by AnimateShift.
+			assert.equal(0, frame.shiftingRowCount)
 		end)
 
-		it("falls back to UpdatePosition when _shiftFinalFrameOffset is nil", function()
+		it("takes a mid-shift row out of shiftingRowCount when it is stopped", function()
 			mockAnimations.returns({ reposition = { duration = 0.2 } })
 			local releasedRow = makeShiftRow("key1", 100)
 			local remainingRow = makeShiftRow("key2", 150)
-			remainingRow.GetBottom = function()
-				return 150
-			end
-			-- _shiftFinalFrameOffset remains nil (fallback path)
 			remainingRow.ShiftAnimation = {
 				IsPlaying = function()
 					return true
@@ -1140,12 +1133,12 @@ describe("LootDisplayFrameMixin", function()
 
 			frame:ReleaseRow(releasedRow)
 
-			assert.spy(remainingRow.ShiftAnimation.Stop).was.called(1)
-			-- Fallback UpdatePosition (no _shiftFinalFrameOffset) + chain-restore loop = 2 calls.
-			assert.spy(remainingRow.UpdatePosition).was.called(2)
+			assert.equal(0, frame.shiftingRowCount)
+			-- Nothing moved, so the queue must be told it can drain.
+			assert.spy(nsMocks.SendMessage).was.called_with(ns, "RLF_ROW_RETURNED", ns.Frames.MAIN)
 		end)
 
-		it("stops releasing row's mid-shift animation and restores text alpha", function()
+		it("stops releasing row's mid-shift animation and counts it out", function()
 			mockAnimations.returns({ reposition = { duration = 0.2 } })
 			local releasedRow = makeShiftRow("key1", 100)
 			releasedRow.ShiftAnimation = {
@@ -1161,8 +1154,7 @@ describe("LootDisplayFrameMixin", function()
 			frame:ReleaseRow(releasedRow)
 
 			assert.spy(releasedRow.ShiftAnimation.Stop).was.called(1)
-			assert.spy(releasedRow.PrimaryLineLayout.SetAlpha).was.called_with(releasedRow.PrimaryLineLayout, 1)
-			assert.spy(releasedRow.SecondaryLineLayout.SetAlpha).was.called_with(releasedRow.SecondaryLineLayout, 1)
+			assert.equal(0, frame.shiftingRowCount)
 		end)
 
 		it("bypasses FLIP when bypassShiftAnimation is true (ClearFeed path)", function()
@@ -1212,9 +1204,6 @@ describe("LootDisplayFrameMixin", function()
 				UpdatePosition = spy.new(function() end),
 				ShiftAnimation = nil,
 				_shiftFinalFrameOffset = nil,
-				_textHiddenForShift = false,
-				PrimaryLineLayout = { SetAlpha = spy.new(function() end) },
-				SecondaryLineLayout = { SetAlpha = spy.new(function() end) },
 				GetBottom = function()
 					return 100
 				end,
@@ -1351,14 +1340,14 @@ describe("LootDisplayFrameMixin", function()
 				SetPoint = spy.new(function() end),
 				ShiftAnimation = nil,
 				_shiftFinalFrameOffset = nil,
-				_textHiddenForShift = false,
-				PrimaryLineLayout = { SetAlpha = spy.new(function() end) },
-				SecondaryLineLayout = { SetAlpha = spy.new(function() end) },
 				GetBottom = function()
 					return bottomY
 				end,
 				GetTop = function()
 					return bottomY + 22
+				end,
+				GetVisualEdgeY = function(self, vertDir)
+					return vertDir == "BOTTOM" and self:GetBottom() or self:GetTop()
 				end,
 			}
 		end
@@ -1448,32 +1437,9 @@ describe("LootDisplayFrameMixin", function()
 			assert.spy(nsMocks.SendMessage).was_not.called()
 		end)
 
-		it("resumes the glow on a fast-forwarded shifting row, whose OnFinished will not run", function()
-			local row = makePinnedRow(200)
-			row._shiftFinalFrameOffset = 42
-			row.ShiftAnimation = {
-				IsPlaying = function()
-					return true
-				end,
-				Stop = spy.new(function() end),
-			}
-			frame.shiftingRowCount = 1
-			frame.rows = makeIterableRows({ row })
-
-			frame:ReleasePin(row)
-
-			assert.spy(row.ResumeGlow).was.called()
-		end)
-
-		it("stops in-progress ShiftAnimation and fast-forwards to final offset", function()
+		it("stops a running shift and lets the chain restore resume the glow", function()
 			local row = makePinnedRow(200)
 			local stopSpy = spy.new(function() end)
-			row._shiftFinalFrameOffset = 42
-			-- Capture SetPoint args to verify fast-forward
-			local capturedSetPointArgs
-			row.SetPoint = function(self, ...)
-				capturedSetPointArgs = { ... }
-			end
 			row.ShiftAnimation = {
 				IsPlaying = function()
 					return true
@@ -1486,15 +1452,120 @@ describe("LootDisplayFrameMixin", function()
 			frame:ReleasePin(row)
 
 			assert.spy(stopSpy).was.called(1)
-			assert.spy(row.ClearAllPoints).was.called(1)
-			assert.is_not_nil(capturedSetPointArgs)
-			assert.equal(frame.vertDir, capturedSetPointArgs[1])
-			assert.equal(frame, capturedSetPointArgs[2])
-			assert.equal(frame.vertDir, capturedSetPointArgs[3])
-			assert.equal(0, capturedSetPointArgs[4])
-			assert.equal(42, capturedSetPointArgs[5])
-			assert.spy(row.PrimaryLineLayout.SetAlpha).was.called_with(row.PrimaryLineLayout, 1)
-			assert.spy(row.SecondaryLineLayout.SetAlpha).was.called_with(row.SecondaryLineLayout, 1)
+			assert.equal(0, frame.shiftingRowCount)
+			-- UpdatePosition resumes the glow itself, so no separate fast-forward is needed.
+			assert.spy(row.UpdatePosition).was.called()
+			assert.spy(row.SetPoint).was_not.called()
+		end)
+
+		it("glides from where a shifting row is drawn, not from its destination", function()
+			local row = makePinnedRow(200)
+			row.GetVisualEdgeY = function()
+				return 180
+			end
+			local restored = false
+			row.UpdatePosition = spy.new(function()
+				restored = true
+			end)
+			row.GetBottom = function()
+				return restored and 150 or 200
+			end
+			row.ShiftAnimation = {
+				IsPlaying = function()
+					return true
+				end,
+				Stop = spy.new(function() end),
+			}
+			frame.shiftingRowCount = 1
+			frame.rows = makeIterableRows({ row })
+
+			frame:ReleasePin(row)
+
+			assert.spy(row.AnimateShift).was.called_with(row, 30, 180)
+		end)
+	end)
+
+	-- ── RetargetShiftsAfter ────────────────────────────────────────────────
+
+	describe("RetargetShiftsAfter", function()
+		local function chainRow(drawnEdge, destination)
+			local r = {
+				isPinned = false,
+				destination = destination,
+				GetVisualEdgeY = function()
+					return drawnEdge
+				end,
+				AnimateShift = spy.new(function() end),
+			}
+			r.UpdatePosition = spy.new(function()
+				r.anchored = true
+			end)
+			r.GetBottom = function()
+				return r.anchored and r.destination or drawnEdge
+			end
+			return r
+		end
+
+		before_each(function()
+			frame.vertDir = "BOTTOM"
+			frame.frameType = ns.Frames.MAIN
+			frame.shiftingRowCount = 0
+		end)
+
+		it("restarts each later row's glide from where it is drawn to its new destination", function()
+			local pinned = chainRow(200, 200)
+			local after1 = chainRow(240, 200)
+			local after2 = chainRow(280, 240)
+			pinned._next, after1._next = after1, after2
+
+			local moved = frame:RetargetShiftsAfter(pinned)
+
+			assert.is_true(moved)
+			assert.spy(after1.AnimateShift).was.called_with(after1, 40, 240)
+			assert.spy(after2.AnimateShift).was.called_with(after2, 40, 280)
+		end)
+
+		it("does not touch the pinned row or rows before it", function()
+			local before = chainRow(100, 80)
+			local pinned = chainRow(200, 200)
+			before._next = pinned
+
+			local moved = frame:RetargetShiftsAfter(pinned)
+
+			assert.is_false(moved)
+			assert.spy(before.AnimateShift).was_not.called()
+			assert.spy(pinned.AnimateShift).was_not.called()
+		end)
+
+		it("stops a later row's running shift and counts it out before restarting it", function()
+			local pinned = chainRow(200, 200)
+			local after = chainRow(240, 200)
+			after.ShiftAnimation = {
+				IsPlaying = function()
+					return true
+				end,
+				Stop = spy.new(function() end),
+			}
+			pinned._next = after
+			frame.shiftingRowCount = 1
+
+			frame:RetargetShiftsAfter(pinned)
+
+			assert.spy(after.ShiftAnimation.Stop).was.called(1)
+			assert.equal(0, frame.shiftingRowCount) -- AnimateShift is stubbed, so it re-adds nothing
+			assert.spy(after.AnimateShift).was.called_with(after, 40, 240)
+		end)
+
+		it("skips a pinned row after it", function()
+			local pinned = chainRow(200, 200)
+			local alsoPinned = chainRow(240, 200)
+			alsoPinned.isPinned = true
+			pinned._next = alsoPinned
+
+			frame:RetargetShiftsAfter(pinned)
+
+			assert.spy(alsoPinned.UpdatePosition).was_not.called()
+			assert.spy(alsoPinned.AnimateShift).was_not.called()
 		end)
 	end)
 

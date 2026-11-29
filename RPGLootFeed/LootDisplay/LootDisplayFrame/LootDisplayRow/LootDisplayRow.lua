@@ -324,7 +324,7 @@ function LootDisplayRowMixin:SetClickThrough(enabled)
 	end
 end
 
---- Lock this row at its current visual position so it is not moved by
+--- Lock this row where it is drawn right now so it is not moved by
 --- Phase 2's FLIP repositioning when nearby rows exit.
 --- @param frame RLF_LootDisplayFrame
 function LootDisplayRowMixin:PinPosition(frame)
@@ -345,16 +345,41 @@ function LootDisplayRowMixin:PinPosition(frame)
 	end
 
 	local frameEdgeY = (frame.vertDir == "BOTTOM") and frame:GetBottom() or frame:GetTop()
-	local edgeY = (frame.vertDir == "BOTTOM") and self:GetBottom() or self:GetTop()
+	-- Pin where the row is drawn, not where it is anchored: a row hovered while it is still
+	-- gliding (or sliding in) is partway along a Translation that GetBottom/GetTop ignore.
+	local edgeY = self:GetVisualEdgeY(frame.vertDir)
+
+	-- A shift still running would finish by anchoring the row at its own destination and
+	-- quietly undo the pin.  Stop it, and take it out of the frame's shift count: a stopped
+	-- shift never fires OnFinished, so nothing else would.
+	local stoppedShift = false
+	if self:IsShifting() then
+		self.ShiftAnimation:Stop()
+		frame.shiftingRowCount = math.max(0, (frame.shiftingRowCount or 0) - 1)
+		stoppedShift = true
+	end
+	-- Same for a vertical slide-in: the pin anchor already includes how far it has moved.
+	self:AbsorbSlideIn()
 
 	self.pinnedFrameOffset = edgeY - frameEdgeY
 	self:PauseGlow()
 	self:ClearAllPoints()
 	self:SetPoint(frame.vertDir, frame, frame.vertDir, 0, self.pinnedFrameOffset)
+	self:ReapplySlideStart()
 	self:ResumeGlow()
 
 	self.isPinned = true
 	frame.hasPinnedRow = true
+	if stoppedShift then
+		-- The rows after this one were shifting toward a destination that assumed this row
+		-- would finish its own shift; aim them at the new one instead of letting them snap.
+		frame:RetargetShiftsAfter(self)
+		-- If nothing is shifting any more, nothing else will restore the chain.  (Pinned
+		-- rows are skipped, so this does not move the row just pinned.)
+		if frame.shiftingRowCount == 0 then
+			frame:RestoreRowChain()
+		end
+	end
 	G_RLF:LogDebug(
 		"[PIN] PinPosition: PINNED key=" .. tostring(self.key) .. " offset=" .. tostring(self.pinnedFrameOffset),
 		addonName
@@ -640,23 +665,26 @@ function LootDisplayRowMixin:UpdateQuantity(element)
 	end
 end
 
-function LootDisplayRowMixin:UpdatePosition(frame)
-	-- Position the new row at the bottom (or top if growing down)
+--- Anchor this row directly after `prev` in the feed, or to the frame's edge when there is
+--- no row before it (the first row sits at the edge the feed grows from).
+--- @param frame RLF_LootDisplayFrame
+--- @param prev RLF_LootDisplayRow|nil
+function LootDisplayRowMixin:AnchorAfter(frame, prev)
 	local vertDir, opposite, yOffset = frame.vertDir, frame.opposite, frame.yOffset
 	self:PauseGlow()
 	self:ClearAllPoints()
-	if self._prev then
-		self:SetPoint(vertDir, self._prev, opposite, 0, yOffset)
+	if prev then
+		self:SetPoint(vertDir, prev, opposite, 0, yOffset)
 		self.anchorPoint = vertDir
 		self.opposite = opposite
 		self.yOffset = yOffset
-		self.anchorTo = self._prev
+		self.anchorTo = prev
 		-- Use a gap of 10 levels per row so that a row's child frames
 		-- (ItemButton, PrimaryLineLayout, etc.) never collide with an
 		-- adjacent row's base level.  WoW auto-raises child frames
 		-- above their parent, so with a gap of 1 the children of row N
 		-- can overlap with row N-1's backdrop-border level.
-		self:SetFrameLevel(self._prev:GetFrameLevel() - 10)
+		self:SetFrameLevel(prev:GetFrameLevel() - 10)
 	else
 		self:SetPoint(vertDir, frame, vertDir)
 		self.anchorPoint = vertDir
@@ -665,35 +693,27 @@ function LootDisplayRowMixin:UpdatePosition(frame)
 		self.anchorTo = frame
 		self:SetFrameLevel(500)
 	end
+	-- Re-anchoring drops the extra anchor a playing slide-in starts from.
+	self:ReapplySlideStart()
 	self:ResumeGlow()
 end
 
+--- Anchor this row to its place in the chain (below the row before it, or the frame edge).
+--- @param frame RLF_LootDisplayFrame
+function LootDisplayRowMixin:UpdatePosition(frame)
+	self:AnchorAfter(frame, self._prev)
+end
+
+--- Re-anchor the row after this one so it follows this row's predecessor instead, ahead of
+--- this row leaving the chain.
+--- @param frame RLF_LootDisplayFrame
 function LootDisplayRowMixin:UpdateNeighborPositions(frame)
-	local vertDir, opposite, yOffset = frame.vertDir, frame.opposite, frame.yOffset
 	local _next = self._next
-	local _prev = self._prev
 
 	-- Do not disturb a pinned row's anchor.  It is visually fixed; it will
 	-- re-anchor itself in ReleasePin → UpdatePosition when the hover ends.
 	if _next and not _next.isPinned then
-		_next:PauseGlow()
-		_next:ClearAllPoints()
-		if _prev then
-			_next:SetPoint(vertDir, _prev, opposite, 0, yOffset)
-			_next.anchorPoint = vertDir
-			_next.opposite = opposite
-			_next.yOffset = yOffset
-			_next.anchorTo = _prev
-			_next:SetFrameLevel(_prev:GetFrameLevel() - 10)
-		else
-			_next:SetPoint(vertDir, frame, vertDir)
-			_next.anchorPoint = vertDir
-			_next.opposite = nil
-			_next.yOffset = nil
-			_next.anchorTo = frame
-			_next:SetFrameLevel(500)
-		end
-		_next:ResumeGlow()
+		_next:AnchorAfter(frame, self._prev)
 	end
 end
 
