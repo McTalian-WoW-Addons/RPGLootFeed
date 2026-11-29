@@ -60,6 +60,7 @@ describe("ConfigOptions module", function()
 				local s = wildcard.styling
 				assert.is_not_nil(s)
 				assert.are.equal(false, s.enabledSecondaryRowText)
+				assert.are.equal(false, s.secondaryRowTextInline)
 				assert.are.equal("LEFT", s.textAlignment)
 				assert.are.equal(true, s.growUp)
 				assert.are.equal(1, s.rowBackgroundType)

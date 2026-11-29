@@ -189,6 +189,266 @@ describe("RLF_RowTextMixin", function()
 		)
 	end)
 
+	-- ── Secondary text on the same line (issue #642) ───────────────────────
+
+	describe("secondary text on the same line", function()
+		local function styling(overrides)
+			local t = { enabledSecondaryRowText = true, secondaryRowTextInline = true, textAlignment = "LEFT" }
+			for k, v in pairs(overrides or {}) do
+				t[k] = v
+			end
+			stub(ns.DbAccessor, "Styling").returns(t)
+		end
+
+		before_each(function()
+			row.secondaryText = "iLvl 50"
+			stub(ns.DbAccessor, "Sizing").returns({ iconSize = 32, feedWidth = 200, padding = 4 })
+		end)
+
+		describe("IsSecondaryInline", function()
+			it("is on when both options are on and there is secondary text", function()
+				styling()
+				assert.is_true(row:IsSecondaryInline())
+			end)
+
+			it("is off when the option is off", function()
+				styling({ secondaryRowTextInline = false })
+				assert.is_false(row:IsSecondaryInline())
+			end)
+
+			it("is off when secondary text is not enabled", function()
+				styling({ enabledSecondaryRowText = false })
+				assert.is_false(row:IsSecondaryInline())
+			end)
+
+			it("is off when the row has no secondary text", function()
+				styling()
+				row.secondaryText = nil
+				assert.is_false(row:IsSecondaryInline())
+				row.secondaryText = ""
+				assert.is_false(row:IsSecondaryInline())
+			end)
+
+			it("is always off for loot roll rows, which need their second line", function()
+				styling()
+				row._isLootRollRow = true
+				assert.is_false(row:IsSecondaryInline())
+			end)
+		end)
+
+		describe("_AttachSecondaryText", function()
+			local primary, secondary, text
+
+			before_each(function()
+				primary, secondary = { name = "primary" }, { name = "secondary" }
+				text = {
+					parent = secondary,
+					GetParent = function(self)
+						return self.parent
+					end,
+					SetParent = function(self, parent)
+						self.parent = parent
+						self.setCount = (self.setCount or 0) + 1
+					end,
+				}
+				row.PrimaryLineLayout, row.SecondaryLineLayout, row.SecondaryText = primary, secondary, text
+			end)
+
+			it("makes the text the fifth child of the primary line when inline", function()
+				row:_AttachSecondaryText(true)
+				assert.equal(primary, text.parent)
+				assert.equal(5, text.layoutIndex)
+			end)
+
+			it("lines the smaller text up with the item name by its bottom edge", function()
+				row:_AttachSecondaryText(true)
+				assert.equal("bottom", text.align)
+			end)
+
+			it("gives the text back to the secondary line when not inline", function()
+				text.parent = primary
+				text.align = "bottom"
+				row:_AttachSecondaryText(false)
+				assert.equal(secondary, text.parent)
+				assert.equal(1, text.layoutIndex)
+				assert.is_nil(text.align)
+			end)
+
+			it("leaves the text alone when it is already in the right place", function()
+				text.parent = primary
+				row:_AttachSecondaryText(true)
+				assert.is_nil(text.setCount)
+			end)
+		end)
+
+		describe("ShowText", function()
+			before_each(function()
+				stub(row, "LayoutPrimaryLine")
+				stub(row, "LayoutSecondaryLine")
+				stub(row, "_SyncSecondaryLayout")
+			end)
+
+			it("shows the text without opening the second line", function()
+				styling()
+				RLF_RowTextMixin.ShowText(row, "Main")
+				assert.stub(row.SecondaryText.Show).was.called(1)
+				assert.stub(row.SecondaryLineLayout.Hide).was.called(1)
+				assert.stub(row.SecondaryLineLayout.Show).was_not.called()
+				assert.stub(row.LayoutSecondaryLine).was_not.called()
+			end)
+
+			it("still opens the second line when not inline", function()
+				styling({ secondaryRowTextInline = false })
+				RLF_RowTextMixin.ShowText(row, "Main")
+				assert.stub(row.SecondaryLineLayout.Show).was.called(1)
+				assert.stub(row.LayoutSecondaryLine).was.called(1)
+			end)
+		end)
+
+		describe("_SyncSecondaryLayout", function()
+			before_each(function()
+				stub(row, "StyleText")
+			end)
+
+			it("rebuilds the layout when the secondary text has changed since it was built", function()
+				styling()
+				row.cachedSecondaryText = nil
+				row.cachedSecondaryInline = true
+				row:_SyncSecondaryLayout()
+				assert.stub(row.StyleText).was.called(1)
+			end)
+
+			it("rebuilds the layout when the mode has changed", function()
+				styling()
+				row.cachedSecondaryText = row.secondaryText
+				row.cachedSecondaryInline = false
+				row:_SyncSecondaryLayout()
+				assert.stub(row.StyleText).was.called(1)
+			end)
+
+			it("rebuilds the layout of a pooled row, which forgets its mode when released", function()
+				styling()
+				row.cachedSecondaryText = row.secondaryText
+				row.cachedSecondaryInline = nil
+				row:_SyncSecondaryLayout()
+				assert.stub(row.StyleText).was.called(1)
+			end)
+
+			it("leaves a layout that is already right alone", function()
+				styling()
+				row.cachedSecondaryText = row.secondaryText
+				row.cachedSecondaryInline = true
+				row:_SyncSecondaryLayout()
+				assert.stub(row.StyleText).was_not.called()
+			end)
+		end)
+
+		describe("_NudgeInlineSecondaryBaseline", function()
+			it("lifts the smaller text by the share of the size difference that sits below the baseline", function()
+				row.PrimaryText.GetFont = function()
+					return "f", 14, ""
+				end
+				row.SecondaryText.GetFont = function()
+					return "f", 8, ""
+				end
+				row:_NudgeInlineSecondaryBaseline()
+				assert.equal(1, row.SecondaryText.bottomPadding) -- (14 - 8) * 0.2 = 1.2
+			end)
+
+			it("lifts more for a bigger difference", function()
+				row.PrimaryText.GetFont = function()
+					return "f", 24, ""
+				end
+				row.SecondaryText.GetFont = function()
+					return "f", 8, ""
+				end
+				row:_NudgeInlineSecondaryBaseline()
+				assert.equal(3, row.SecondaryText.bottomPadding) -- 16 * 0.2 = 3.2
+			end)
+
+			it("does nothing when the two sizes match or are unknown", function()
+				row.PrimaryText.GetFont = function()
+					return "f", 12, ""
+				end
+				row.SecondaryText.GetFont = function()
+					return "f", 12, ""
+				end
+				row:_NudgeInlineSecondaryBaseline()
+				assert.is_nil(row.SecondaryText.bottomPadding)
+				row.SecondaryText.GetFont = function() end
+				row:_NudgeInlineSecondaryBaseline()
+				assert.is_nil(row.SecondaryText.bottomPadding)
+			end)
+		end)
+
+		describe("LayoutPrimaryLine budget", function()
+			-- iconSize 32, feedWidth 200: available = 152; spacing 8.
+			before_each(function()
+				styling()
+				row.rawPrimaryText = "Some Item Name"
+				row.PrimaryLineLayout.spacing = 8
+				row.ItemCountText.IsShown = function()
+					return false
+				end
+				row.AmountText.IsShown = function()
+					return false
+				end
+				row.SecondaryText.IsShown = function()
+					return true
+				end
+			end)
+
+			it("gives the secondary text its natural width when both fit", function()
+				row.PrimaryText.GetUnboundedStringWidth = function()
+					return 60
+				end
+				row.SecondaryText.GetUnboundedStringWidth = function()
+					return 50
+				end
+				RLF_RowTextMixin.LayoutPrimaryLine(row)
+				assert.stub(row.PrimaryText.SetWidth).was.called_with(row.PrimaryText, 60)
+				assert.stub(row.SecondaryText.SetWidth).was.called_with(row.SecondaryText, 50)
+			end)
+
+			it("shortens the secondary text before the item name", function()
+				row.PrimaryText.GetUnboundedStringWidth = function()
+					return 100
+				end
+				row.SecondaryText.GetUnboundedStringWidth = function()
+					return 80
+				end
+				RLF_RowTextMixin.LayoutPrimaryLine(row)
+				-- 152 available - 100 name - 8 gap = 44 left for the secondary text.
+				assert.stub(row.PrimaryText.SetWidth).was.called_with(row.PrimaryText, 100)
+				assert.stub(row.SecondaryText.SetWidth).was.called_with(row.SecondaryText, 44)
+			end)
+
+			it("drops the secondary text when too little room is left to read it", function()
+				row.PrimaryText.GetUnboundedStringWidth = function()
+					return 140
+				end
+				row.SecondaryText.GetUnboundedStringWidth = function()
+					return 80
+				end
+				RLF_RowTextMixin.LayoutPrimaryLine(row)
+				assert.stub(row.SecondaryText.Hide).was.called()
+				assert.stub(row.PrimaryText.SetWidth).was.called_with(row.PrimaryText, 140)
+			end)
+
+			it("truncates the item name only when it alone does not fit", function()
+				row.PrimaryText.GetUnboundedStringWidth = function()
+					return 300
+				end
+				row.SecondaryText.GetUnboundedStringWidth = function()
+					return 80
+				end
+				RLF_RowTextMixin.LayoutPrimaryLine(row)
+				assert.stub(row.SecondaryText.Hide).was.called()
+				assert.stub(row.PrimaryText.SetWidth).was.called_with(row.PrimaryText, 152)
+			end)
+		end)
+	end)
+
 	-- ── ShowText ───────────────────────────────────────────────────────────
 
 	describe("ShowText", function()

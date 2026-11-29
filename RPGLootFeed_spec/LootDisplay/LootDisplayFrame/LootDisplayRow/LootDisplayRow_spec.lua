@@ -1531,6 +1531,7 @@ describe("LootDisplayRowMixin", function()
 			end
 			row.isPinned = true
 			row.pinnedFrameOffset = 42
+			row.cachedSecondaryInline = true
 			row.CleanupLootRoll = function() end
 
 			local function noopEl()
@@ -1584,6 +1585,8 @@ describe("LootDisplayRowMixin", function()
 
 			assert.is_false(row.isPinned)
 			assert.is_nil(row.pinnedFrameOffset)
+			-- A pooled row must rebuild its text layout, not inherit the last one's.
+			assert.is_nil(row.cachedSecondaryInline)
 		end)
 	end)
 end)

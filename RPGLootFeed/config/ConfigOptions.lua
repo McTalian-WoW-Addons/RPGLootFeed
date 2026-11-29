@@ -72,6 +72,7 @@ G_RLF.defaults = {
 				},
 				styling = {
 					enabledSecondaryRowText = false,
+					secondaryRowTextInline = false,
 					textAlignment = "LEFT",
 					growUp = true,
 					rowBackgroundType = 1, -- GRADIENT
@@ -359,6 +360,7 @@ G_RLF.defaults = {
 				},
 				styling = {
 					enabledSecondaryRowText = false,
+					secondaryRowTextInline = false,
 					textAlignment = "LEFT",
 					growUp = true,
 					rowBackgroundType = 1, -- GRADIENT

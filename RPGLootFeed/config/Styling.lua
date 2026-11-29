@@ -179,6 +179,19 @@ function Styling:SetEnabledSecondaryRowText(_, value)
 	G_RLF.LootDisplay:UpdateRowStyles(self.frameId)
 end
 
+function Styling:GetSecondaryRowTextInline()
+	return G_RLF.DbAccessor:Styling(self.frameId).secondaryRowTextInline
+end
+
+function Styling:SetSecondaryRowTextInline(_, value)
+	G_RLF.DbAccessor:Styling(self.frameId).secondaryRowTextInline = value
+	G_RLF.LootDisplay:UpdateRowStyles(self.frameId)
+end
+
+function Styling:IsSecondaryRowTextInlineDisabled()
+	return not G_RLF.DbAccessor:Styling(self.frameId).enabledSecondaryRowText
+end
+
 function Styling:GetEnableTopLeftIconText()
 	return G_RLF.DbAccessor:Styling(self.frameId).enableTopLeftIconText
 end

@@ -102,6 +102,67 @@ function RLF_RowTextMixin:CreateSecondaryLineLayout()
 	self.SecondaryLineLayout = layout
 end
 
+--- Smallest width worth showing secondary text in when it shares the primary line;
+--- narrower than this it would be little more than an ellipsis.
+local MIN_INLINE_SECONDARY_WIDTH = 24
+
+--- How much of a font size difference shows up as a baseline difference when two text boxes
+--- share a bottom edge: roughly the share of a font's height that sits below its baseline.
+local INLINE_BASELINE_RATIO = 0.2
+
+--- Is this row's secondary text set to sit on the primary line? Loot roll rows keep
+--- two lines: their roll buttons already claim the right end of the first one.
+---@return boolean
+function RLF_RowTextMixin:IsSecondaryInline()
+	if self._isLootRollRow or self.secondaryText == nil or self.secondaryText == "" then
+		return false
+	end
+	local stylingDb = G_RLF.DbAccessor:Styling(self.frameType)
+	return stylingDb ~= nil and stylingDb.enabledSecondaryRowText and stylingDb.secondaryRowTextInline and true or false
+end
+
+--- Re-run the row's text layout if the secondary text, or where it belongs, has changed
+--- since the layout was last built. StyleText() only runs when a row is first styled, but
+--- a row's secondary text is set again when more loot merges into it, and a pooled row
+--- starts from the layout of whatever it showed last.
+function RLF_RowTextMixin:_SyncSecondaryLayout()
+	if self.cachedSecondaryInline ~= self:IsSecondaryInline() or self.cachedSecondaryText ~= self.secondaryText then
+		self:StyleText()
+	end
+end
+
+--- Bottom-aligned text boxes of different sizes still differ in baseline: a font's descent
+--- grows with its size, so the larger item name sits a little higher above the box bottom
+--- than the smaller secondary text does. Lift the secondary text by that difference.
+function RLF_RowTextMixin:_NudgeInlineSecondaryBaseline()
+	local primarySize = select(2, self.PrimaryText:GetFont())
+	local secondarySize = select(2, self.SecondaryText:GetFont())
+	local lift = 0
+	if primarySize and secondarySize and primarySize > secondarySize then
+		lift = math.floor((primarySize - secondarySize) * INLINE_BASELINE_RATIO + 0.5)
+	end
+	self.SecondaryText.bottomPadding = lift > 0 and lift or nil
+end
+
+--- Put SecondaryText where the current mode wants it: a child of the primary line's
+--- layout (after the item count) when inline, otherwise alone on the secondary line.
+--- Safe to call repeatedly.
+---@param inline boolean
+function RLF_RowTextMixin:_AttachSecondaryText(inline)
+	local parent = inline and self.PrimaryLineLayout or self.SecondaryLineLayout
+	if self.SecondaryText:GetParent() ~= parent then
+		self.SecondaryText:SetParent(parent)
+	end
+	self.SecondaryText.layoutIndex = inline and 5 or 1
+	-- The layout hangs children from the top by default, which leaves the smaller secondary
+	-- font floating above the item name. Bottom-aligning the text boxes lines the baselines
+	-- up, since a font's descent scales with its size.
+	self.SecondaryText.align = inline and "bottom" or nil
+	if not inline then
+		self.SecondaryText.bottomPadding = nil
+	end
+end
+
 --- Setup font styling for top left text
 --- @param stylingDb? RLF_ConfigStyling
 function RLF_RowTextMixin:StyleTopLeftText(stylingDb)
@@ -237,6 +298,7 @@ function RLF_RowTextMixin:StyleText()
 		or self.cachedRowTextXOffset ~= spacing
 		or self.cachedRowTextIcon ~= self.icon
 		or self.cachedEnabledSecondaryText ~= enabledSecondaryRowText
+		or self.cachedSecondaryInline ~= self:IsSecondaryInline()
 		or self.cachedSecondaryText ~= self.secondaryText
 		or self.cachedUnitText ~= self.unit
 		or self.cachedPaddingText ~= padding
@@ -245,6 +307,7 @@ function RLF_RowTextMixin:StyleText()
 		self.cachedRowTextXOffset = spacing
 		self.cachedRowTextIcon = self.icon
 		self.cachedEnabledSecondaryText = enabledSecondaryRowText
+		self.cachedSecondaryInline = self:IsSecondaryInline()
 		self.cachedSecondaryText = self.secondaryText
 		self.cachedUnitText = self.unit
 		self.cachedPaddingText = padding
@@ -295,7 +358,22 @@ function RLF_RowTextMixin:_LayoutRowLines(textAlignment, iconOnLeft, padding, sp
 		self.PrimaryLineLayout:SetPoint(anchor, self.Icon, anchor, 0, 0)
 	end
 
-	if self.secondaryText ~= nil and self.secondaryText ~= "" then
+	if self:IsSecondaryInline() then
+		-- One line: the secondary text is another child of the primary line, which keeps
+		-- the vertical centering a row without secondary text has.
+		self:_AttachSecondaryText(true)
+		self.SecondaryText:SetJustifyH(anchor)
+		self.SecondaryLineLayout:Hide()
+		if self.unit and self.elementSecondaryTextColor then
+			self.SecondaryText:SetTextColor(
+				self.elementSecondaryTextColor.r,
+				self.elementSecondaryTextColor.g,
+				self.elementSecondaryTextColor.b,
+				1
+			)
+		end
+	elseif self.secondaryText ~= nil and self.secondaryText ~= "" then
+		self:_AttachSecondaryText(false)
 		self.SecondaryLineLayout:ClearAllPoints()
 		self.SecondaryText:SetJustifyH(anchor)
 		if self.icon then
@@ -410,7 +488,9 @@ function RLF_RowTextMixin:RecheckSecondaryCoinDisplayAnchor()
 	end
 	local spacing = self.PrimaryLineLayout and self.PrimaryLineLayout.spacing or 2
 	local anchorFrame = self.PrimaryText
-	if self.ItemCountText and self.ItemCountText:IsShown() then
+	if self:IsSecondaryInline() and self.SecondaryText:IsShown() then
+		anchorFrame = self.SecondaryText
+	elseif self.ItemCountText and self.ItemCountText:IsShown() then
 		anchorFrame = self.ItemCountText
 	elseif self.AmountText and self.AmountText:IsShown() then
 		anchorFrame = self.AmountText
@@ -532,6 +612,27 @@ function RLF_RowTextMixin:LayoutPrimaryLine()
 	local maxPrimaryWidth =
 		math.max(1, availableWidth - amountTextWidth - itemCountWidth - coinDisplayWidth - secondaryCoinOnPrimaryWidth)
 	local naturalWidth = self.PrimaryText:GetUnboundedStringWidth()
+
+	-- Secondary text on the same line: the item name keeps what it needs, and the
+	-- secondary text takes what is left, or is dropped when that is too little to read.
+	local inlineSecondaryWidth = 0
+	if self:IsSecondaryInline() and self.SecondaryText:IsShown() then
+		local gap = self.PrimaryLineLayout.spacing
+		local secondaryNatural = self.SecondaryText:GetUnboundedStringWidth()
+		local room = maxPrimaryWidth - math.min(naturalWidth, maxPrimaryWidth) - gap
+		inlineSecondaryWidth = math.min(secondaryNatural, room)
+		if inlineSecondaryWidth < MIN_INLINE_SECONDARY_WIDTH and inlineSecondaryWidth < secondaryNatural then
+			self.SecondaryText:Hide()
+			inlineSecondaryWidth = 0
+		else
+			self.SecondaryText:SetWidth(math.max(1, inlineSecondaryWidth))
+			self.SecondaryText:SetText(self.secondaryText)
+			inlineSecondaryWidth = inlineSecondaryWidth + gap
+			self:_NudgeInlineSecondaryBaseline()
+		end
+	end
+	maxPrimaryWidth = math.max(1, maxPrimaryWidth - inlineSecondaryWidth)
+
 	local primaryTextWidth = math.min(naturalWidth, maxPrimaryWidth)
 	self.PrimaryText:SetWidth(primaryTextWidth)
 	-- Re-set the stored raw text so GetText() always returns the full original
@@ -686,10 +787,18 @@ function RLF_RowTextMixin:ShowText(rawText, r, g, b, a)
 	---@type RLF_ConfigStyling
 	local stylingDb = G_RLF.DbAccessor:Styling(self.frameType)
 	if stylingDb.enabledSecondaryRowText and self.secondaryText ~= nil and self.secondaryText ~= "" then
+		self:_SyncSecondaryLayout()
+		local inline = self:IsSecondaryInline()
+		self:_AttachSecondaryText(inline)
 		self.SecondaryText:SetText(self.secondaryText)
 		self.SecondaryText:Show()
-		self.SecondaryLineLayout:Show()
-		self:LayoutSecondaryLine()
+		if inline then
+			-- Sized with the primary line in LayoutPrimaryLine() below.
+			self.SecondaryLineLayout:Hide()
+		else
+			self.SecondaryLineLayout:Show()
+			self:LayoutSecondaryLine()
+		end
 		-- Mirror the secondary text colour into the SecondaryCoinDisplay.
 		local sr, sg, sb, sa = self.SecondaryText:GetTextColor()
 		self._secondaryR, self._secondaryG, self._secondaryB, self._secondaryA = sr, sg, sb, sa
@@ -703,7 +812,59 @@ function RLF_RowTextMixin:ShowText(rawText, r, g, b, a)
 	-- a deferred UpdateItemCount → ShowItemCountText call).  PrimaryText gets
 	-- the full available width on this pass.
 	self:LayoutPrimaryLine()
+	--@alpha@
+	self:_AuditInlineSecondaryText()
+	--@end-alpha@
 end
+
+--@alpha@
+--- Alpha builds only: after an inline row settles, check that its secondary text really
+--- sits on the item name's line, and log everything about the row if it does not. A row
+--- that lands on a second line is rare enough that the state it was in is the clue.
+function RLF_RowTextMixin:_AuditInlineSecondaryText()
+	RunNextFrame(function()
+		if not self:IsSecondaryInline() or not self.SecondaryText:IsShown() then
+			return
+		end
+		local primary, secondary = self.PrimaryText, self.SecondaryText
+		local primaryBottom, secondaryTop = primary:GetBottom(), secondary:GetTop()
+		if not (primaryBottom and secondaryTop) or secondaryTop > primaryBottom then
+			return
+		end
+		local function shown(region)
+			return region and tostring(region:IsShown()) or "nil"
+		end
+		G_RLF:LogWarn(
+			"Inline secondary text is below the item name",
+			addonName,
+			"RowText",
+			self.key,
+			string.format(
+				"type=%s inline=%s parentIsPrimaryLine=%s secondaryLineShown=%s layoutIndex=%s align=%s "
+					.. "cachedInline=%s cachedText=%s text=%q rollRow=%s history=%s unit=%s "
+					.. "primaryTop=%s primaryBottom=%s secondaryTop=%s secondaryBottom=%s secondaryWidth=%s",
+				tostring(self.type),
+				tostring(self:IsSecondaryInline()),
+				tostring(secondary:GetParent() == self.PrimaryLineLayout),
+				shown(self.SecondaryLineLayout),
+				tostring(secondary.layoutIndex),
+				tostring(secondary.align),
+				tostring(self.cachedSecondaryInline),
+				tostring(self.cachedSecondaryText),
+				tostring(self.secondaryText):sub(1, 40),
+				tostring(self._isLootRollRow),
+				tostring(self.isHistoryMode),
+				tostring(self.unit),
+				tostring(primary:GetTop()),
+				tostring(primaryBottom),
+				tostring(secondaryTop),
+				tostring(secondary:GetBottom()),
+				tostring(secondary:GetWidth())
+			)
+		)
+	end)
+end
+--@end-alpha@
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- CoinDisplay — real-texture denomination display for primary money rows.
