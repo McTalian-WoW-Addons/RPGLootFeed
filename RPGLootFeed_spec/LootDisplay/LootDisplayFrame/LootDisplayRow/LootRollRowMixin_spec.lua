@@ -1298,6 +1298,7 @@ describe("RLF_LootRollRowMixin", function()
 			-- Prove the indirection actually happened before relying on it.
 			assert.are.equal(moduleRef, row.moduleRef)
 			assert.are.equal(999, row.rollID)
+			assert.is_true(row._isLootRollRow)
 
 			local btn = newDummyButton()
 			row._rolled = true
@@ -1325,6 +1326,17 @@ describe("RLF_LootRollRowMixin", function()
 			assert.stub(row.ItemCountText.Hide).was.called(1)
 			assert.is_nil(row._rollTimerFrame)
 			assert.stub(row.ResetTimerBar).was.called(1)
+		end)
+
+		it("no longer treats the pooled frame as a roll row when it was released unresolved", function()
+			-- Only OnRollResolved used to clear this flag, so a roll row that was cancelled or
+			-- dismissed first stayed marked, and the next ordinary row on the frame inherited it.
+			row._isLootRollRow = true
+			row._resolved = nil
+
+			row:CleanupLootRoll()
+
+			assert.is_false(row._isLootRollRow)
 		end)
 	end)
 
