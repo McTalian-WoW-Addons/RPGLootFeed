@@ -707,6 +707,33 @@ describe("Money", function()
 			assert.equal(1050000, Money.startingMoney)
 		end)
 
+		it("plays the loot sound when money is gained", function()
+			Money.startingMoney = 1000000
+			Money.moneyApi.GetMoney = function()
+				return 1050000
+			end
+			local soundSpy = spy.on(Money, "PlaySoundIfEnabled")
+
+			Money:PLAYER_MONEY("PLAYER_MONEY")
+
+			assert.spy(soundSpy).was.called(1)
+		end)
+
+		it("shows spending in the feed but does not play the loot sound for it", function()
+			Money.startingMoney = 1000000
+			Money.moneyApi.GetMoney = function()
+				return 950000
+			end -- paid 5 gold at a vendor
+			local buildPayloadSpy = spy.on(Money, "BuildPayload")
+			local soundSpy = spy.on(Money, "PlaySoundIfEnabled")
+
+			Money:PLAYER_MONEY("PLAYER_MONEY")
+
+			assert.spy(buildPayloadSpy).was.called_with(Money, -50000)
+			assert.spy(sendMessageSpy).was.called(1)
+			assert.spy(soundSpy).was_not.called()
+		end)
+
 		it("ignores zero money changes", function()
 			Money.startingMoney = 1000000
 			Money.moneyApi.GetMoney = function()
