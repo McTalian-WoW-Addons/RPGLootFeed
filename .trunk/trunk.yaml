@@ -28,7 +28,6 @@ lint:
       paths:
         - "*_spec/**"
         - .scripts/**
-        - RPGLootFeed/GameTesting/GameTestRunner.lua
   enabled:
     - no-invalid-prints
   definitions:

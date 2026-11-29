@@ -199,7 +199,7 @@ watch: toc_check missing_locale_key_check check_untracked_files
 	@wow-build-tools build watch -t RPGLootFeed -r ./.release --force-alpha
 
 dev: toc_check missing_locale_key_check check_untracked_files
-	@wow-build-tools build -d -t RPGLootFeed -r ./.release --skipChangelog
+	@wow-build-tools build -d -t RPGLootFeed -r ./.release --skipChangelog --force-alpha
 
 build: toc_check missing_locale_key_check check_untracked_files
 	@wow-build-tools build -d -t RPGLootFeed -r ./.release

@@ -287,120 +287,39 @@ function TestMode:AuditRowEdges()
 	edgesEmit("Edge audit done") -- nocheck
 end
 
-local buttons
-local autoShown = false
+--- The debug buttons: "RLF Integration" runs the integration test, "RLF Debug" the item
+--- probe, "RLF Rows" fires test rows into the feed and "RLF Edges" reports where the rows'
+--- edges fall on the pixel grid. LibGameTest adds "Reload UI" last, shows them after a
+--- /reload and puts them away when the character moves.
+local buttons = LibStub("LibGameTest-1.0"):NewDebugButtons({
+	{
+		"RLF Integration",
+		function()
+			TestMode:IntegrationTest()
+		end,
+	},
+	{
+		"RLF Debug",
+		function()
+			TestMode:DebugProbe()
+		end,
+	},
+	{
+		"RLF Rows",
+		function()
+			TestMode:FireTestRows()
+		end,
+	},
+	{
+		"RLF Edges",
+		function()
+			TestMode:AuditRowEdges()
+		end,
+	},
+})
 
-local function makeButton(label, anchorTo, onClick)
-	local button = CreateFrame("Button", nil, UIParent, "UIPanelButtonTemplate")
-	button:SetSize(140, 32)
-	button:SetText(label)
-	button:SetFrameStrata("DIALOG")
-	button:SetMovable(true)
-	button:EnableMouse(true)
-	button:RegisterForDrag("RightButton")
-	button:SetScript("OnDragStart", button.StartMoving)
-	button:SetScript("OnDragStop", button.StopMovingOrSizing)
-	button:SetScript("OnClick", onClick)
-	if anchorTo then
-		button:SetPoint("TOP", anchorTo, "BOTTOM", 0, -4)
-	else
-		button:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
-	end
-	button:Hide()
-	return button
-end
-
---- Build the stack of buttons once, top to bottom. Add new buttons above "Reload UI",
---- which stays last.
-local function ensureButtons()
-	if buttons then
-		return
-	end
-	local specs = {
-		{
-			"RLF Integration",
-			function()
-				TestMode:IntegrationTest()
-			end,
-		},
-		{
-			"RLF Debug",
-			function()
-				TestMode:DebugProbe()
-			end,
-		},
-		{
-			"RLF Rows",
-			function()
-				TestMode:FireTestRows()
-			end,
-		},
-		{
-			"RLF Edges",
-			function()
-				TestMode:AuditRowEdges()
-			end,
-		},
-		{
-			"Reload UI",
-			function()
-				ReloadUI()
-			end,
-		},
-	}
-	buttons = {}
-	for _, spec in ipairs(specs) do
-		table.insert(buttons, makeButton(spec[1], buttons[#buttons], spec[2]))
-	end
-end
-
-local function setButtonsShown(show)
-	ensureButtons()
-	for _, button in ipairs(buttons) do
-		button:SetShown(show)
-	end
-end
-
---- Show or hide the debug buttons in the middle of the screen, so scripts do not have to
---- fit in the chat box: "RLF Integration" runs the integration test, "RLF Debug" the item
---- probe, "RLF Rows" fires test rows into the feed, "RLF Edges" reports where the rows'
---- edges fall on the pixel grid and "Reload UI" reloads the interface (saving the
---- results). Right-drag a button to move it.
+--- Show or hide the debug buttons by hand (/rlf debug); they stay up until toggled off.
 function TestMode:ToggleDebugButton()
-	ensureButtons()
-	autoShown = false
-	setButtonsShown(not buttons[1]:IsShown())
-end
-
--- After a /reload the buttons come up on their own, so the next test run does not need the
--- keyboard; moving the character puts them away again. Showing them by hand with
--- /rlf debug leaves them up until toggled off.
-local function hideAutoShownButtons()
-	if autoShown then
-		autoShown = false
-		setButtonsShown(false)
-	end
-end
-
-local eventFrame = CreateFrame("Frame")
-eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
--- Clients without the movement event fall back to watching the character's speed.
-local hasMovementEvent = pcall(eventFrame.RegisterEvent, eventFrame, "PLAYER_STARTED_MOVING")
-eventFrame:SetScript("OnEvent", function(_, event, _, isReloadingUi)
-	if event == "PLAYER_ENTERING_WORLD" then
-		if isReloadingUi then
-			setButtonsShown(true)
-			autoShown = true
-		end
-	elseif event == "PLAYER_STARTED_MOVING" then
-		hideAutoShownButtons()
-	end
-end)
-if not hasMovementEvent then
-	eventFrame:SetScript("OnUpdate", function()
-		if autoShown and GetUnitSpeed and GetUnitSpeed("player") > 0 then
-			hideAutoShownButtons()
-		end
-	end)
+	buttons:Toggle()
 end
 --@end-alpha@
