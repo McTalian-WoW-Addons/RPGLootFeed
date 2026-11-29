@@ -15,6 +15,7 @@
   <Script file="ItemInfoKeystone.lua"/>
   <Script file="ItemInfoTransmog.lua"/>
   <Script file="ItemInfoEquipment.lua"/>
+  <Script file="LootSender.lua"/>
   <Script file="Logger.lua"/>
   <Script file="LoggerUI.lua"/>
   <Script file="Maps.lua"/>

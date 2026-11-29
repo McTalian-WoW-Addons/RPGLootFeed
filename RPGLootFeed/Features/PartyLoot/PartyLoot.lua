@@ -239,15 +239,7 @@ function PartyLoot:CHAT_MSG_LOOT(eventName, ...)
 		return
 	end
 
-	-- Sender names may carry a realm suffix that UnitName("player") lacks, and not
-	-- every flavor provides a GUID, so match the bare name first, then the GUID.
-	local sender = (playerName2 or ""):gsub("%-.+", "")
-	-- Forever senders are "First Last"; UnitName("player") returns only the first name.
-	local me = sender == self.partyLootApi.UnitName("player")
-		or (playerName2 or "") == self.partyLootApi.GetUnitName("player", false)
-	if not me and guid and guid ~= "" then
-		me = guid == self.partyLootApi.GetPlayerGuid()
-	end
+	local me = G_RLF.LootSender.IsMe(self.partyLootApi, playerName2, guid)
 
 	if me then
 		-- Ignore our own loot, handled by ItemLoot
