@@ -1100,11 +1100,62 @@ function RLF_RowAnimationMixin:ResumeGlow()
 	end
 end
 
+local ICON_BORDER_OUTSET = 4
+local ROW_TINT_ALPHA = 0.25
+local ICON_BORDER_ALPHA = 0.9
+
+--- Static (non-animated) highlight styles: a solid frame around the icon, or a tint over
+--- the row. Textures are created on first use and hidden again by ResetHighlightStyle.
+---@param style string G_RLF.HighlightStyle
+---@param color number[]|nil
+function RLF_RowAnimationMixin:ApplyStaticHighlight(style, color)
+	local r, g, b = 1, 1, 1
+	if color then
+		r, g, b = color[1], color[2], color[3]
+	end
+	if style == G_RLF.HighlightStyle.ICON_BORDER then
+		if not self.highlightIconFrame then
+			-- Behind the icon art, so only the outset shows as a frame around it.
+			self.highlightIconFrame = self.Icon:CreateTexture(nil, "BACKGROUND", nil, -8)
+			self.highlightIconFrame:SetTexture("Interface\\Buttons\\WHITE8x8")
+			local outset = G_RLF.PerfPixel.PScale(ICON_BORDER_OUTSET)
+			self.highlightIconFrame:SetPoint("TOPLEFT", self.Icon, "TOPLEFT", -outset, outset)
+			self.highlightIconFrame:SetPoint("BOTTOMRIGHT", self.Icon, "BOTTOMRIGHT", outset, -outset)
+		end
+		self.highlightIconFrame:SetVertexColor(r, g, b, ICON_BORDER_ALPHA)
+		self.highlightIconFrame:Show()
+	elseif style == G_RLF.HighlightStyle.ROW_TINT then
+		if not self.highlightRowTint then
+			-- Above the row background, below the text and icon.
+			self.highlightRowTint = self:CreateTexture(nil, "BACKGROUND", nil, 3)
+			self.highlightRowTint:SetTexture("Interface\\Buttons\\WHITE8x8")
+			self.highlightRowTint:SetAllPoints(self)
+		end
+		self.highlightRowTint:SetVertexColor(r, g, b, ROW_TINT_ALPHA)
+		self.highlightRowTint:Show()
+	end
+end
+
+--- Hide the static highlight textures; called when a row is recycled.
+function RLF_RowAnimationMixin:ResetHighlightStyle()
+	if self.highlightIconFrame then
+		self.highlightIconFrame:Hide()
+	end
+	if self.highlightRowTint then
+		self.highlightRowTint:Hide()
+	end
+end
+
 function RLF_RowAnimationMixin:HighlightIcon()
 	if self.highlight then
 		RunNextFrame(function()
+			local style = self.highlightStyle or G_RLF.HighlightStyle.GLOW
 			if self.type == G_RLF.FeatureModule.Transmog and G_RLF:IsRetail() then
 				self:PlayTransmogEffect()
+			elseif style == G_RLF.HighlightStyle.NONE then
+				return
+			elseif style ~= G_RLF.HighlightStyle.GLOW then
+				self:ApplyStaticHighlight(style, self.highlightColor)
 			else
 				-- A highlight reason's color tints the glow. The stock texture is gold, so
 				-- desaturate it first or every tint would be multiplied with that gold.

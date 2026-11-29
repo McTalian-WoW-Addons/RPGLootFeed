@@ -94,6 +94,23 @@ local function validateAtlas(_, value)
 	return string.format(G_RLF.L["InvalidAtlasTexture"], value)
 end
 
+--- Highlight style choices, in the order they are listed.
+local highlightStyleSorting = {
+	G_RLF.HighlightStyle.GLOW,
+	G_RLF.HighlightStyle.ICON_BORDER,
+	G_RLF.HighlightStyle.ROW_TINT,
+	G_RLF.HighlightStyle.NONE,
+}
+
+local function highlightStyleValues()
+	return {
+		[G_RLF.HighlightStyle.GLOW] = G_RLF.L["Icon Glow"],
+		[G_RLF.HighlightStyle.ICON_BORDER] = G_RLF.L["Icon Border"],
+		[G_RLF.HighlightStyle.ROW_TINT] = G_RLF.L["Row Tint"],
+		[G_RLF.HighlightStyle.NONE] = G_RLF.L["No Highlight"],
+	}
+end
+
 local function soundOptionValues()
 	local sounds = {}
 	for k, v in pairs(lsm:HashTable(lsm.MediaType.SOUND)) do
@@ -980,6 +997,24 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 								end,
 								order = 2,
 							},
+							highlightMountStyle = {
+								type = "select",
+								name = G_RLF.L["Highlight Style"],
+								desc = G_RLF.L["HighlightStyleDesc"],
+								width = "normal",
+								values = highlightStyleValues,
+								sorting = highlightStyleSorting,
+								disabled = function()
+									return not fc().enabled or not fc().itemHighlights.mounts
+								end,
+								get = function()
+									return fc().itemHighlightStyles.mounts
+								end,
+								set = function(_, value)
+									fc().itemHighlightStyles.mounts = value
+								end,
+								order = 2.5,
+							},
 							highlightLegendary = {
 								type = "toggle",
 								name = G_RLF.L["Highlight Legendary Items"],
@@ -1008,6 +1043,24 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 									fc().itemHighlightColors.legendary = { r, g, b }
 								end,
 								order = 4,
+							},
+							highlightLegendaryStyle = {
+								type = "select",
+								name = G_RLF.L["Highlight Style"],
+								desc = G_RLF.L["HighlightStyleDesc"],
+								width = "normal",
+								values = highlightStyleValues,
+								sorting = highlightStyleSorting,
+								disabled = function()
+									return not fc().enabled or not fc().itemHighlights.legendary
+								end,
+								get = function()
+									return fc().itemHighlightStyles.legendary
+								end,
+								set = function(_, value)
+									fc().itemHighlightStyles.legendary = value
+								end,
+								order = 4.5,
 							},
 							highlightBetterThanEquipped = {
 								type = "toggle",
@@ -1038,6 +1091,24 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 								end,
 								order = 6,
 							},
+							highlightBetterThanEquippedStyle = {
+								type = "select",
+								name = G_RLF.L["Highlight Style"],
+								desc = G_RLF.L["HighlightStyleDesc"],
+								width = "normal",
+								values = highlightStyleValues,
+								sorting = highlightStyleSorting,
+								disabled = function()
+									return not fc().enabled or not fc().itemHighlights.betterThanEquipped
+								end,
+								get = function()
+									return fc().itemHighlightStyles.betterThanEquipped
+								end,
+								set = function(_, value)
+									fc().itemHighlightStyles.betterThanEquipped = value
+								end,
+								order = 6.5,
+							},
 							hasTertiaryOrSocket = {
 								type = "toggle",
 								name = G_RLF.L["Highlight Items with Tertiary Stats or Sockets"],
@@ -1066,6 +1137,24 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 									fc().itemHighlightColors.hasTertiaryOrSocket = { r, g, b }
 								end,
 								order = 8,
+							},
+							hasTertiaryOrSocketStyle = {
+								type = "select",
+								name = G_RLF.L["Highlight Style"],
+								desc = G_RLF.L["HighlightStyleDesc"],
+								width = "normal",
+								values = highlightStyleValues,
+								sorting = highlightStyleSorting,
+								disabled = function()
+									return not fc().enabled or not fc().itemHighlights.hasTertiaryOrSocket
+								end,
+								get = function()
+									return fc().itemHighlightStyles.hasTertiaryOrSocket
+								end,
+								set = function(_, value)
+									fc().itemHighlightStyles.hasTertiaryOrSocket = value
+								end,
+								order = 8.5,
 							},
 							highlightQuest = {
 								type = "toggle",
@@ -1096,6 +1185,24 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 								end,
 								order = 10,
 							},
+							highlightQuestStyle = {
+								type = "select",
+								name = G_RLF.L["Highlight Style"],
+								desc = G_RLF.L["HighlightStyleDesc"],
+								width = "normal",
+								values = highlightStyleValues,
+								sorting = highlightStyleSorting,
+								disabled = function()
+									return not fc().enabled or not fc().itemHighlights.quest
+								end,
+								get = function()
+									return fc().itemHighlightStyles.quest
+								end,
+								set = function(_, value)
+									fc().itemHighlightStyles.quest = value
+								end,
+								order = 10.5,
+							},
 							highlightTransmog = {
 								type = "toggle",
 								name = G_RLF.L["Highlight New Transmog Items"],
@@ -1124,6 +1231,24 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 									fc().itemHighlightColors.transmog = { r, g, b }
 								end,
 								order = 12,
+							},
+							highlightTransmogStyle = {
+								type = "select",
+								name = G_RLF.L["Highlight Style"],
+								desc = G_RLF.L["HighlightStyleDesc"],
+								width = "normal",
+								values = highlightStyleValues,
+								sorting = highlightStyleSorting,
+								disabled = function()
+									return not fc().enabled or not fc().itemHighlights.transmog
+								end,
+								get = function()
+									return fc().itemHighlightStyles.transmog
+								end,
+								set = function(_, value)
+									fc().itemHighlightStyles.transmog = value
+								end,
+								order = 12.5,
 							},
 						},
 					},

@@ -394,6 +394,7 @@ function ItemLoot:BuildPayload(info, quantity, fromLink)
 		or (isNewTransmog and itemHighlights.transmog and "transmog")
 	local highlight = highlightKey and true or false
 	local highlightColor = highlightKey and (itemConfig.itemHighlightColors or {})[highlightKey] or nil
+	local highlightStyle = highlightKey and (itemConfig.itemHighlightStyles or {})[highlightKey] or nil
 	if highlight then
 		self:LogDebug("Highlighted because of " .. highlightKey, addonName, self.moduleName, key)
 	end
@@ -464,6 +465,7 @@ function ItemLoot:BuildPayload(info, quantity, fromLink)
 		quantity = quantity,
 		highlight = highlight,
 		highlightColor = highlightColor,
+		highlightStyle = highlightStyle,
 		sound = soundPath,
 		r = r,
 		g = g,

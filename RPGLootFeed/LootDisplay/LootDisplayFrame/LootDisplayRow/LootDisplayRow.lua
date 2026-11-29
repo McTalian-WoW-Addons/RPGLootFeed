@@ -15,6 +15,7 @@ local G_RLF = ns
 ---@field type string
 ---@field highlight boolean
 ---@field highlightColor? number[]
+---@field highlightStyle? string
 ---@field isHistoryMode boolean
 ---@field pendingElement table
 ---@field updatePending boolean
@@ -133,6 +134,7 @@ function LootDisplayRowMixin:Reset()
 	self.type = nil
 	self.highlight = nil
 	self.highlightColor = nil
+	self.highlightStyle = nil
 	self.isHistoryMode = false
 	self.isSampleRow = false
 	self.hasElementFadeOverride = false
@@ -182,6 +184,7 @@ function LootDisplayRowMixin:Reset()
 		self.glowTexture:SetAlpha(0.75)
 	end
 	self._glowWasPlaying = false
+	self:ResetHighlightStyle()
 	if self.HighlightBGOverlay then
 		self.HighlightBGOverlay:SetAlpha(0)
 	end
@@ -521,6 +524,7 @@ function LootDisplayRowMixin:BootstrapFromElement(element)
 
 	self.highlight = highlight
 	self.highlightColor = element.highlightColor
+	self.highlightStyle = element.highlightStyle
 	RunNextFrame(function()
 		self:Enter()
 		self:UpdateItemCount()

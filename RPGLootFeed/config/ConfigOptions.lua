@@ -183,6 +183,8 @@ G_RLF.defaults = {
 						},
 						--- Glow color for each highlight reason.
 						itemHighlightColors = G_RLF.DefaultItemHighlightColors(),
+						--- How each highlight reason is shown (see G_RLF.HighlightStyle).
+						itemHighlightStyles = G_RLF.DefaultItemHighlightStyles(),
 						auctionHouseSource = "None",
 						pricesForSellableItems = "vendor",
 						plainTextPrices = false,
@@ -472,6 +474,8 @@ G_RLF.defaults = {
 						},
 						--- Glow color for each highlight reason.
 						itemHighlightColors = G_RLF.DefaultItemHighlightColors(),
+						--- How each highlight reason is shown (see G_RLF.HighlightStyle).
+						itemHighlightStyles = G_RLF.DefaultItemHighlightStyles(),
 						auctionHouseSource = "None",
 						pricesForSellableItems = "vendor",
 						plainTextPrices = false,

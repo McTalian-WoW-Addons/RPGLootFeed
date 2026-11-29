@@ -217,6 +217,12 @@ local function runItemFeatureChecks()
 			true,
 			"Highlight: color carried from payload to element"
 		)
+		payload.highlightStyle = G_RLF.HighlightStyle.ROW_TINT
+		runner:assertEqual(
+			G_RLF.LootElementBase:fromPayload(payload).highlightStyle,
+			G_RLF.HighlightStyle.ROW_TINT,
+			"Highlight: style carried from payload to element"
+		)
 	end
 end
 

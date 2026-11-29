@@ -177,6 +177,10 @@ describe("ItemLoot Module", function()
 							legendary = { 1, 0.5, 0 },
 							hasTertiaryOrSocket = { 0, 0.8, 1 },
 						},
+						itemHighlightStyles = {
+							mounts = "rowTint",
+							legendary = "glow",
+						},
 						itemCountTextEnabled = false,
 						itemCountTextColor = { 1, 1, 1, 1 },
 						itemCountTextWrapChar = nil,
@@ -1070,6 +1074,20 @@ describe("ItemLoot Module", function()
 
 				-- mounts come first, so the mount color wins over legendary
 				assert.same({ 0.64, 0.21, 0.93 }, payload.highlightColor)
+			end)
+
+			it("carries the style of the reason that won the highlight", function()
+				ns.db.global.item.itemHighlights.mounts = true
+				local info = makeItemInfo({
+					IsMount = function()
+						return true
+					end,
+				})
+				assert.equal("rowTint", ItemLoot:BuildPayload(info, 1, nil).highlightStyle)
+			end)
+
+			it("has no style when nothing is highlighted", function()
+				assert.is_nil(ItemLoot:BuildPayload(makeItemInfo(), 1, nil).highlightStyle)
 			end)
 
 			it("has no glow color when nothing is highlighted", function()

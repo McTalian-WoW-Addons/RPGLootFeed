@@ -194,6 +194,7 @@ function G_RLF.LootElementBase:fromPayload(payload)
 	-- ── Effects ────────────────────────────────────────────────────────────────
 	element.highlight = payload.highlight or false
 	element.highlightColor = payload.highlightColor
+	element.highlightStyle = payload.highlightStyle
 	element.sound = payload.sound
 
 	-- ── Interaction ────────────────────────────────────────────────────────────
@@ -274,7 +275,8 @@ end
 ---@field a? number Alpha channel (0-1, default 1)
 ---@field colorFn? fun(netQty: number): number, number, number, number Dynamic color recomputer
 ---@field highlight? boolean Border glow / entry animation
----@field highlightColor? number[] {r, g, b} tint for the icon glow; nil keeps the default glow
+---@field highlightColor? number[] {r, g, b} tint for the highlight; nil keeps the default look
+---@field highlightStyle? string G_RLF.HighlightStyle; nil is the icon glow
 ---@field sound? string Sound file path
 ---@field isCustomLink? boolean Custom tooltip behavior flag
 ---@field sampleTooltipText? string Label shown on row hover in the options preview (sample rows only)
