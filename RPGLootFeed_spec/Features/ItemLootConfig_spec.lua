@@ -260,6 +260,7 @@ describe("ItemLootConfig module", function()
 			highlightBetterThanEquippedColor = "betterThanEquipped",
 			hasTertiaryOrSocketColor = "hasTertiaryOrSocket",
 			highlightQuestColor = "quest",
+			highlightQuestStarterColor = "questStarter",
 			highlightTransmogColor = "transmog",
 		}) do
 			it("has a color picker for " .. key, function()
@@ -309,6 +310,7 @@ describe("ItemLootConfig module", function()
 			highlightBetterThanEquippedStyle = "betterThanEquipped",
 			hasTertiaryOrSocketStyle = "hasTertiaryOrSocket",
 			highlightQuestStyle = "quest",
+			highlightQuestStarterStyle = "questStarter",
 			highlightTransmogStyle = "transmog",
 		}) do
 			it("has a style dropdown for " .. key, function()
@@ -372,6 +374,7 @@ describe("ItemLootConfig module", function()
 			highlightBetterThanEquippedCorner = "betterThanEquipped",
 			hasTertiaryOrSocketCorner = "hasTertiaryOrSocket",
 			highlightQuestCorner = "quest",
+			highlightQuestStarterCorner = "questStarter",
 			highlightTransmogCorner = "transmog",
 		}) do
 			it("has a corner dropdown for " .. key, function()

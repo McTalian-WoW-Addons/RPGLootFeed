@@ -381,6 +381,8 @@ function ItemLoot:BuildPayload(info, quantity, fromLink)
 	local isBetterThanEquipped = IsBetterThanEquipped(info)
 	local hasTertiaryOrSocket = info:HasItemRollBonus()
 	local isQuestItem = info:IsQuestItem()
+	local startsQuest = info:StartsQuest()
+	local isQuestClassItem = info:IsQuestClassItem()
 	local isNewTransmog = not info:IsAppearanceCollected()
 
 	-- ── Highlight ────────────────────────────────────────────────────────────
@@ -389,7 +391,9 @@ function ItemLoot:BuildPayload(info, quantity, fromLink)
 	local highlightKey = (isMount and itemHighlights.mounts and "mounts")
 		or (isLegendary and itemHighlights.legendary and "legendary")
 		or (isBetterThanEquipped and itemHighlights.betterThanEquipped and "betterThanEquipped")
-		or (isQuestItem and itemHighlights.quest and "quest")
+		-- An item that starts a quest is the more specific reason, so it wins over "quest item".
+		or (startsQuest and itemHighlights.questStarter and "questStarter")
+		or (isQuestClassItem and itemHighlights.quest and "quest")
 		or (hasTertiaryOrSocket and itemHighlights.hasTertiaryOrSocket and "hasTertiaryOrSocket")
 		or (isNewTransmog and itemHighlights.transmog and "transmog")
 	local highlight = highlightKey and true or false
