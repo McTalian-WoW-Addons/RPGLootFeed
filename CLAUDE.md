@@ -6,6 +6,7 @@ WoW addon (Lua, Ace3): scrolling loot feed. Flavors from `RPGLootFeed/RPGLootFee
 
 `make help` lists targets. Checks: `/wow-dev:run-checks`. Only via make: `make test`, `make test-file FILE=…`, `make all_checks`, `make toc_check`, `make dev`; `./trunk fmt && ./trunk check`.
 In-game: alpha build runs SmokeTest on load; `/rlf i` integration tests; `/rlf test` test mode.
+Per-flavor verification: `/rlf verify` (flow in `docs/agent/verification.md`); read results with `deck.py`.
 
 ## Conventions
 
