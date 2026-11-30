@@ -193,6 +193,22 @@ function RLF_RowIconMixin:StyleIcon()
 	self.Icon:SetShown(self.icon ~= nil)
 end
 
+--- Detach every mask texture from the icon. A masked texture rejects SetTexCoord (a
+--- hard Lua error) and the squaring skins leave it alone, so a masked icon would keep
+--- its rounded bevel and get no quality border. Safe to call repeatedly.
+function RLF_RowIconMixin:RemoveIconMasks()
+	local icon = self.Icon and self.Icon.icon
+	if not (icon and icon.GetNumMaskTextures and icon.GetMaskTexture and icon.RemoveMaskTexture) then
+		return
+	end
+	for i = icon:GetNumMaskTextures(), 1, -1 do
+		local mask = icon:GetMaskTexture(i)
+		if mask then
+			icon:RemoveMaskTexture(mask)
+		end
+	end
+end
+
 function RLF_RowIconMixin:UpdateIcon(key, icon, quality)
 	self.icon = icon
 
@@ -246,6 +262,12 @@ function RLF_RowIconMixin:UpdateIcon(key, icon, quality)
 			self.squareCropApplied = false
 		end
 
+		-- WoW Forever's item button masks its icon to a round bevel, and both
+		-- cropping skins skip masked icons. Drop the masks so the crop can apply.
+		if SQUARE_BORDER_SKINS[iconSkin] then
+			self:RemoveIconMasks()
+		end
+
 		if iconSkin == G_RLF.IconSkin.MASQUE then
 			-- Masque reskinning (may be costly, consider reducing frequency)
 			G_RLF.iconGroup:ReSkin(self.Icon)
@@ -262,8 +284,8 @@ function RLF_RowIconMixin:UpdateIcon(key, icon, quality)
 			-- flat black 1px border, which it has no way to tint by item
 			-- quality.  ApplyQualityBorder below draws that border instead.
 			G_RLF.EUISkin.SquareIcon(self.Icon.icon)
-			-- SquareIcon skips masked icons, and we never mask row icons, so
-			-- treat the crop as applied and let the undo above reverse it.
+			-- SquareIcon skips masked icons; RemoveIconMasks cleared any above,
+			-- so treat the crop as applied and let the undo above reverse it.
 			self.squareCropApplied = true
 		elseif iconSkin == G_RLF.IconSkin.SQUARE then
 			-- Crop the baked bevel.  A masked texture rejects SetTexCoord
