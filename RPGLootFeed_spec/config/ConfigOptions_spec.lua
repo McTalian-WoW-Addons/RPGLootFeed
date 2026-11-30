@@ -205,6 +205,11 @@ describe("ConfigOptions module", function()
 				assert.are.equal(true, p.enableIcon)
 			end)
 
+			it("itemLoot has the junk coin off by default, in the bottom right corner", function()
+				local il = wildcard.features.itemLoot
+				assert.same({ enabled = false, corner = "BOTTOMRIGHT" }, il.junkIndicator)
+			end)
+
 			it("summaries is off by default, with its junk and bag space settings", function()
 				local s = wildcard.features.summaries
 				assert.are.equal(false, s.enabled)

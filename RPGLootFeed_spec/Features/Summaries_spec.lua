@@ -7,7 +7,7 @@ local it = busted.it
 
 describe("Summaries module", function()
 	local Summaries, ns, sendMessageSpy, summariesCfg, bags, registeredEvents, registeredMessages
-	local vendorInstalled, vendorActions
+	local vendorInstalled, vendorActions, timers
 
 	--- Rows the module has asked the feed to show, oldest first.
 	local function shownRows()
@@ -34,7 +34,7 @@ describe("Summaries module", function()
 			bagSpace = { enabled = true, percentWarn = 80, percentUrgent = 90, freeSlotsBelow = 5 },
 		}
 		bags = {}
-		vendorInstalled, vendorActions = false, {}
+		vendorInstalled, vendorActions, timers = false, {}, {}
 
 		ns = {
 			DefaultIcons = { MONEY = 133785, BAG_SPACE = 133633 },
@@ -157,6 +157,9 @@ describe("Summaries module", function()
 			end,
 			GetItemSellPrice = function(itemId)
 				return ({ [100] = 50, [101] = 1234, [102] = 0, [200] = 300 })[itemId]
+			end,
+			After = function(seconds, fn)
+				table.insert(timers, { seconds = seconds, fn = fn })
 			end,
 			IsVendorAvailable = function()
 				return vendorInstalled
@@ -539,6 +542,110 @@ describe("Summaries module", function()
 
 			it("is false for an item that is not in the bags", function()
 				assert.is_false(Summaries:VendorWillSell(777))
+			end)
+		end)
+
+		describe("the junk coin on a Vendor item's row", function()
+			local rows, itemConfig
+
+			before_each(function()
+				rows = {}
+				itemConfig = { junkIndicator = { enabled = true, corner = "TOPRIGHT" } }
+				ns.db.global.frames = { [1] = {} }
+				ns.DbAccessor.Feature = function()
+					return itemConfig
+				end
+				ns.LootDisplay = {
+					GetFrame = function()
+						return {
+							GetRow = function(_, key)
+								return rows[key]
+							end,
+						}
+					end,
+				}
+			end)
+
+			local function row()
+				local r = { applied = {} }
+				r.ApplyJunkIndicator = function(self, corner)
+					table.insert(self.applied, corner)
+				end
+				return r
+			end
+
+			it("is drawn on the row of a looted item Vendor will sell", function()
+				rows["item:200"] = row()
+				Summaries:OnItemLooted("RLF_ITEM_LOOTED", 200, 2, "item:200")
+				Summaries:BAG_UPDATE_DELAYED()
+				assert.same({ "TOPRIGHT" }, rows["item:200"].applied)
+				assert.same({ corner = "TOPRIGHT" }, rows["item:200"].junkIndicator)
+			end)
+
+			it("is not drawn on the row of an item Vendor keeps", function()
+				rows["item:101"] = row()
+				Summaries:OnItemLooted("RLF_ITEM_LOOTED", 101, 0, "item:101")
+				Summaries:BAG_UPDATE_DELAYED()
+				assert.same({}, rows["item:101"].applied)
+			end)
+
+			it("is not drawn when the frame does not ask for the coin", function()
+				itemConfig.junkIndicator.enabled = false
+				rows["item:200"] = row()
+				Summaries:OnItemLooted("RLF_ITEM_LOOTED", 200, 2, "item:200")
+				Summaries:BAG_UPDATE_DELAYED()
+				assert.same({}, rows["item:200"].applied)
+			end)
+
+			it("is looked for again shortly when the row is not there yet, and drawn once it appears", function()
+				Summaries:OnItemLooted("RLF_ITEM_LOOTED", 200, 2, "item:200")
+				Summaries:BAG_UPDATE_DELAYED()
+				assert.equal(1, #timers) -- no row yet: look again
+
+				local late = row()
+				rows["item:200"] = late
+				table.remove(timers).fn()
+				assert.same({ "TOPRIGHT" }, late.applied)
+				assert.equal(0, #timers) -- found: no more looking
+			end)
+
+			it("gives up looking after a number of tries", function()
+				Summaries:OnItemLooted("RLF_ITEM_LOOTED", 200, 2, "item:200")
+				Summaries:BAG_UPDATE_DELAYED()
+				local looks = 1
+				while #timers > 0 do
+					table.remove(timers).fn()
+					looks = looks + 1
+					assert.is_true(looks < 50, "never gave up")
+				end
+				assert.equal(10, looks)
+			end)
+
+			it("does not keep looking when no frame wants the coin", function()
+				itemConfig.junkIndicator.enabled = false
+				Summaries:OnItemLooted("RLF_ITEM_LOOTED", 200, 2, "item:200")
+				Summaries:BAG_UPDATE_DELAYED()
+				assert.equal(0, #timers)
+			end)
+
+			it("is skipped quietly when the row never appears", function()
+				Summaries:OnItemLooted("RLF_ITEM_LOOTED", 200, 2, "item:200")
+				assert.has_no.errors(function()
+					Summaries:BAG_UPDATE_DELAYED()
+					while #timers > 0 do
+						table.remove(timers).fn()
+					end
+				end)
+			end)
+
+			it("is drawn even when the summary row is turned off", function()
+				summariesCfg.junk.enabled = false
+				rows["item:200"] = row()
+				Summaries:OnItemLooted("RLF_ITEM_LOOTED", 200, 2, "item:200")
+				Summaries:BAG_UPDATE_DELAYED()
+				assert.same({ "TOPRIGHT" }, rows["item:200"].applied)
+				-- ...and no summary row is shown.
+				assert.equal(0, #shownRows())
 			end)
 		end)
 

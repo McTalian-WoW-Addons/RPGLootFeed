@@ -17,6 +17,7 @@ local G_RLF = ns
 ---@field highlightColor? number[]
 ---@field highlightStyle? string
 ---@field highlightIndicator? { atlas: string, corner: string }
+---@field junkIndicator? { corner: string }
 ---@field isHistoryMode boolean
 ---@field pendingElement table
 ---@field updatePending boolean
@@ -137,6 +138,7 @@ function LootDisplayRowMixin:Reset()
 	self.highlightColor = nil
 	self.highlightStyle = nil
 	self.highlightIndicator = nil
+	self.junkIndicator = nil
 	self.isHistoryMode = false
 	self.isSampleRow = false
 	self.hasElementFadeOverride = false
@@ -531,6 +533,15 @@ function LootDisplayRowMixin:BootstrapFromElement(element)
 	self.highlightColor = element.highlightColor
 	self.highlightStyle = element.highlightStyle
 	self.highlightIndicator = element.highlightIndicator
+	self.junkIndicator = element.junkIndicator
+	if self.junkIndicator then
+		RunNextFrame(function()
+			-- The row may have been recycled by now; only draw the coin on the row that asked.
+			if self.junkIndicator then
+				self:ApplyJunkIndicator(self.junkIndicator.corner)
+			end
+		end)
+	end
 	RunNextFrame(function()
 		self:Enter()
 		self:UpdateItemCount()

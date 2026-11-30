@@ -187,6 +187,9 @@ G_RLF.HighlightIndicatorAtlases = {
 	transmog = "transmog-icon-checkmark",
 }
 
+--- The coin Blizzard draws on junk in the bags; present on every shipped flavor.
+G_RLF.JUNK_COIN_ATLAS = "bags-junkcoin"
+
 --- Indicator corner per item highlight reason. Returns a fresh table each call for AceDB
 --- defaults.
 ---@return table<string, string>

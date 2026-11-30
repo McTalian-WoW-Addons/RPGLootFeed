@@ -130,7 +130,7 @@ describe("ItemLoot Module", function()
 				end,
 			},
 			HighlightStyle = { GLOW = "glow", INDICATOR = "indicator" },
-			HighlightCorner = { TOPRIGHT = "TOPRIGHT" },
+			HighlightCorner = { TOPRIGHT = "TOPRIGHT", BOTTOMRIGHT = "BOTTOMRIGHT" },
 			HighlightIndicatorAtlases = { mounts = "hud-microbutton-mounts-up", legendary = "questlegendary" },
 			-- Runtime lookups inside function bodies (not captured as locals).
 			equipSlotMap = { INVTYPE_HEAD = 1, INVTYPE_CHEST = 5 },
@@ -871,20 +871,22 @@ describe("ItemLoot Module", function()
 				local found = {}
 				for _, call in ipairs(sendMessageSpy.calls) do
 					if call.vals[2] == "RLF_ITEM_LOOTED" then
-						table.insert(found, { itemId = call.vals[3], quality = call.vals[4] })
+						table.insert(found, { itemId = call.vals[3], quality = call.vals[4], key = call.vals[5] })
 					end
 				end
 				return found
 			end
 
 			it("sends the item and its quality for a poor quality item", function()
-				ItemLoot:OnItemReadyToShow(makeItemInfo({ itemId = 1234, itemQuality = 0 }), 1, nil)
-				assert.same({ { itemId = 1234, quality = 0 } }, lootedMessages())
+				local info = makeItemInfo({ itemId = 1234, itemQuality = 0 })
+				ItemLoot:OnItemReadyToShow(info, 1, nil)
+				assert.same({ { itemId = 1234, quality = 0, key = info.itemLink } }, lootedMessages())
 			end)
 
 			it("sends it for any other item too, since Vendor may sell it", function()
-				ItemLoot:OnItemReadyToShow(makeItemInfo({ itemId = 77, itemQuality = 4 }), 1, nil)
-				assert.same({ { itemId = 77, quality = 4 } }, lootedMessages())
+				local info = makeItemInfo({ itemId = 77, itemQuality = 4 })
+				ItemLoot:OnItemReadyToShow(info, 1, nil)
+				assert.same({ { itemId = 77, quality = 4, key = info.itemLink } }, lootedMessages())
 			end)
 		end)
 
@@ -1185,6 +1187,24 @@ describe("ItemLoot Module", function()
 				})
 				local payload = ItemLoot:BuildPayload(info, 1, nil)
 				assert.same({ atlas = "hud-microbutton-mounts-up", corner = "BOTTOMRIGHT" }, payload.highlightIndicator)
+			end)
+
+			it("has no junk coin unless the frame asks for one", function()
+				ns.db.global.item.junkIndicator = { enabled = false, corner = "BOTTOMRIGHT" }
+				local payload = ItemLoot:BuildPayload(makeItemInfo({ itemQuality = 0 }), 1, nil)
+				assert.is_nil(payload.junkIndicator)
+			end)
+
+			it("gives a poor quality item a junk coin in the chosen corner when asked", function()
+				ns.db.global.item.junkIndicator = { enabled = true, corner = "TOPRIGHT" }
+				local payload = ItemLoot:BuildPayload(makeItemInfo({ itemQuality = 0 }), 1, nil)
+				assert.same({ corner = "TOPRIGHT" }, payload.junkIndicator)
+			end)
+
+			it("leaves any better quality item without a junk coin", function()
+				ns.db.global.item.junkIndicator = { enabled = true, corner = "BOTTOMRIGHT" }
+				local payload = ItemLoot:BuildPayload(makeItemInfo({ itemQuality = 2 }), 1, nil)
+				assert.is_nil(payload.junkIndicator)
 			end)
 
 			it("sends no indicator for the other styles", function()

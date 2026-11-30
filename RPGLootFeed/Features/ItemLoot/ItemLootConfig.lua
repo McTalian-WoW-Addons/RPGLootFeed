@@ -227,6 +227,44 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 						end,
 						order = 0.5,
 					},
+					junkIndicator = {
+						type = "toggle",
+						name = G_RLF.L["Show a Coin on Junk and Vendor Items"],
+						desc = G_RLF.L["JunkIndicatorDesc"],
+						width = "double",
+						disabled = function()
+							return not fc().enabled or G_RLF.db.global.misc.hideAllIcons
+						end,
+						get = function()
+							return fc().junkIndicator.enabled
+						end,
+						set = function(_, value)
+							fc().junkIndicator.enabled = value
+							G_RLF.LootDisplay:RefreshSampleRowsIfShown()
+						end,
+						order = 0.6,
+					},
+					junkIndicatorCorner = {
+						type = "select",
+						name = G_RLF.L["Indicator Corner"],
+						desc = G_RLF.L["IndicatorCornerDesc"],
+						width = "normal",
+						values = highlightCornerValues,
+						sorting = highlightCornerSorting,
+						disabled = function()
+							return not fc().enabled
+								or not fc().junkIndicator.enabled
+								or G_RLF.db.global.misc.hideAllIcons
+						end,
+						get = function()
+							return fc().junkIndicator.corner
+						end,
+						set = function(_, value)
+							fc().junkIndicator.corner = value
+							G_RLF.LootDisplay:RefreshSampleRowsIfShown()
+						end,
+						order = 0.7,
+					},
 					itemCountText = {
 						type = "group",
 						name = G_RLF.L["Item Count Text"],

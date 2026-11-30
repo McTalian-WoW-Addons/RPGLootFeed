@@ -674,6 +674,9 @@ G_RLF.WoWAPI.Summaries = {
 		local _, _, _, _, _, _, _, _, _, _, sellPrice = C_Item.GetItemInfo(itemId)
 		return sellPrice
 	end,
+	After = function(seconds, fn)
+		return C_Timer.After(seconds, fn)
+	end,
 	--- Is the Vendor addon (Thoekh and Buskin) loaded, with its public EvaluateItem?
 	IsVendorAvailable = function()
 		local vendor = _G.Vendor
