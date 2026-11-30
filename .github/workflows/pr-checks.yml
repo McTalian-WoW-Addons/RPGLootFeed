@@ -24,6 +24,7 @@ jobs:
       rockspec-name: rpglootfeed-1-1.rockspec
       i18n-enabled: true
       i18n-ignore-files: IntegrationTest.lua SmokeTest.lua ConfigTest.lua
+      locale-changes-ref: v0.3.0
       trunk-enabled: true
       # Not passing boot-sim-mocks: RPGLootFeed_spec/_mocks/helper.lua
       # require("busted") transitively (WoWGlobals.lua), which boot-sim's
