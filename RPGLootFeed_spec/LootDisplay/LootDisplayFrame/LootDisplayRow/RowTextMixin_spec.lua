@@ -260,14 +260,14 @@ describe("RLF_RowTextMixin", function()
 				assert.equal(5, text.layoutIndex)
 			end)
 
-			it("lines the smaller text up with the item name by its bottom edge", function()
+			it("centers the text on the item name's line", function()
 				row:_AttachSecondaryText(true)
-				assert.equal("bottom", text.align)
+				assert.equal("center", text.align)
 			end)
 
 			it("gives the text back to the secondary line when not inline", function()
 				text.parent = primary
-				text.align = "bottom"
+				text.align = "center"
 				row:_AttachSecondaryText(false)
 				assert.equal(secondary, text.parent)
 				assert.equal(1, text.layoutIndex)
@@ -343,44 +343,6 @@ describe("RLF_RowTextMixin", function()
 			end)
 		end)
 
-		describe("_NudgeInlineSecondaryBaseline", function()
-			it("lifts the smaller text by the share of the size difference that sits below the baseline", function()
-				row.PrimaryText.GetFont = function()
-					return "f", 14, ""
-				end
-				row.SecondaryText.GetFont = function()
-					return "f", 8, ""
-				end
-				row:_NudgeInlineSecondaryBaseline()
-				assert.equal(1, row.SecondaryText.bottomPadding) -- (14 - 8) * 0.2 = 1.2
-			end)
-
-			it("lifts more for a bigger difference", function()
-				row.PrimaryText.GetFont = function()
-					return "f", 24, ""
-				end
-				row.SecondaryText.GetFont = function()
-					return "f", 8, ""
-				end
-				row:_NudgeInlineSecondaryBaseline()
-				assert.equal(3, row.SecondaryText.bottomPadding) -- 16 * 0.2 = 3.2
-			end)
-
-			it("does nothing when the two sizes match or are unknown", function()
-				row.PrimaryText.GetFont = function()
-					return "f", 12, ""
-				end
-				row.SecondaryText.GetFont = function()
-					return "f", 12, ""
-				end
-				row:_NudgeInlineSecondaryBaseline()
-				assert.is_nil(row.SecondaryText.bottomPadding)
-				row.SecondaryText.GetFont = function() end
-				row:_NudgeInlineSecondaryBaseline()
-				assert.is_nil(row.SecondaryText.bottomPadding)
-			end)
-		end)
-
 		describe("LayoutPrimaryLine budget", function()
 			-- iconSize 32, feedWidth 200: available = 152; spacing 8.
 			before_each(function()
@@ -408,6 +370,19 @@ describe("RLF_RowTextMixin", function()
 				RLF_RowTextMixin.LayoutPrimaryLine(row)
 				assert.stub(row.PrimaryText.SetWidth).was.called_with(row.PrimaryText, 60)
 				assert.stub(row.SecondaryText.SetWidth).was.called_with(row.SecondaryText, 50)
+			end)
+
+			it("trims the leading indent of the secondary text when it shares the line", function()
+				row.secondaryText = "    (Cap 1000)"
+				row.PrimaryText.GetUnboundedStringWidth = function()
+					return 60
+				end
+				row.SecondaryText.GetUnboundedStringWidth = function()
+					return 50
+				end
+				RLF_RowTextMixin.LayoutPrimaryLine(row)
+				assert.stub(row.SecondaryText.SetText).was.called_with(row.SecondaryText, "(Cap 1000)")
+				assert.stub(row.SecondaryText.SetText).was_not.called_with(row.SecondaryText, "    (Cap 1000)")
 			end)
 
 			it("shortens the secondary text before the item name", function()
