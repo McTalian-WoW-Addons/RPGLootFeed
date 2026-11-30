@@ -23,7 +23,8 @@
 ## Strings
 
 - User-facing text goes through `G_RLF.L["Key"]`, with the key added to `RPGLootFeed/locale/enUS.lua`.
-- Add new keys under the current `--#region` block in the locale file.
+- Add new keys under `--#region next` at the top of `enUS.lua` (`/wow-dev:add-locale-key`); resolve it with `wbt locale resolve --bump <level>` once the PR's release type is known. CI fails a leftover `next`.
+- Never change an existing value that other locales have translated; add a new key instead.
 - Never call `print()` outside specs, `.scripts/`, or `GameTestRunner.lua`; use `G_RLF:LogDebug`/`G_RLF:LogWarn`.
 - Wrap alpha-only code (game testing, debug helpers) in `--@alpha@` blocks.
 
