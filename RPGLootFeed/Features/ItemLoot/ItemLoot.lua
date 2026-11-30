@@ -695,6 +695,8 @@ function ItemLoot:OnItemReadyToShow(info, amount, fromLink)
 	if payload.sound then
 		self.soundService:PlaySound(payload.sound)
 	end
+	-- The Summaries feature sums up the junk (or the Vendor items) in the bags once they update.
+	G_RLF:SendMessage("RLF_ITEM_LOOTED", info.itemId, info.itemQuality)
 end
 
 function ItemLoot:GET_ITEM_INFO_RECEIVED(eventName, itemID, success)

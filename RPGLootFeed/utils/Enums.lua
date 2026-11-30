@@ -104,6 +104,7 @@ G_RLF.FeatureModule = {
 	TravelPoints = "TravelPoints",
 	Transmog = "Transmog",
 	LootRolls = "LootRolls",
+	Summaries = "Summaries",
 }
 
 --- Item classes that can have their own display duration, in the order they are
@@ -300,6 +301,8 @@ G_RLF.DefaultIcons = {
 	PROFESSION = 133740,
 	TRAVELPOINTS = 4635200,
 	TRANSMOG = 3889767,
+	-- INV_Misc_Bag_08; present on every shipped flavor.
+	BAG_SPACE = 133633,
 }
 
 G_RLF.RowBackground = {

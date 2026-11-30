@@ -141,6 +141,7 @@ local featureKeyToModule = {
 	travelPoints = "TravelPoints",
 	transmog = "Transmog",
 	lootRolls = "LootRolls",
+	summaries = "Summaries",
 }
 
 --- Check whether at least one frame has the given feature enabled.

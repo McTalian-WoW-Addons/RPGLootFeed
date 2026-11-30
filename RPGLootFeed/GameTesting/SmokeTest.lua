@@ -649,6 +649,55 @@ local function testClientDependentFeatures()
 		end
 	end
 
+	-- Summaries: the module is registered, its settings are in the DB, and the real bag APIs it
+	-- reads work on this client.
+	local summaries = G_RLF.RLF:GetModule(G_RLF.FeatureModule.Summaries, true)
+	runner:assertEqual(summaries ~= nil, true, "Summaries: module registered")
+	if summaries then
+		local summariesCfg = mainItemCfg and frames[G_RLF.Frames.MAIN].features.summaries or nil
+		runner:assertEqual(type(summariesCfg), "table", "Summaries: settings in the main frame's DB")
+		runner:runTestSafely(function()
+			local free, total = summaries:ScanBagSpace()
+			assert(type(free) == "number" and type(total) == "number", "ScanBagSpace did not return numbers")
+			assert(total > 0, "no general bag slots found")
+			assert(free >= 0 and free <= total, "free slots out of range: " .. free .. "/" .. total)
+		end, "Summaries: ScanBagSpace on the real bags")
+		runner:runTestSafely(function()
+			local count, copper = summaries:ScanJunk()
+			assert(type(count) == "number" and type(copper) == "number", "ScanJunk did not return numbers")
+			assert(count >= 0 and copper >= 0, "junk totals out of range")
+		end, "Summaries: ScanJunk on the real bags")
+		-- The Vendor addon, when this client has it: ask it about the real bags.
+		local summariesApi = summaries.summariesApi
+		local vendorThere = summariesApi.IsVendorAvailable()
+		runner:assertEqual(type(vendorThere), "boolean", "Summaries: IsVendorAvailable returns a boolean")
+		note("Vendor addon available: " .. tostring(vendorThere))
+		if vendorThere then
+			runner:runTestSafely(function()
+				local sawAction = false
+				for slot = 1, (summariesApi.GetContainerNumSlots(0) or 0) do
+					local action = summariesApi.VendorEvaluateItem(0, slot)
+					assert(
+						action == nil or action == 0 or action == 1 or action == 2,
+						"unexpected action " .. tostring(action)
+					)
+					sawAction = sawAction or action ~= nil
+				end
+				local slots, copper = summaries:ScanVendorItems()
+				assert(type(slots) == "number" and type(copper) == "number", "ScanVendorItems did not return numbers")
+				assert(slots >= 0 and copper >= 0, "vendor totals out of range")
+				note(
+					string.format(
+						"Vendor would sell %d slots worth %d copper (answered in bag 0: %s)",
+						slots,
+						copper,
+						tostring(sawAction)
+					)
+				)
+			end, "Summaries: Vendor addon evaluates the real bags")
+		end
+	end
+
 	local mainStyling = frames and frames[G_RLF.Frames.MAIN] and frames[G_RLF.Frames.MAIN].styling
 	if mainStyling then
 		runner:assertEqual(

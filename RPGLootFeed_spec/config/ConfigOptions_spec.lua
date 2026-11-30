@@ -124,6 +124,7 @@ describe("ConfigOptions module", function()
 				assert.is_not_nil(f.profession)
 				assert.is_not_nil(f.travelPoints)
 				assert.is_not_nil(f.transmog)
+				assert.is_not_nil(f.summaries)
 			end)
 
 			it("defaults all features to disabled (Q13)", function()
@@ -202,6 +203,15 @@ describe("ConfigOptions module", function()
 				assert.are.equal(true, p.showSkillChange)
 				assert.are.equal(3, p.skillTextWrapChar)
 				assert.are.equal(true, p.enableIcon)
+			end)
+
+			it("summaries is off by default, with its junk and bag space settings", function()
+				local s = wildcard.features.summaries
+				assert.are.equal(false, s.enabled)
+				assert.are.equal(true, s.enableIcon)
+				assert.are.equal(10, s.duration)
+				assert.same({ enabled = true, showItemCount = true, useVendor = true }, s.junk)
+				assert.same({ enabled = true, percentWarn = 80, percentUrgent = 90, freeSlotsBelow = 5 }, s.bagSpace)
 			end)
 
 			it("travelPoints has all sub-settings", function()

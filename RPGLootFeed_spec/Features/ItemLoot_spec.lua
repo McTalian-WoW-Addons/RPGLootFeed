@@ -866,6 +866,28 @@ describe("ItemLoot Module", function()
 			assert.is_nil(ItemLoot.pendingItemRequests[ITEM_ID])
 		end)
 
+		describe("telling the Summaries feature an item was looted", function()
+			local function lootedMessages()
+				local found = {}
+				for _, call in ipairs(sendMessageSpy.calls) do
+					if call.vals[2] == "RLF_ITEM_LOOTED" then
+						table.insert(found, { itemId = call.vals[3], quality = call.vals[4] })
+					end
+				end
+				return found
+			end
+
+			it("sends the item and its quality for a poor quality item", function()
+				ItemLoot:OnItemReadyToShow(makeItemInfo({ itemId = 1234, itemQuality = 0 }), 1, nil)
+				assert.same({ { itemId = 1234, quality = 0 } }, lootedMessages())
+			end)
+
+			it("sends it for any other item too, since Vendor may sell it", function()
+				ItemLoot:OnItemReadyToShow(makeItemInfo({ itemId = 77, itemQuality = 4 }), 1, nil)
+				assert.same({ { itemId = 77, quality = 4 } }, lootedMessages())
+			end)
+		end)
+
 		it("errors when success=false for a pending item", function()
 			ItemLoot.pendingItemRequests[ITEM_ID] = { ITEM_LINK, 1, nil }
 

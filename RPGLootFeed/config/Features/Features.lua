@@ -82,6 +82,7 @@ G_RLF.mainFeatureOrder = {
 	TravelPoints = 8,
 	Transmog = 9,
 	LootRolls = 10,
+	Summaries = 11,
 }
 
 return Features
