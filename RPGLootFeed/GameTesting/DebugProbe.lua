@@ -346,11 +346,18 @@ function TestMode:AuditRowEdges()
 	edgesEmit("Edge audit done") -- nocheck
 end
 
---- The debug buttons: "RLF Integration" runs the integration test, "RLF Test Mode" toggles
+--- The debug buttons: "RLF Verify All" runs everything below and more, then reloads,
+--- "RLF Integration" runs the integration test, "RLF Test Mode" toggles
 --- test mode (the same as /rlf test), "RLF Debug" the item probe, "RLF Rows" fires test rows into the feed and "RLF Edges" reports where the rows'
 --- edges fall on the pixel grid. LibGameTest adds "Reload UI" last, shows them after a
 --- /reload and puts them away when the character moves.
 local buttons = LibStub("LibGameTest-1.0"):NewDebugButtons({
+	{
+		"RLF Verify All",
+		function()
+			TestMode:VerifyAll()
+		end,
+	},
 	{
 		"RLF Integration",
 		function()

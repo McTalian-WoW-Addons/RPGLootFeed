@@ -7,5 +7,6 @@
   <Script file="ConfigTest.lua"/>
   <Script file="Profiling.lua"/>
   <Script file="DebugProbe.lua"/>
+  <Script file="VerifyAll.lua"/>
   <!--@end-alpha@-->
 </Ui>

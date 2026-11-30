@@ -193,6 +193,9 @@ function RLF:SlashCommand(msg, editBox)
 				"",
 				GetPlayerGuid()
 			)
+		elseif msg == "verify" or msg == "verify noreload" then
+			-- Checks this build on this client with nobody playing, then reloads to save the results.
+			TestMode:VerifyAll(msg == "verify noreload")
 		elseif msg == "i" then
 			TestMode:IntegrationTest()
 		elseif msg == "c" then
