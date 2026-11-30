@@ -1275,6 +1275,74 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 								end,
 								order = 8.75,
 							},
+							highlightQuestStarter = {
+								type = "toggle",
+								name = G_RLF.L["Highlight Quest-Starting Items"],
+								desc = G_RLF.L["HighlightQuestStarterDesc"],
+								width = "double",
+								get = function()
+									return fc().itemHighlights.questStarter
+								end,
+								set = function(_, value)
+									fc().itemHighlights.questStarter = value
+								end,
+								order = 8.8,
+							},
+							highlightQuestStarterColor = {
+								type = "color",
+								name = G_RLF.L["Highlight Color"],
+								desc = G_RLF.L["HighlightColorDesc"],
+								width = "half",
+								disabled = function()
+									return not fc().enabled or not fc().itemHighlights.questStarter
+								end,
+								get = function()
+									return unpack(fc().itemHighlightColors.questStarter)
+								end,
+								set = function(_, r, g, b)
+									fc().itemHighlightColors.questStarter = { r, g, b }
+								end,
+								order = 8.85,
+							},
+							highlightQuestStarterStyle = {
+								type = "select",
+								name = G_RLF.L["Highlight Style"],
+								desc = G_RLF.L["HighlightStyleDesc"],
+								width = "normal",
+								values = highlightStyleValues,
+								sorting = highlightStyleSorting,
+								disabled = function()
+									return not fc().enabled or not fc().itemHighlights.questStarter
+								end,
+								get = function()
+									return fc().itemHighlightStyles.questStarter
+								end,
+								set = function(_, value)
+									fc().itemHighlightStyles.questStarter = value
+								end,
+								order = 8.88,
+							},
+							highlightQuestStarterCorner = {
+								type = "select",
+								name = G_RLF.L["Indicator Corner"],
+								desc = G_RLF.L["IndicatorCornerDesc"],
+								width = "normal",
+								values = highlightCornerValues,
+								sorting = highlightCornerSorting,
+								hidden = function()
+									return fc().itemHighlightStyles.questStarter ~= G_RLF.HighlightStyle.INDICATOR
+								end,
+								disabled = function()
+									return not fc().enabled or not fc().itemHighlights.questStarter
+								end,
+								get = function()
+									return fc().itemHighlightCorners.questStarter
+								end,
+								set = function(_, value)
+									fc().itemHighlightCorners.questStarter = value
+								end,
+								order = 8.89,
+							},
 							highlightQuest = {
 								type = "toggle",
 								name = G_RLF.L["Highlight Quest Items"],

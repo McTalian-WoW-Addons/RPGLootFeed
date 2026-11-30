@@ -280,7 +280,13 @@ end
 ---Determine if the item is a quest item, or one that begins a quest
 ---@return boolean
 function ItemInfo:IsQuestItem()
-	return self.classID == Enum.ItemClass.Questitem or self:StartsQuest()
+	return self:IsQuestClassItem() or self:StartsQuest()
+end
+
+--- Is this a quest item by its item class, whether or not it starts a quest?
+---@return boolean
+function ItemInfo:IsQuestClassItem()
+	return self.classID == Enum.ItemClass.Questitem
 end
 
 ---Determine if the item is Legendary

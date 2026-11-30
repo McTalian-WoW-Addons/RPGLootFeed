@@ -43,6 +43,12 @@ describe("ItemLoot Module", function()
 			IsQuestItem = function()
 				return false
 			end,
+			IsQuestClassItem = function()
+				return false
+			end,
+			StartsQuest = function()
+				return false
+			end,
 			IsAppearanceCollected = function()
 				return true
 			end,
@@ -172,6 +178,7 @@ describe("ItemLoot Module", function()
 							legendary = false,
 							betterThanEquipped = false,
 							quest = false,
+							questStarter = false,
 							hasTertiaryOrSocket = false,
 							transmog = false,
 						},
@@ -179,10 +186,14 @@ describe("ItemLoot Module", function()
 							mounts = { 0.64, 0.21, 0.93 },
 							legendary = { 1, 0.5, 0 },
 							hasTertiaryOrSocket = { 0, 0.8, 1 },
+							quest = { 1, 0.82, 0 },
+							questStarter = { 1, 1, 0.35 },
 						},
 						itemHighlightStyles = {
 							mounts = "rowTint",
 							legendary = "glow",
+							quest = "glow",
+							questStarter = "glow",
 						},
 						itemCountTextEnabled = false,
 						itemCountTextColor = { 1, 1, 1, 1 },
@@ -1219,6 +1230,59 @@ describe("ItemLoot Module", function()
 
 			it("has no style when nothing is highlighted", function()
 				assert.is_nil(ItemLoot:BuildPayload(makeItemInfo(), 1, nil).highlightStyle)
+			end)
+
+			describe("quest items and items that start a quest", function()
+				local function highlighted(overrides, settings)
+					ns.db.global.item.itemHighlights.quest = settings.quest or false
+					ns.db.global.item.itemHighlights.questStarter = settings.questStarter or false
+					local payload = ItemLoot:BuildPayload(makeItemInfo(overrides), 1, nil)
+					return payload.highlight, payload.highlightColor
+				end
+
+				local function questClassItem()
+					return true
+				end
+
+				it("highlights a quest item by the quest item setting", function()
+					local on, color = highlighted({ IsQuestClassItem = questClassItem }, { quest = true })
+					assert.is_true(on)
+					assert.same({ 1, 0.82, 0 }, color)
+				end)
+
+				it("highlights an item that starts a quest by its own setting, in its own color", function()
+					local on, color = highlighted({ StartsQuest = questClassItem }, { questStarter = true })
+					assert.is_true(on)
+					assert.same({ 1, 1, 0.35 }, color)
+				end)
+
+				it("does not highlight a quest starter when only the quest item setting is on", function()
+					local on = highlighted({ StartsQuest = questClassItem }, { quest = true })
+					assert.is_false(on)
+				end)
+
+				it("does not highlight a plain quest item when only the starter setting is on", function()
+					local on = highlighted({ IsQuestClassItem = questClassItem }, { questStarter = true })
+					assert.is_false(on)
+				end)
+
+				it("prefers the quest starter look for an item that is both", function()
+					local on, color = highlighted(
+						{ IsQuestClassItem = questClassItem, StartsQuest = questClassItem },
+						{ quest = true, questStarter = true }
+					)
+					assert.is_true(on)
+					assert.same({ 1, 1, 0.35 }, color)
+				end)
+
+				it("falls back to the quest item look when the starter setting is off", function()
+					local on, color = highlighted(
+						{ IsQuestClassItem = questClassItem, StartsQuest = questClassItem },
+						{ quest = true, questStarter = false }
+					)
+					assert.is_true(on)
+					assert.same({ 1, 0.82, 0 }, color)
+				end)
 			end)
 
 			it("has no glow color when nothing is highlighted", function()

@@ -179,6 +179,48 @@ describe("ItemInfo", function()
 		end)
 	end)
 
+	describe("IsQuestClassItem", function()
+		local function item(classID)
+			return ItemInfo:new(
+				18803,
+				"Test Item",
+				"itemLink",
+				2,
+				10,
+				1,
+				"Quest",
+				"Item",
+				1,
+				"INVTYPE_QUEST",
+				"texture",
+				100,
+				classID,
+				0,
+				1,
+				1,
+				1,
+				false
+			)
+		end
+
+		it("is true for an item of the quest class", function()
+			assert.is_true(item(12):IsQuestClassItem())
+		end)
+
+		it("is false for an item of any other class", function()
+			assert.is_false(item(2):IsQuestClassItem())
+		end)
+
+		it("is not made true by an item that merely starts a quest", function()
+			local started = item(2)
+			started.StartsQuest = function()
+				return true
+			end
+			assert.is_false(started:IsQuestClassItem())
+			assert.is_true(started:IsQuestItem()) -- the combined check still covers it
+		end)
+	end)
+
 	describe("IsQuestItem", function()
 		it("checks if an item is a quest item", function()
 			local item = ItemInfo:new(

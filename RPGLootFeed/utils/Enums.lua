@@ -150,6 +150,7 @@ function G_RLF.DefaultItemHighlightColors()
 		betterThanEquipped = { 0.12, 1, 0 },
 		hasTertiaryOrSocket = { 0, 0.8, 1 },
 		quest = { 1, 0.82, 0 },
+		questStarter = { 1, 1, 0.35 },
 		transmog = { 1, 0.4, 0.8 },
 	}
 end
@@ -183,7 +184,10 @@ G_RLF.HighlightIndicatorAtlases = {
 	legendary = "questlegendary",
 	betterThanEquipped = "bags-greenarrow",
 	hasTertiaryOrSocket = "socket-prismatic-closed",
-	quest = "QuestNormal",
+	-- Blizzard's golden quest objective marker: an item you need for a quest.
+	quest = "questobjective",
+	-- The "!" that marks something that offers a quest: an item that starts one.
+	questStarter = "QuestNormal",
 	transmog = "transmog-icon-checkmark",
 }
 

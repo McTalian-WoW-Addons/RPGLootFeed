@@ -423,6 +423,8 @@ L["ShowTravelPointIconDesc"] = "如果启用，旅行点图标将显示在旅行
 --#endregion
 
 --#region 1.25.0
+-- L["Highlight Quest-Starting Items"] = "Highlight Quest-Starting Items"
+-- L["HighlightQuestStarterDesc"] = "Highlight items that begin a quest in the Loot Feed. This takes priority over the quest item highlight."
 -- L["TestMoneySoundDesc"] = "Test the sound you have selected for money loot"
 L["AtlasIconDescription"] = "注意：以下的输入是图集（Atlas）材质，而非文件路径。你可以使用 TextureAtlasViewer 插件来寻找有效的图集材质。图标的尺寸基于“第二字体大小”设置。如果你想要的图标尺寸不合适，请联系我。"
 L["Auction House Icon Texture"] = "拍卖行图标图集材质"

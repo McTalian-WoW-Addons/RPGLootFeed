@@ -422,6 +422,8 @@ L["ShowTravelPointIconDesc"] = "Если включено, иконка очко
 --#endregion
 
 --#region 1.25.0
+-- L["Highlight Quest-Starting Items"] = "Highlight Quest-Starting Items"
+-- L["HighlightQuestStarterDesc"] = "Highlight items that begin a quest in the Loot Feed. This takes priority over the quest item highlight."
 -- L["TestMoneySoundDesc"] = "Test the sound you have selected for money loot"
 L["AtlasIconDescription"] = "Исходные данные ниже взяты из Atlas Texture, а не из путей к файлам. Вы можете использовать аддон TextureAtlasViewer для поиска действующих текстур Atlas. Размеры приведенных ниже иконок основаны на параметре размера вторичного шрифта. Пожалуйста, обратитесь ко мне, если размер иконки, который вы хотите, у вас не работает."
 L["Auction House Icon Texture"] = "Иконка аукциона из Atlas Texture"
