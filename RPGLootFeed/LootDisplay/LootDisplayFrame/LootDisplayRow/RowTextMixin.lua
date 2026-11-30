@@ -106,10 +106,6 @@ end
 --- narrower than this it would be little more than an ellipsis.
 local MIN_INLINE_SECONDARY_WIDTH = 24
 
---- How much of a font size difference shows up as a baseline difference when two text boxes
---- share a bottom edge: roughly the share of a font's height that sits below its baseline.
-local INLINE_BASELINE_RATIO = 0.2
-
 --- Is this row's secondary text set to sit on the primary line? Loot roll rows keep
 --- two lines: their roll buttons already claim the right end of the first one.
 ---@return boolean
@@ -131,19 +127,6 @@ function RLF_RowTextMixin:_SyncSecondaryLayout()
 	end
 end
 
---- Bottom-aligned text boxes of different sizes still differ in baseline: a font's descent
---- grows with its size, so the larger item name sits a little higher above the box bottom
---- than the smaller secondary text does. Lift the secondary text by that difference.
-function RLF_RowTextMixin:_NudgeInlineSecondaryBaseline()
-	local primarySize = select(2, self.PrimaryText:GetFont())
-	local secondarySize = select(2, self.SecondaryText:GetFont())
-	local lift = 0
-	if primarySize and secondarySize and primarySize > secondarySize then
-		lift = math.floor((primarySize - secondarySize) * INLINE_BASELINE_RATIO + 0.5)
-	end
-	self.SecondaryText.bottomPadding = lift > 0 and lift or nil
-end
-
 --- Put SecondaryText where the current mode wants it: a child of the primary line's
 --- layout (after the item count) when inline, otherwise alone on the secondary line.
 --- Safe to call repeatedly.
@@ -154,13 +137,10 @@ function RLF_RowTextMixin:_AttachSecondaryText(inline)
 		self.SecondaryText:SetParent(parent)
 	end
 	self.SecondaryText.layoutIndex = inline and 5 or 1
-	-- The layout hangs children from the top by default, which leaves the smaller secondary
-	-- font floating above the item name. Bottom-aligning the text boxes lines the baselines
-	-- up, since a font's descent scales with its size.
-	self.SecondaryText.align = inline and "bottom" or nil
-	if not inline then
-		self.SecondaryText.bottomPadding = nil
-	end
+	-- The layout hangs children from the top by default, which leaves a smaller secondary
+	-- font floating above the item name. Centering it on the line drops it by half the
+	-- height difference, which lines the text up whatever the two font sizes are.
+	self.SecondaryText.align = inline and "center" or nil
 end
 
 --- Setup font styling for top left text
@@ -618,6 +598,10 @@ function RLF_RowTextMixin:LayoutPrimaryLine()
 	local inlineSecondaryWidth = 0
 	if self:IsSecondaryInline() and self.SecondaryText:IsShown() then
 		local gap = self.PrimaryLineLayout.spacing
+		-- Some secondary text (currency caps, party loot) is indented with leading spaces
+		-- for the two-line layout; inline that would only widen the gap after the name.
+		local inlineText = (self.secondaryText:gsub("^%s+", ""))
+		self.SecondaryText:SetText(inlineText)
 		local secondaryNatural = self.SecondaryText:GetUnboundedStringWidth()
 		local room = maxPrimaryWidth - math.min(naturalWidth, maxPrimaryWidth) - gap
 		inlineSecondaryWidth = math.min(secondaryNatural, room)
@@ -626,9 +610,8 @@ function RLF_RowTextMixin:LayoutPrimaryLine()
 			inlineSecondaryWidth = 0
 		else
 			self.SecondaryText:SetWidth(math.max(1, inlineSecondaryWidth))
-			self.SecondaryText:SetText(self.secondaryText)
+			self.SecondaryText:SetText(inlineText)
 			inlineSecondaryWidth = inlineSecondaryWidth + gap
-			self:_NudgeInlineSecondaryBaseline()
 		end
 	end
 	maxPrimaryWidth = math.max(1, maxPrimaryWidth - inlineSecondaryWidth)
