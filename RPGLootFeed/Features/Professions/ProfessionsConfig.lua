@@ -67,6 +67,11 @@ function G_RLF.Professions:BuildConfigArgs(frameId, order)
 						end,
 						order = 1,
 					},
+					keepUntilDismissed = G_RLF.ConfigCommon.CreateKeepUntilDismissedToggle({
+						frameId = frameId,
+						featureKey = "profession",
+						order = 1.05,
+					}),
 					skillChangeOptions = {
 						type = "group",
 						inline = true,

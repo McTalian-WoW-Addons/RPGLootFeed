@@ -233,6 +233,8 @@ G_RLF.defaults = {
 					},
 					currency = {
 						enabled = true,
+						--- Keep this feature's rows in the feed until the player right-clicks them away.
+						keepUntilDismissed = false,
 						backgroundOverride = {
 							enabled = false,
 							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
@@ -252,6 +254,8 @@ G_RLF.defaults = {
 					},
 					money = {
 						enabled = true,
+						--- Keep this feature's rows in the feed until the player right-clicks them away.
+						keepUntilDismissed = false,
 						backgroundOverride = {
 							enabled = false,
 							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
@@ -272,6 +276,8 @@ G_RLF.defaults = {
 					},
 					experience = {
 						enabled = true,
+						--- Keep this feature's rows in the feed until the player right-clicks them away.
+						keepUntilDismissed = false,
 						backgroundOverride = {
 							enabled = false,
 							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
@@ -286,6 +292,8 @@ G_RLF.defaults = {
 					},
 					reputation = {
 						enabled = true,
+						--- Keep this feature's rows in the feed until the player right-clicks them away.
+						keepUntilDismissed = false,
 						backgroundOverride = {
 							enabled = false,
 							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
@@ -302,6 +310,8 @@ G_RLF.defaults = {
 					},
 					profession = {
 						enabled = true,
+						--- Keep this feature's rows in the feed until the player right-clicks them away.
+						keepUntilDismissed = false,
 						backgroundOverride = {
 							enabled = false,
 							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
@@ -557,6 +567,8 @@ G_RLF.defaults = {
 					},
 					currency = {
 						enabled = false,
+						--- Keep this feature's rows in the feed until the player right-clicks them away.
+						keepUntilDismissed = false,
 						backgroundOverride = {
 							enabled = false,
 							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
@@ -576,6 +588,8 @@ G_RLF.defaults = {
 					},
 					money = {
 						enabled = false,
+						--- Keep this feature's rows in the feed until the player right-clicks them away.
+						keepUntilDismissed = false,
 						backgroundOverride = {
 							enabled = false,
 							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
@@ -596,6 +610,8 @@ G_RLF.defaults = {
 					},
 					experience = {
 						enabled = false,
+						--- Keep this feature's rows in the feed until the player right-clicks them away.
+						keepUntilDismissed = false,
 						backgroundOverride = {
 							enabled = false,
 							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
@@ -610,6 +626,8 @@ G_RLF.defaults = {
 					},
 					reputation = {
 						enabled = false,
+						--- Keep this feature's rows in the feed until the player right-clicks them away.
+						keepUntilDismissed = false,
 						backgroundOverride = {
 							enabled = false,
 							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
@@ -626,6 +644,8 @@ G_RLF.defaults = {
 					},
 					profession = {
 						enabled = false,
+						--- Keep this feature's rows in the feed until the player right-clicks them away.
+						keepUntilDismissed = false,
 						backgroundOverride = {
 							enabled = false,
 							gradientStart = { 0.1, 0.1, 0.1, 0.8 },

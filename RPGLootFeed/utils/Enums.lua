@@ -107,6 +107,23 @@ G_RLF.FeatureModule = {
 	Summaries = "Summaries",
 }
 
+--- Maps a loot element's .type (a FeatureModule value) to the key of its settings in
+--- db.global.frames[id].features.
+---@type table<string, string>
+G_RLF.FeatureKeyForType = {
+	[G_RLF.FeatureModule.ItemLoot] = "itemLoot",
+	[G_RLF.FeatureModule.PartyLoot] = "partyLoot",
+	[G_RLF.FeatureModule.Currency] = "currency",
+	[G_RLF.FeatureModule.Money] = "money",
+	[G_RLF.FeatureModule.Experience] = "experience",
+	[G_RLF.FeatureModule.Reputation] = "reputation",
+	[G_RLF.FeatureModule.Profession] = "profession",
+	[G_RLF.FeatureModule.TravelPoints] = "travelPoints",
+	[G_RLF.FeatureModule.Transmog] = "transmog",
+	[G_RLF.FeatureModule.LootRolls] = "lootRolls",
+	[G_RLF.FeatureModule.Summaries] = "summaries",
+}
+
 --- Item classes that can have their own display duration, in the order they are
 --- listed in the options (Enum.ItemClass values: Consumable, Container, Weapon,
 --- Gem, Armor, Reagent, Tradegoods, ItemEnhancement, Recipe, Questitem, Key,

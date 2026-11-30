@@ -67,6 +67,11 @@ function G_RLF.Experience:BuildConfigArgs(frameId, order)
 						end,
 						order = 0.5,
 					},
+					keepUntilDismissed = G_RLF.ConfigCommon.CreateKeepUntilDismissedToggle({
+						frameId = frameId,
+						featureKey = "experience",
+						order = 0.55,
+					}),
 					experienceTextColor = {
 						type = "color",
 						name = G_RLF.L["Experience Text Color"],

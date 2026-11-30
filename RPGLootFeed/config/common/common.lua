@@ -450,6 +450,39 @@ function ConfigCommon.CreateFeatureBackgroundOverrideGroup(opts)
 	})
 end
 
+--- A toggle that keeps a feature's rows in the feed until the player right-clicks them away, so
+--- a running total (experience, a currency, reputation) can be followed through a session.
+--- It needs right-click dismissal on for the frame, or the row could never be cleared.
+---@param opts { frameId: integer, featureKey: string, order: number }
+---@return table
+function ConfigCommon.CreateKeepUntilDismissedToggle(opts)
+	local function featureConfig()
+		return G_RLF.db.global.frames[opts.frameId].features[opts.featureKey]
+	end
+	return {
+		type = "toggle",
+		name = G_RLF.L["Keep Rows Until Dismissed"],
+		desc = function()
+			if G_RLF.DbAccessor:InteractionAllowed(opts.frameId, "rightClickDismiss") then
+				return G_RLF.L["KeepUntilDismissedDesc"]
+			end
+			return G_RLF.L["KeepUntilDismissedNeedsRightClick"]
+		end,
+		width = "double",
+		disabled = function()
+			return not featureConfig().enabled
+				or not G_RLF.DbAccessor:InteractionAllowed(opts.frameId, "rightClickDismiss")
+		end,
+		get = function()
+			return featureConfig().keepUntilDismissed
+		end,
+		set = function(_, value)
+			featureConfig().keepUntilDismissed = value
+		end,
+		order = opts.order,
+	}
+end
+
 --- Turn a feature's options group into a tree: the enable toggle and the few general
 --- controls stay on the group's own page, and each named section becomes a child page.
 --- Only the layout changes; every setting keeps its DB path.

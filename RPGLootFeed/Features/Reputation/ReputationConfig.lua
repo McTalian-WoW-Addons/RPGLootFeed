@@ -71,6 +71,11 @@ function G_RLF.Reputation:BuildConfigArgs(frameId, order)
 						end,
 						order = 0.5,
 					},
+					keepUntilDismissed = G_RLF.ConfigCommon.CreateKeepUntilDismissedToggle({
+						frameId = frameId,
+						featureKey = "reputation",
+						order = 0.55,
+					}),
 					repIconTexture = {
 						type = "input",
 						name = G_RLF.L["Reputation Icon Texture"],

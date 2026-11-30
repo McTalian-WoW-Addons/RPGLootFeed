@@ -69,6 +69,11 @@ function G_RLF.Money:BuildConfigArgs(frameId, order)
 						end,
 						order = 0.5,
 					},
+					keepUntilDismissed = G_RLF.ConfigCommon.CreateKeepUntilDismissedToggle({
+						frameId = frameId,
+						featureKey = "money",
+						order = 0.55,
+					}),
 					plainTextMoney = {
 						type = "toggle",
 						name = G_RLF.L["Show Money as Plain Text"],

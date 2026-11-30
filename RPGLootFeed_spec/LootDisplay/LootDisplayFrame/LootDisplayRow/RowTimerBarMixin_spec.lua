@@ -289,6 +289,20 @@ describe("RLF_RowTimerBarMixin", function()
 			assert.is_false(result)
 		end)
 
+		it("returns false for a row kept until the player dismisses it, which never counts down", function()
+			row.isSampleRow = false
+			row.isHistoryMode = false
+			row.keepsUntilDismissed = true
+			assert.is_false(row:ShouldShowTimerBar())
+		end)
+
+		it("still shows the bar on a normal row once the flag is clear", function()
+			row.isSampleRow = false
+			row.isHistoryMode = false
+			row.keepsUntilDismissed = nil
+			assert.is_true(row:ShouldShowTimerBar())
+		end)
+
 		it("returns false when timer bar is disabled", function()
 			stub(ns.DbAccessor, "Animations").returns({
 				timerBar = { enabled = false },

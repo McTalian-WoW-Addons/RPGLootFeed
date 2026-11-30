@@ -77,6 +77,7 @@ end
 --- Rules:
 --- - History mode rows: Never show
 --- - Rows with exit disabled: Never show (non-sample only)
+--- - Rows kept until dismissed: Never show (there is nothing to count down to)
 --- - Sample rows: Always show (for styling preview)
 --- - Normal rows: Show if enabled in config
 ---@return boolean
@@ -87,6 +88,12 @@ function RLF_RowTimerBarMixin:ShouldShowTimerBar()
 
 	-- History mode rows never show timer bar (no animations in history)
 	if self.isHistoryMode then
+		return false
+	end
+
+	-- A row kept until the player dismisses it never fades, so a bar draining toward the fade would
+	-- count to nothing.
+	if self.keepsUntilDismissed then
 		return false
 	end
 

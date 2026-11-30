@@ -73,6 +73,11 @@ function G_RLF.Currency:BuildConfigArgs(frameId, order)
 						end,
 						order = 0.5,
 					},
+					keepUntilDismissed = G_RLF.ConfigCommon.CreateKeepUntilDismissedToggle({
+						frameId = frameId,
+						featureKey = "currency",
+						order = 0.55,
+					}),
 					totalTextOptions = {
 						type = "group",
 						inline = true,
