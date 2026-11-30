@@ -30,6 +30,7 @@ local featureKeyForType = {
 	[G_RLF.FeatureModule.TravelPoints] = "travelPoints",
 	[G_RLF.FeatureModule.Transmog] = "transmog",
 	[G_RLF.FeatureModule.LootRolls] = "lootRolls",
+	[G_RLF.FeatureModule.Summaries] = "summaries",
 }
 
 --- Check whether this frame should display the given loot element based on

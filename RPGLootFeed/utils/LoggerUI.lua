@@ -35,6 +35,7 @@ for _, key in ipairs({
 	"TravelPoints",
 	"Transmog",
 	"LootRolls",
+	"Summaries",
 }) do
 	local v = G_RLF.FeatureModule[key]
 	if v then

@@ -649,6 +649,51 @@ local function isValidEvent(event)
 	return true
 end
 
+-- ── Summaries API Adapter ─────────────────────────────────────────────────────
+-- Wraps the bag and item calls used by the Summaries feature module (junk and bag space).
+---@class RLF_WoWAPI_Summaries
+G_RLF.WoWAPI.Summaries = {
+	--- Highest bag index to scan: the backpack through the last equipped bag (the Retail reagent
+	--- bag is left out; it holds reagents, not junk, and is not general bag space).
+	GetLastBagIndex = function()
+		return NUM_BAG_SLOTS or 4
+	end,
+	GetContainerNumSlots = function(bag)
+		return C_Container.GetContainerNumSlots(bag)
+	end,
+	--- Returns the free slot count and the bag family (0 for a general-purpose bag).
+	GetContainerNumFreeSlots = function(bag)
+		return C_Container.GetContainerNumFreeSlots(bag)
+	end,
+	--- The slot's item info table (itemID, quality, stackCount, ...), or nil for an empty slot.
+	GetContainerItemInfo = function(bag, slot)
+		return C_Container.GetContainerItemInfo(bag, slot)
+	end,
+	--- Vendor price of one item in copper, or nil when the item is not cached yet.
+	GetItemSellPrice = function(itemId)
+		local _, _, _, _, _, _, _, _, _, _, sellPrice = C_Item.GetItemInfo(itemId)
+		return sellPrice
+	end,
+	--- Is the Vendor addon (Thoekh and Buskin) loaded, with its public EvaluateItem?
+	IsVendorAvailable = function()
+		local vendor = _G.Vendor
+		return type(vendor) == "table" and type(vendor.EvaluateItem) == "function"
+	end,
+	--- What the Vendor addon would do with the item in a bag slot, by its own lists and rules:
+	--- 0 nothing, 1 sell, 2 destroy. Nil when Vendor is not there or the call fails.
+	VendorEvaluateItem = function(bag, slot)
+		local vendor = _G.Vendor
+		if type(vendor) ~= "table" or type(vendor.EvaluateItem) ~= "function" then
+			return nil
+		end
+		local ok, action = pcall(vendor.EvaluateItem, bag, slot)
+		if ok and type(action) == "number" then
+			return action
+		end
+		return nil
+	end,
+}
+
 -- ── OpenContainers API Adapter ────────────────────────────────────────────────
 -- Wraps the bag, item and player-state calls used by the OpenContainers
 -- support module.
@@ -788,6 +833,7 @@ if G_RLF.DI then
 		"ItemLoot",
 		"PartyLoot",
 		"LootRolls",
+		"Summaries",
 		"OpenContainers",
 	}) do
 		G_RLF.DI:Register("WoWAPI." .. key, G_RLF.WoWAPI[key])
