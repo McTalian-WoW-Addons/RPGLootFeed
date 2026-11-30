@@ -188,34 +188,71 @@ function Summaries:VendorWillSell(itemId)
 	return false
 end
 
---- An item was looted. Without Vendor only junk counts, and the next bag update is the moment to
---- count; with Vendor, any item might be one it sells, so remember it to ask after the bag update.
+--- How many times to look for a Vendor item's row, and how long between looks. A row is queued
+--- when it is shown and takes a moment to appear, so it can be missing when the bags update.
+local MARK_ROW_ATTEMPTS = 10
+local MARK_ROW_INTERVAL_SECONDS = 0.3
+
+--- Put the junk coin on the feed row of an item Vendor will sell, on every frame whose Item Loot
+--- settings ask for the coin. Poor quality items already got theirs when the row was built. If a
+--- frame wants the coin but the row is not there yet, look again shortly.
+---@param rowKey string The item's row key
+---@param attempt? number Which look this is
+function Summaries:MarkVendorRow(rowKey, attempt)
+	if not rowKey or not G_RLF.LootDisplay then
+		return
+	end
+	attempt = attempt or 1
+	local waiting = false
+	for frameId in pairs(G_RLF.db.global.frames) do
+		local itemConfig = G_RLF.DbAccessor:Feature(frameId, "itemLoot") or {}
+		local junkConfig = itemConfig.junkIndicator
+		if junkConfig and junkConfig.enabled then
+			local frame = G_RLF.LootDisplay:GetFrame(frameId)
+			local row = frame and frame:GetRow(rowKey)
+			if row then
+				row.junkIndicator = { corner = junkConfig.corner }
+				row:ApplyJunkIndicator(junkConfig.corner)
+			elseif frame then
+				waiting = true
+			end
+		end
+	end
+	if waiting and attempt < MARK_ROW_ATTEMPTS then
+		self.summariesApi.After(MARK_ROW_INTERVAL_SECONDS, function()
+			self:MarkVendorRow(rowKey, attempt + 1)
+		end)
+	end
+end
+
+--- An item was looted. Without Vendor only junk starts a summary, and the next bag update is the
+--- moment to count; with Vendor, any item might be one it sells, so remember it to ask after the
+--- bag update, when it is in a bag.
 ---@param _ any The message name
 ---@param itemId number
 ---@param quality number
-function Summaries:OnItemLooted(_, itemId, quality)
-	local junkConfig = self:Config().junk
-	if not junkConfig or not junkConfig.enabled then
-		return
-	end
+---@param rowKey? string The key of the row ItemLoot showed for it
+function Summaries:OnItemLooted(_, itemId, quality, rowKey)
 	if self:UsesVendor() then
 		if itemId then
-			self.pendingVendorItems[itemId] = true
+			self.pendingVendorItems[itemId] = rowKey or true
 		end
-	elseif quality == self.itemQualEnum.Poor then
+	elseif (self:Config().junk or {}).enabled and quality == self.itemQualEnum.Poor then
 		self.junkPending = true
 	end
 end
 
 function Summaries:CheckJunk()
 	local usesVendor = self:UsesVendor()
+	local summaryOn = (self:Config().junk or {}).enabled and true or false
 	local show = false
 	if usesVendor then
-		-- The new item is in the bags now, so Vendor can say what it makes of it.
-		for itemId in pairs(self.pendingVendorItems) do
+		-- The new items are in the bags now, so Vendor can say what it makes of them. Each one it
+		-- will sell gets the junk coin on its row, whether or not the summary row is on.
+		for itemId, rowKey in pairs(self.pendingVendorItems) do
 			if self:VendorWillSell(itemId) then
 				show = true
-				break
+				self:MarkVendorRow(type(rowKey) == "string" and rowKey or nil)
 			end
 		end
 		self.pendingVendorItems = {}
@@ -223,7 +260,7 @@ function Summaries:CheckJunk()
 		show = true
 	end
 	self.junkPending = false
-	if not show then
+	if not (show and summaryOn) then
 		return
 	end
 	local slotCount, totalCopper

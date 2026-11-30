@@ -391,6 +391,55 @@ describe("ItemLootConfig module", function()
 		end
 	end)
 
+	describe("junk coin option", function()
+		local args, itemLootCfg
+
+		before_each(function()
+			itemLootCfg = {}
+			for k, v in pairs(ns.defaults.global.frames["**"].features.itemLoot) do
+				itemLootCfg[k] = v
+			end
+			itemLootCfg.enabled = true
+			itemLootCfg.junkIndicator = { enabled = false, corner = "BOTTOMRIGHT" }
+			ns.db = {
+				global = {
+					frames = { [1] = { features = { itemLoot = itemLootCfg } } },
+					interactions = {},
+					misc = { hideAllIcons = false },
+				},
+			}
+			ns.LootDisplay = { RefreshSampleRowsIfShown = function() end }
+			args = ns.ItemLoot:BuildConfigArgs(1, 5).args
+		end)
+
+		it("has a toggle that reads and writes the setting", function()
+			assert.equal("toggle", args.junkIndicator.type)
+			args.junkIndicator.set(nil, true)
+			assert.is_true(itemLootCfg.junkIndicator.enabled)
+			assert.is_true(args.junkIndicator.get())
+		end)
+
+		it("has a corner dropdown without the top left, which carries the item level", function()
+			assert.equal("select", args.junkIndicatorCorner.type)
+			local values = args.junkIndicatorCorner.values()
+			assert.is_nil(values.TOPLEFT)
+			assert.is_not_nil(values.BOTTOMRIGHT)
+			args.junkIndicatorCorner.set(nil, ns.HighlightCorner.TOPRIGHT)
+			assert.equal(ns.HighlightCorner.TOPRIGHT, itemLootCfg.junkIndicator.corner)
+		end)
+
+		it("greys the corner out until the coin is turned on", function()
+			assert.is_true(args.junkIndicatorCorner.disabled())
+			itemLootCfg.junkIndicator.enabled = true
+			assert.is_false(args.junkIndicatorCorner.disabled())
+		end)
+
+		it("is unavailable when icons are hidden everywhere", function()
+			ns.db.global.misc.hideAllIcons = true
+			assert.is_true(args.junkIndicator.disabled())
+		end)
+	end)
+
 	describe("item type durations option (issue #415)", function()
 		local group, typeArgs, itemLootCfg
 

@@ -1174,6 +1174,27 @@ function RLF_RowAnimationMixin:ApplyStaticHighlight(style, color)
 	end
 end
 
+--- Draw Blizzard's junk coin in a corner of the row's icon, inside the corner. Used for junk and
+--- for items the Vendor addon will sell. False when the client is known to lack the atlas.
+---@param corner string G_RLF.HighlightCorner
+---@return boolean shown
+function RLF_RowAnimationMixin:ApplyJunkIndicator(corner)
+	if G_RLF.WoWAPI.ItemLoot.AtlasIsMissing(G_RLF.JUNK_COIN_ATLAS) then
+		return false
+	end
+	if not self.junkIndicatorIcon then
+		self.junkIndicatorIcon = self.Icon:CreateTexture(nil, "OVERLAY", nil, 7)
+	end
+	corner = corner or G_RLF.HighlightCorner.BOTTOMRIGHT
+	local size = math.max(INDICATOR_MIN_SIZE, math.floor(self.Icon:GetWidth() * INDICATOR_SIZE_RATIO + 0.5))
+	self.junkIndicatorIcon:ClearAllPoints()
+	self.junkIndicatorIcon:SetPoint(corner, self.Icon, corner, 0, 0)
+	G_RLF.PerfPixel.PSize(self.junkIndicatorIcon, size, size)
+	self.junkIndicatorIcon:SetAtlas(G_RLF.JUNK_COIN_ATLAS, TextureKitConstants and TextureKitConstants.IgnoreAtlasSize)
+	self.junkIndicatorIcon:Show()
+	return true
+end
+
 --- Hide the static highlight textures; called when a row is recycled.
 function RLF_RowAnimationMixin:ResetHighlightStyle()
 	if self.highlightIconFrame then
@@ -1185,6 +1206,9 @@ function RLF_RowAnimationMixin:ResetHighlightStyle()
 	if self.highlightIndicatorBackdrop then
 		self.highlightIndicatorBackdrop:Hide()
 		self.highlightIndicatorIcon:Hide()
+	end
+	if self.junkIndicatorIcon then
+		self.junkIndicatorIcon:Hide()
 	end
 end
 

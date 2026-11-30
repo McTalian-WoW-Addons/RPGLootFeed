@@ -372,6 +372,92 @@ describe("RLF_RowAnimationMixin shift animation", function()
 		end)
 	end)
 
+	-- ── ApplyJunkIndicator ───────────────────────────────────────────────
+
+	describe("ApplyJunkIndicator", function()
+		local function fakeTexture()
+			local t = { shown = false, points = {} }
+			t.ClearAllPoints = function(self)
+				self.points = {}
+			end
+			t.SetPoint = function(self, ...)
+				table.insert(self.points, { ... })
+			end
+			t.SetAtlas = function(self, atlas)
+				self.atlas = atlas
+			end
+			t.Show = function(self)
+				self.shown = true
+			end
+			t.Hide = function(self)
+				self.shown = false
+			end
+			return t
+		end
+
+		before_each(function()
+			row.Icon = {
+				GetWidth = function()
+					return 18
+				end,
+				CreateTexture = function()
+					return fakeTexture()
+				end,
+			}
+			ns.PerfPixel = {
+				PSize = function(texture, w, h)
+					texture.size = { w, h }
+				end,
+			}
+			ns.WoWAPI = ns.WoWAPI or {}
+			ns.WoWAPI.ItemLoot = {
+				AtlasIsMissing = function()
+					return false
+				end,
+			}
+			ns.JUNK_COIN_ATLAS = "bags-junkcoin"
+			ns.HighlightCorner = { BOTTOMRIGHT = "BOTTOMRIGHT" }
+		end)
+
+		it("draws Blizzard's junk coin inside the chosen corner of the icon", function()
+			assert.is_true(row:ApplyJunkIndicator("TOPRIGHT"))
+			assert.equal("bags-junkcoin", row.junkIndicatorIcon.atlas)
+			assert.same({ "TOPRIGHT", row.Icon, "TOPRIGHT", 0, 0 }, row.junkIndicatorIcon.points[1])
+			assert.is_true(row.junkIndicatorIcon.shown)
+		end)
+
+		it("uses the bottom right corner when none is given", function()
+			row:ApplyJunkIndicator(nil)
+			assert.equal("BOTTOMRIGHT", row.junkIndicatorIcon.points[1][1])
+		end)
+
+		it("sizes the coin from the icon, with a floor", function()
+			row:ApplyJunkIndicator("BOTTOMRIGHT")
+			assert.same({ 10, 10 }, row.junkIndicatorIcon.size)
+		end)
+
+		it("moves when drawn again for another corner", function()
+			row:ApplyJunkIndicator("TOPRIGHT")
+			row:ApplyJunkIndicator("BOTTOMLEFT")
+			assert.equal(1, #row.junkIndicatorIcon.points)
+			assert.equal("BOTTOMLEFT", row.junkIndicatorIcon.points[1][1])
+		end)
+
+		it("draws nothing when the client is known to lack the atlas", function()
+			ns.WoWAPI.ItemLoot.AtlasIsMissing = function()
+				return true
+			end
+			assert.is_false(row:ApplyJunkIndicator("BOTTOMRIGHT"))
+			assert.is_nil(row.junkIndicatorIcon)
+		end)
+
+		it("is hidden again when the row is recycled", function()
+			row:ApplyJunkIndicator("BOTTOMRIGHT")
+			row:ResetHighlightStyle()
+			assert.is_false(row.junkIndicatorIcon.shown)
+		end)
+	end)
+
 	-- ── StyleShiftAnimation ───────────────────────────────────────────────
 
 	describe("StyleShiftAnimation", function()

@@ -188,6 +188,9 @@ G_RLF.defaults = {
 						itemHighlightStyles = G_RLF.DefaultItemHighlightStyles(),
 						--- Which icon corner a reason's corner indicator uses.
 						itemHighlightCorners = G_RLF.DefaultItemHighlightCorners(),
+						--- A junk coin on the icon of junk (poor quality) items, and of items the Vendor
+						--- addon will sell.
+						junkIndicator = { enabled = false, corner = G_RLF.HighlightCorner.BOTTOMRIGHT },
 						auctionHouseSource = "None",
 						pricesForSellableItems = "vendor",
 						plainTextPrices = false,
@@ -508,6 +511,9 @@ G_RLF.defaults = {
 						itemHighlightStyles = G_RLF.DefaultItemHighlightStyles(),
 						--- Which icon corner a reason's corner indicator uses.
 						itemHighlightCorners = G_RLF.DefaultItemHighlightCorners(),
+						--- A junk coin on the icon of junk (poor quality) items, and of items the Vendor
+						--- addon will sell.
+						junkIndicator = { enabled = false, corner = G_RLF.HighlightCorner.BOTTOMRIGHT },
 						auctionHouseSource = "None",
 						pricesForSellableItems = "vendor",
 						plainTextPrices = false,

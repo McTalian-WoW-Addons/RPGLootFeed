@@ -196,6 +196,7 @@ function G_RLF.LootElementBase:fromPayload(payload)
 	element.highlightColor = payload.highlightColor
 	element.highlightStyle = payload.highlightStyle
 	element.highlightIndicator = payload.highlightIndicator
+	element.junkIndicator = payload.junkIndicator
 	element.sound = payload.sound
 
 	-- ── Interaction ────────────────────────────────────────────────────────────
@@ -280,6 +281,7 @@ end
 ---@field highlightColor? number[] {r, g, b} tint for the highlight; nil keeps the default look
 ---@field highlightStyle? string G_RLF.HighlightStyle; nil is the icon glow
 ---@field highlightIndicator? { atlas: string, corner: string } What a corner indicator shows and where
+---@field junkIndicator? { corner: string } A junk coin on the icon, and which corner
 ---@field sound? string Sound file path
 ---@field isCustomLink? boolean Custom tooltip behavior flag
 ---@field sampleTooltipText? string Label shown on row hover in the options preview (sample rows only)
