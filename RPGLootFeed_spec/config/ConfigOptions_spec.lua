@@ -210,6 +210,12 @@ describe("ConfigOptions module", function()
 				assert.same({ enabled = false, corner = "BOTTOMRIGHT" }, il.junkIndicator)
 			end)
 
+			it("keeps rows only until they fade by default, for every feature that can keep them", function()
+				for _, key in ipairs({ "currency", "experience", "reputation", "money", "profession" }) do
+					assert.are.equal(false, wildcard.features[key].keepUntilDismissed, key)
+				end
+			end)
+
 			it("summaries is off by default, with its junk and bag space settings", function()
 				local s = wildcard.features.summaries
 				assert.are.equal(false, s.enabled)

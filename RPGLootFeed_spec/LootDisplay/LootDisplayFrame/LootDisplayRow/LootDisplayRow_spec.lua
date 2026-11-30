@@ -600,6 +600,122 @@ describe("LootDisplayRowMixin", function()
 			end)
 		end)
 
+		describe("keeping rows until they are dismissed (issue #400)", function()
+			local featureConfig, rightClickAllowed
+
+			before_each(function()
+				featureConfig = { keepUntilDismissed = true }
+				rightClickAllowed = true
+				ns.FeatureKeyForType = { Currency = "currency", ItemLoot = "itemLoot" }
+				ns.DbAccessor.Feature = function(_, _, key)
+					if key == "currency" then
+						return featureConfig
+					end
+					return {}
+				end
+				ns.DbAccessor.InteractionAllowed = function()
+					return rightClickAllowed
+				end
+			end)
+
+			local function element(overrides)
+				local e = {
+					key = "CURRENCY_1",
+					type = "Currency",
+					textFn = function()
+						return "Valor"
+					end,
+					quantity = 5,
+					quality = 1,
+					highlight = false,
+				}
+				for k, v in pairs(overrides or {}) do
+					e[k] = v
+				end
+				return e
+			end
+
+			it("never fades a row of a feature set to keep its rows", function()
+				row = buildRow()
+				row:BootstrapFromElement(element())
+				assert.equal(math.pow(2, 19), row.showForSeconds)
+				assert.is_true(row.hasElementFadeOverride)
+			end)
+
+			it("marks the row, so its countdown bar stays hidden", function()
+				row = buildRow()
+				row:BootstrapFromElement(element())
+				assert.is_true(row.keepsUntilDismissed)
+			end)
+
+			it("does not mark a row that fades, or one it recycled from a kept row", function()
+				row = buildRow()
+				row:BootstrapFromElement(element())
+				featureConfig.keepUntilDismissed = false
+				row:BootstrapFromElement(element())
+				assert.is_false(row.keepsUntilDismissed)
+			end)
+
+			it("fades the row as usual when the feature is not set to keep rows", function()
+				featureConfig.keepUntilDismissed = false
+				row = buildRow()
+				row.showForSeconds = 5
+				row:BootstrapFromElement(element())
+				assert.equal(5, row.showForSeconds)
+			end)
+
+			it("fades the row as usual when right-click dismissal is off, so it could never be cleared", function()
+				rightClickAllowed = false
+				row = buildRow()
+				row.showForSeconds = 5
+				row:BootstrapFromElement(element())
+				assert.equal(5, row.showForSeconds)
+			end)
+
+			it("leaves rows of other features alone", function()
+				row = buildRow()
+				row.showForSeconds = 5
+				row:BootstrapFromElement(element({ type = "ItemLoot", key = "ITEM_1" }))
+				assert.equal(5, row.showForSeconds)
+			end)
+
+			it("leaves a sample row alone, which has its own rules", function()
+				row = buildRow()
+				row.showForSeconds = 5
+				row:BootstrapFromElement(element({ isSampleRow = true }))
+				assert.is_false(row.hasElementFadeOverride)
+				assert.not_equal(math.pow(2, 19), row.showForSeconds)
+			end)
+
+			it("overrides a duration the element asked for", function()
+				row = buildRow()
+				row:BootstrapFromElement(element({ showForSeconds = 3 }))
+				assert.equal(math.pow(2, 19), row.showForSeconds)
+			end)
+
+			describe("KeepsUntilDismissed", function()
+				it("is false for an element with no feature", function()
+					row = buildRow()
+					assert.is_false(row:KeepsUntilDismissed({ type = "Notifications" }))
+				end)
+
+				it("is false when the feature has no settings", function()
+					ns.DbAccessor.Feature = function()
+						return nil
+					end
+					row = buildRow()
+					assert.is_false(row:KeepsUntilDismissed(element()))
+				end)
+
+				it("is true only with both the setting and right-click dismissal", function()
+					row = buildRow()
+					assert.is_true(row:KeepsUntilDismissed(element()))
+					rightClickAllowed = false
+					assert.is_false(row:KeepsUntilDismissed(element()))
+				end)
+			end)
+		end)
+
 		describe("per-element fade override", function()
 			it("sets hasElementFadeOverride when element provides showForSeconds", function()
 				local captures

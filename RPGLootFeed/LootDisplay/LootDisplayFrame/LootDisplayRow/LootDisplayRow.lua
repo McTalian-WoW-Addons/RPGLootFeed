@@ -120,6 +120,22 @@ function LootDisplayRowMixin:Init()
 	end)
 end
 
+--- Should this element's row stay until the player dismisses it? True when its feature is set to
+--- keep rows (currency, experience and so on) and the frame lets the player right-click to dismiss.
+---@param element table
+---@return boolean
+function LootDisplayRowMixin:KeepsUntilDismissed(element)
+	local featureKey = G_RLF.FeatureKeyForType[element.type]
+	if not featureKey then
+		return false
+	end
+	local featureConfig = G_RLF.DbAccessor:Feature(self.frameType, featureKey)
+	if not (featureConfig and featureConfig.keepUntilDismissed) then
+		return false
+	end
+	return G_RLF.DbAccessor:InteractionAllowed(self.frameType, "rightClickDismiss") and true or false
+end
+
 function LootDisplayRowMixin:Reset()
 	self:Hide()
 	self:SetAlpha(1)
@@ -139,6 +155,7 @@ function LootDisplayRowMixin:Reset()
 	self.highlightStyle = nil
 	self.highlightIndicator = nil
 	self.junkIndicator = nil
+	self.keepsUntilDismissed = nil
 	self.isHistoryMode = false
 	self.isSampleRow = false
 	self.hasElementFadeOverride = false
@@ -459,6 +476,13 @@ function LootDisplayRowMixin:BootstrapFromElement(element)
 				effectiveShowForSeconds = qualSettings.duration
 			end
 		end
+	end
+	-- A feature set to keep its rows until dismissed never fades them. (Not sample rows, which have
+	-- their own rules, and only while right-click dismissal is on, or there would be no way to
+	-- clear the row.)
+	self.keepsUntilDismissed = not element.isSampleRow and self:KeepsUntilDismissed(element)
+	if self.keepsUntilDismissed then
+		effectiveShowForSeconds = math.pow(2, 19) -- Never fade out
 	end
 	if element.isSampleRow or (effectiveShowForSeconds ~= nil and effectiveShowForSeconds ~= self.showForSeconds) then
 		self.showForSeconds = effectiveShowForSeconds

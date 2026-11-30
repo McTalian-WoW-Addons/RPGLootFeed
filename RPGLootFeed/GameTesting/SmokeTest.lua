@@ -706,6 +706,17 @@ local function testClientDependentFeatures()
 			"SecondaryText: styling.secondaryRowTextInline in the main frame's DB"
 		)
 	end
+	runner:assertEqual(type(G_RLF.FeatureKeyForType), "table", "KeepRows: FeatureKeyForType")
+	for _, key in ipairs({ "currency", "experience", "reputation", "money", "profession" }) do
+		local featureCfg = frames and frames[G_RLF.Frames.MAIN] and frames[G_RLF.Frames.MAIN].features[key]
+		if featureCfg then
+			runner:assertEqual(
+				type(featureCfg.keepUntilDismissed),
+				"boolean",
+				"KeepRows: " .. key .. ".keepUntilDismissed in the main frame's DB"
+			)
+		end
+	end
 	local logging = G_RLF.db and G_RLF.db.global and G_RLF.db.global.logging
 	runner:assertEqual(type(logging), "table", "Logging: db.global.logging exists")
 	if logging then
