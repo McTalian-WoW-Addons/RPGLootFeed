@@ -355,7 +355,7 @@ local buttons = LibStub("LibGameTest-1.0"):NewDebugButtons({
 	{
 		"RLF Verify All",
 		function()
-			TestMode:VerifyAll()
+			TestMode:VerifyAll("all")
 		end,
 	},
 	{

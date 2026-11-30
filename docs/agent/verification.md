@@ -1,29 +1,36 @@
 # Verifying a build on every flavor
 
-Alpha builds carry in-game checks. `/rlf verify` runs all of them on the client you are logged into,
-with nobody playing, and the results are read back over SSH from the saved variables. Use it before
-a release and after any change that touches flavor-specific API use. It is the same pass that fills
-the Verification table in a PR body.
+Alpha builds carry in-game checks. `/rlf verify` runs them on the client you are logged into, with
+nobody playing, and the results are read back over SSH from the saved variables. A plain run covers the
+`core` steps and the `recent` ones; use `/rlf verify all` before a release, and a tag after a change
+that touches one area. It is the same pass that fills the Verification table in a PR body.
 
 ## What `/rlf verify` runs
 
-One runner suite named **Verify**, about a minute long, 85 checks. Steps in order: the integration
-test, the config test, the item probe, test rows with the edge audit, options render, highlight
-styles and corner indicators, junk coin, quest and quest-starter highlights, summaries, keep rows
-until dismissed, secondary text on the same line, the Party Loot minimum quality, money sound controls.
+One runner suite named **Verify**, about a minute for `all`. Steps: the integration test, the config
+test, the item probe, test rows with the edge audit and options render (all `core`), then highlight
+styles and corner indicators, junk coin, quest and quest-starter highlights (`highlights`), summaries
+and keep rows until dismissed (`rows`), secondary text on the same line (`text`), the icon skins
+(`icons`), the Party Loot minimum quality (`party`), money sound controls (`sound`).
 
-| Command (own chat line each) | Meaning                                                |
-| ---------------------------- | ------------------------------------------------------ |
-| `/rlf verify`                | Run it, then show a Reload button.                     |
-| `/rlf verify noreload`       | Run it without the prompt; `/reload` yourself to save. |
+| Command (own chat line each) | Meaning                                                             |
+| ---------------------------- | ------------------------------------------------------------------- |
+| `/rlf verify`                | `core` plus the steps tagged `recent`, then a Reload button.        |
+| `/rlf verify all`            | Every step: the full regression.                                    |
+| `/rlf verify icons text`     | `core` plus the steps with those tags (a mistyped tag is reported). |
+| `/rlf verify list`           | Print the steps and their tags; runs nothing.                       |
+| `/rlf verify noreload`       | Add to any of the above to skip the prompt; `/reload` to save.      |
 
+- `recent` marks the steps written for the release being verified. When that release ships, drop the
+  tag from them: they stay under their area tag and `all`.
+- The saved results note which steps ran and which did not; check it before reading a pass as full.
 - It only exists in alpha builds (`--@alpha@` block, `GameTesting/VerifyAll.lua`).
 - **Reload is a button on purpose.** `ReloadUI` is protected and addon code may not call it; it works
   only from a click. Do not use `StaticPopup_Show` for the prompt: on a gamepad client it made
   Blizzard's popup code call a protected function and BugGrabber blamed the addon. The prompt is our own frame.
 - A step that errors is recorded and the run continues; every setting the run changes is put back.
 - It cannot judge how a row looks or how a sound sounds. Check those by eye on one flavor.
-- To add a check, add a step to `buildSteps()` in `VerifyAll.lua`. Hard-coded strings in that file
+- To add a check, add a step with its tags to `buildSteps()` in `VerifyAll.lua`. Hard-coded strings in that file
   need a trailing `-- nocheck` for `check_translations`.
 
 ## The per-flavor flow
@@ -32,7 +39,7 @@ Needs the device set up (`/wow-dev:deck-setup`). Run `deck.py` as in `/wow-dev:f
 
 1. Record the start time (`date -u +%Y-%m-%dT%H:%M:%SZ`), then `deck.py status` and
    `deck.py deploy --flavors <list>`. Clients should be closed; a changed TOC or XML file list needs a full restart.
-2. One flavor at a time, the user: launches it, logs in, types `/rlf verify`, waits about a minute,
+2. One flavor at a time, the user: launches it, logs in, types `/rlf verify all`, waits about a minute,
    clicks **Reload**, and says which flavor it was.
 3. Read it with `deck.py results --flavor <name> --quiet` (look at the suites **Verify**, **Smoke
    Test**, **Smoke Test: Items**, **Integration Test**) and `deck.py bugs --flavor <name> --since <start>`.
