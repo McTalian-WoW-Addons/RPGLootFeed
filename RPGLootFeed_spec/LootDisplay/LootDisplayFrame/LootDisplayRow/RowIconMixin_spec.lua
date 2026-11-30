@@ -351,6 +351,30 @@ describe("RLF_RowIconMixin", function()
 				assert.stub(row.Icon.icon.SetTexCoord).was_not.called()
 			end)
 
+			it("removes the icon's masks so a masked button (WoW Forever) can be squared", function()
+				local mask = {}
+				local masks = { mask }
+				local icon = row.Icon.icon
+				icon.GetNumMaskTextures = function()
+					return #masks
+				end
+				icon.GetMaskTexture = function(_, i)
+					return masks[i]
+				end
+				icon.RemoveMaskTexture = function(_, m)
+					for i, v in ipairs(masks) do
+						if v == m then
+							table.remove(masks, i)
+							break
+						end
+					end
+				end
+				stylingDb.iconSkin = ns.IconSkin.SQUARE
+				update()
+				assert.equal(0, #masks)
+				assert.stub(icon.SetTexCoord).was.called_with(icon, 0.08, 0.92, 0.08, 0.92)
+			end)
+
 			it("leaves a masked icon alone under SQUARE", function()
 				-- SetTexCoord on a masked texture is a hard Lua error in-game.
 				row.Icon.icon.GetNumMaskTextures = function()
