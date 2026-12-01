@@ -136,4 +136,40 @@ describe("Enums", function()
 			assert.equal("profession", mapNs.FeatureKeyForType[mapNs.FeatureModule.Profession])
 		end)
 	end)
+
+	describe("highlight indicator icons", function()
+		it("lists every curated icon once, with an atlas", function()
+			local seen = {}
+			for _, icon in ipairs(ns.HighlightIconChoices) do
+				assert.is_string(icon.key)
+				assert.is_string(icon.atlas)
+				assert.is_nil(seen[icon.key], icon.key .. " is listed twice")
+				seen[icon.key] = true
+			end
+		end)
+
+		it("never uses the default choice's name for a curated icon", function()
+			for _, icon in ipairs(ns.HighlightIconChoices) do
+				assert.not_equal(ns.HIGHLIGHT_ICON_DEFAULT, icon.key)
+			end
+		end)
+
+		it("returns the picked icon's atlas", function()
+			assert.equal("dungeonskull", ns.HighlightIndicatorAtlasFor("mounts", "skull"))
+		end)
+
+		it("falls back to the reason's own atlas for the default, nothing, or a retired choice", function()
+			local own = ns.HighlightIndicatorAtlases.mounts
+			assert.equal(own, ns.HighlightIndicatorAtlasFor("mounts", ns.HIGHLIGHT_ICON_DEFAULT))
+			assert.equal(own, ns.HighlightIndicatorAtlasFor("mounts", nil))
+			assert.equal(own, ns.HighlightIndicatorAtlasFor("mounts", "retired-icon"))
+		end)
+
+		it("defaults every highlight reason to its own icon", function()
+			local icons = ns.DefaultItemHighlightIcons()
+			for key in pairs(ns.DefaultItemHighlightColors()) do
+				assert.equal(ns.HIGHLIGHT_ICON_DEFAULT, icons[key], key)
+			end
+		end)
+	end)
 end)

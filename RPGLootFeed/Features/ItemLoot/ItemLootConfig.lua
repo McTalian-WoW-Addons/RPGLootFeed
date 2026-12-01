@@ -118,6 +118,32 @@ local function highlightCornerValues()
 	}
 end
 
+--- Icons a corner indicator can show: the reason's own first, then the curated list.
+local function highlightIconValues()
+	return {
+		[G_RLF.HIGHLIGHT_ICON_DEFAULT] = G_RLF.L["Default Icon"],
+		checkGreen = G_RLF.L["Green Check"],
+		checkYellow = G_RLF.L["Yellow Check"],
+		exclamation = G_RLF.L["Exclamation Mark"],
+		skull = G_RLF.L["Skull"],
+		star = G_RLF.L["Star"],
+		arrowGreen = G_RLF.L["Green Arrow"],
+		flags = G_RLF.L["Crossed Flags"],
+		swords = G_RLF.L["Crossed Swords"],
+		bag = G_RLF.L["Bag"],
+		gem = G_RLF.L["Gem"],
+		coin = G_RLF.L["Coin"],
+	}
+end
+
+local function highlightIconSorting()
+	local sorting = { G_RLF.HIGHLIGHT_ICON_DEFAULT }
+	for _, icon in ipairs(G_RLF.HighlightIconChoices) do
+		table.insert(sorting, icon.key)
+	end
+	return sorting
+end
+
 local function highlightStyleValues()
 	return {
 		[G_RLF.HighlightStyle.GLOW] = G_RLF.L["Icon Glow"],
@@ -1070,6 +1096,27 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 								end,
 								order = 2.75,
 							},
+							highlightMountIcon = {
+								type = "select",
+								name = G_RLF.L["Indicator Icon"],
+								desc = G_RLF.L["IndicatorIconDesc"],
+								width = "normal",
+								values = highlightIconValues,
+								sorting = highlightIconSorting,
+								hidden = function()
+									return fc().itemHighlightStyles.mounts ~= G_RLF.HighlightStyle.INDICATOR
+								end,
+								disabled = function()
+									return not fc().enabled or not fc().itemHighlights.mounts
+								end,
+								get = function()
+									return fc().itemHighlightIcons.mounts
+								end,
+								set = function(_, value)
+									fc().itemHighlightIcons.mounts = value
+								end,
+								order = 2.76,
+							},
 							highlightLegendary = {
 								type = "toggle",
 								name = G_RLF.L["Highlight Legendary Items"],
@@ -1138,6 +1185,27 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 								end,
 								order = 4.75,
 							},
+							highlightLegendaryIcon = {
+								type = "select",
+								name = G_RLF.L["Indicator Icon"],
+								desc = G_RLF.L["IndicatorIconDesc"],
+								width = "normal",
+								values = highlightIconValues,
+								sorting = highlightIconSorting,
+								hidden = function()
+									return fc().itemHighlightStyles.legendary ~= G_RLF.HighlightStyle.INDICATOR
+								end,
+								disabled = function()
+									return not fc().enabled or not fc().itemHighlights.legendary
+								end,
+								get = function()
+									return fc().itemHighlightIcons.legendary
+								end,
+								set = function(_, value)
+									fc().itemHighlightIcons.legendary = value
+								end,
+								order = 4.76,
+							},
 							highlightBetterThanEquipped = {
 								type = "toggle",
 								name = G_RLF.L["Highlight Items Better Than Equipped"],
@@ -1205,6 +1273,27 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 									fc().itemHighlightCorners.betterThanEquipped = value
 								end,
 								order = 6.75,
+							},
+							highlightBetterThanEquippedIcon = {
+								type = "select",
+								name = G_RLF.L["Indicator Icon"],
+								desc = G_RLF.L["IndicatorIconDesc"],
+								width = "normal",
+								values = highlightIconValues,
+								sorting = highlightIconSorting,
+								hidden = function()
+									return fc().itemHighlightStyles.betterThanEquipped ~= G_RLF.HighlightStyle.INDICATOR
+								end,
+								disabled = function()
+									return not fc().enabled or not fc().itemHighlights.betterThanEquipped
+								end,
+								get = function()
+									return fc().itemHighlightIcons.betterThanEquipped
+								end,
+								set = function(_, value)
+									fc().itemHighlightIcons.betterThanEquipped = value
+								end,
+								order = 6.76,
 							},
 							hasTertiaryOrSocket = {
 								type = "toggle",
@@ -1275,6 +1364,28 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 								end,
 								order = 8.75,
 							},
+							hasTertiaryOrSocketIcon = {
+								type = "select",
+								name = G_RLF.L["Indicator Icon"],
+								desc = G_RLF.L["IndicatorIconDesc"],
+								width = "normal",
+								values = highlightIconValues,
+								sorting = highlightIconSorting,
+								hidden = function()
+									return fc().itemHighlightStyles.hasTertiaryOrSocket
+										~= G_RLF.HighlightStyle.INDICATOR
+								end,
+								disabled = function()
+									return not fc().enabled or not fc().itemHighlights.hasTertiaryOrSocket
+								end,
+								get = function()
+									return fc().itemHighlightIcons.hasTertiaryOrSocket
+								end,
+								set = function(_, value)
+									fc().itemHighlightIcons.hasTertiaryOrSocket = value
+								end,
+								order = 8.76,
+							},
 							highlightQuestStarter = {
 								type = "toggle",
 								name = G_RLF.L["Highlight Quest-Starting Items"],
@@ -1342,6 +1453,27 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 									fc().itemHighlightCorners.questStarter = value
 								end,
 								order = 8.89,
+							},
+							highlightQuestStarterIcon = {
+								type = "select",
+								name = G_RLF.L["Indicator Icon"],
+								desc = G_RLF.L["IndicatorIconDesc"],
+								width = "normal",
+								values = highlightIconValues,
+								sorting = highlightIconSorting,
+								hidden = function()
+									return fc().itemHighlightStyles.questStarter ~= G_RLF.HighlightStyle.INDICATOR
+								end,
+								disabled = function()
+									return not fc().enabled or not fc().itemHighlights.questStarter
+								end,
+								get = function()
+									return fc().itemHighlightIcons.questStarter
+								end,
+								set = function(_, value)
+									fc().itemHighlightIcons.questStarter = value
+								end,
+								order = 8.9,
 							},
 							highlightQuest = {
 								type = "toggle",
@@ -1411,6 +1543,27 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 								end,
 								order = 10.75,
 							},
+							highlightQuestIcon = {
+								type = "select",
+								name = G_RLF.L["Indicator Icon"],
+								desc = G_RLF.L["IndicatorIconDesc"],
+								width = "normal",
+								values = highlightIconValues,
+								sorting = highlightIconSorting,
+								hidden = function()
+									return fc().itemHighlightStyles.quest ~= G_RLF.HighlightStyle.INDICATOR
+								end,
+								disabled = function()
+									return not fc().enabled or not fc().itemHighlights.quest
+								end,
+								get = function()
+									return fc().itemHighlightIcons.quest
+								end,
+								set = function(_, value)
+									fc().itemHighlightIcons.quest = value
+								end,
+								order = 10.76,
+							},
 							highlightTransmog = {
 								type = "toggle",
 								name = G_RLF.L["Highlight New Transmog Items"],
@@ -1478,6 +1631,27 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 									fc().itemHighlightCorners.transmog = value
 								end,
 								order = 12.75,
+							},
+							highlightTransmogIcon = {
+								type = "select",
+								name = G_RLF.L["Indicator Icon"],
+								desc = G_RLF.L["IndicatorIconDesc"],
+								width = "normal",
+								values = highlightIconValues,
+								sorting = highlightIconSorting,
+								hidden = function()
+									return fc().itemHighlightStyles.transmog ~= G_RLF.HighlightStyle.INDICATOR
+								end,
+								disabled = function()
+									return not fc().enabled or not fc().itemHighlights.transmog
+								end,
+								get = function()
+									return fc().itemHighlightIcons.transmog
+								end,
+								set = function(_, value)
+									fc().itemHighlightIcons.transmog = value
+								end,
+								order = 12.76,
 							},
 						},
 					},

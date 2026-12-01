@@ -208,6 +208,41 @@ G_RLF.HighlightIndicatorAtlases = {
 	transmog = "transmog-icon-checkmark",
 }
 
+--- Icons a player can pick instead of a reason's own corner indicator icon, in the order they are
+--- listed. Every atlas is present on Retail, WoW Forever, Classic Era, TBC Anniversary and MoP
+--- Classic (checked against each build's atlas data). The config names each one by its key.
+---@type { key: string, atlas: string }[]
+G_RLF.HighlightIconChoices = {
+	{ key = "checkGreen", atlas = "common-icon-checkmark" },
+	{ key = "checkYellow", atlas = "common-icon-checkmark-yellow" },
+	{ key = "exclamation", atlas = "npe_exclamationpoint" },
+	{ key = "skull", atlas = "dungeonskull" },
+	{ key = "star", atlas = "recipetoast-icon-star" },
+	{ key = "arrowGreen", atlas = "loottoast-arrow-green" },
+	{ key = "flags", atlas = "crossedflags" },
+	{ key = "swords", atlas = "combat_swords-icon" },
+	{ key = "bag", atlas = "paragonreputation_bag" },
+	{ key = "gem", atlas = "plunderstorm-new-dot-sm" },
+	{ key = "coin", atlas = "coin-icon" },
+}
+
+--- The choice that keeps a reason's own icon from `HighlightIndicatorAtlases`.
+G_RLF.HIGHLIGHT_ICON_DEFAULT = "default"
+
+--- The atlas a corner indicator shows: the player's pick for the reason, or the reason's own icon
+--- when none is picked or the pick is no longer in the list.
+---@param reason string An itemHighlights key
+---@param choice? string The stored icon choice for the reason
+---@return string?
+function G_RLF.HighlightIndicatorAtlasFor(reason, choice)
+	for _, icon in ipairs(G_RLF.HighlightIconChoices) do
+		if icon.key == choice then
+			return icon.atlas
+		end
+	end
+	return G_RLF.HighlightIndicatorAtlases[reason]
+end
+
 --- The coin Blizzard draws on junk in the bags; present on every shipped flavor.
 G_RLF.JUNK_COIN_ATLAS = "bags-junkcoin"
 
@@ -220,6 +255,17 @@ function G_RLF.DefaultItemHighlightCorners()
 		corners[key] = G_RLF.HighlightCorner.TOPRIGHT
 	end
 	return corners
+end
+
+--- Indicator icon choice per item highlight reason; every reason starts on its own icon. Returns a
+--- fresh table each call for AceDB defaults.
+---@return table<string, string>
+function G_RLF.DefaultItemHighlightIcons()
+	local icons = {}
+	for key in pairs(G_RLF.DefaultItemHighlightColors()) do
+		icons[key] = G_RLF.HIGHLIGHT_ICON_DEFAULT
+	end
+	return icons
 end
 
 --- Highlight style per item highlight reason (the itemHighlights keys). Returns a fresh

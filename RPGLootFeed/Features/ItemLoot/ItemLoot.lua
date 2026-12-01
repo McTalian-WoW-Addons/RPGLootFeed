@@ -409,7 +409,7 @@ function ItemLoot:BuildPayload(info, quantity, fromLink)
 	local highlightIndicator = nil
 	if highlightStyle == G_RLF.HighlightStyle.INDICATOR then
 		highlightIndicator = {
-			atlas = G_RLF.HighlightIndicatorAtlases[highlightKey],
+			atlas = G_RLF.HighlightIndicatorAtlasFor(highlightKey, (itemConfig.itemHighlightIcons or {})[highlightKey]),
 			corner = (itemConfig.itemHighlightCorners or {})[highlightKey] or G_RLF.HighlightCorner.TOPRIGHT,
 		}
 	end

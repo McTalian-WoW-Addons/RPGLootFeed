@@ -743,6 +743,19 @@ local function testClientDependentFeatures()
 		end
 	end
 
+	for _, icon in ipairs(G_RLF.HighlightIconChoices) do
+		if C_Texture and C_Texture.GetAtlasInfo then
+			runner:assertEqual(
+				C_Texture.GetAtlasInfo(icon.atlas) ~= nil,
+				true,
+				"Highlight: icon choice atlas exists: " .. icon.atlas
+			)
+		end
+	end
+	if mainItemCfg then
+		runner:assertEqual(type(mainItemCfg.itemHighlightIcons) == "table", true, "Highlight: itemHighlightIcons")
+	end
+
 	-- The options' quality slider is an AceGUI widget; create one the way AceConfig does.
 	local AceGUI = LibStub("AceGUI-3.0", true)
 	if AceGUI then

@@ -11,6 +11,23 @@ local L = LibStub("AceLocale-3.0"):NewLocale(G_RLF.localeName, "enUS", true)
 --- You may translate these comments, but do not translate "region" or "endregion" as they are used by the localization tool to determine where to place the translations.
 --- To add translations, simply uncomment the line(s) and replace the English text after the equal sign (=) with the translated value.
 
+--#region next
+L["Bag"] = "Bag"
+L["Coin"] = "Coin"
+L["Crossed Flags"] = "Crossed Flags"
+L["Crossed Swords"] = "Crossed Swords"
+L["Default Icon"] = "Default Icon"
+L["Exclamation Mark"] = "Exclamation Mark"
+L["Gem"] = "Gem"
+L["Green Arrow"] = "Green Arrow"
+L["Green Check"] = "Green Check"
+L["Indicator Icon"] = "Indicator Icon"
+L["IndicatorIconDesc"] = "The icon the indicator shows in the corner of the item icon. The default is the icon that suits this highlight."
+L["Skull"] = "Skull"
+L["Star"] = "Star"
+L["Yellow Check"] = "Yellow Check"
+--#endregion
+
 --#region 1.41.0
 L["Bag Space"] = "Bag Space"
 L["BagFreeSlotsBelowDesc"] = "Warn when fewer than this many bag slots are free, however large your bags are. 0 turns this warning off."
