@@ -197,6 +197,8 @@ function RLF:SlashCommand(msg, editBox)
 			-- Checks this build on this client with nobody playing, then reloads to save the results.
 			-- /rlf verify [all | list | noreload | <tag> ...]
 			TestMode:VerifyAll(msg:sub(7))
+		elseif msg == "results" then
+			TestMode:ToggleResultsWindow()
 		elseif msg == "i" then
 			TestMode:IntegrationTest()
 		elseif msg == "c" then
