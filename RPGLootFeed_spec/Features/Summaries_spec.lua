@@ -263,6 +263,16 @@ describe("Summaries module", function()
 			assert.equal(1, #shownRows())
 		end)
 
+		it("is shown by the recheck when the loot message comes after the bag update", function()
+			bags[0] = bag(16, { [1] = { itemID = 100, quality = 0, stackCount = 2 } })
+			Summaries:BAG_UPDATE_DELAYED()
+			Summaries:OnItemLooted("RLF_ITEM_LOOTED", 100, 0)
+			assert.equal(0, #shownRows())
+			assert.equal(1, #timers)
+			table.remove(timers).fn()
+			assert.equal(1, #shownRows())
+		end)
+
 		it("is not started by an item that is not junk", function()
 			bags[0] = bag(16, { [1] = { itemID = 100, quality = 0, stackCount = 2 } })
 			Summaries:OnItemLooted("RLF_ITEM_LOOTED", 555, 3)
@@ -545,6 +555,48 @@ describe("Summaries module", function()
 			end)
 		end)
 
+		describe("a late answer from Vendor", function()
+			it("is looked for again shortly, and the summary row shows once Vendor says sell", function()
+				vendorActions["0:1"] = nil -- Vendor has no answer yet
+				Summaries:OnItemLooted("RLF_ITEM_LOOTED", 200, 2, "item:200")
+				timers = {}
+				Summaries.recheckScheduled = false
+				Summaries:BAG_UPDATE_DELAYED()
+				assert.equal(0, #shownRows())
+				assert.equal(1, #timers)
+
+				vendorActions["0:1"] = 1
+				table.remove(timers).fn()
+				local rows = shownRows()
+				assert.equal(1, #rows)
+				assert.equal("SUMMARY_JUNK", rows[1].key)
+			end)
+
+			it("gives up after a few looks when Vendor keeps saying no", function()
+				vendorActions["0:1"] = nil
+				Summaries:OnItemLooted("RLF_ITEM_LOOTED", 200, 2, "item:200")
+				local runs = 0
+				while #timers > 0 do
+					table.remove(timers).fn()
+					runs = runs + 1
+					assert.is_true(runs < 20, "never gave up")
+				end
+				Summaries:BAG_UPDATE_DELAYED()
+				assert.equal(0, #shownRows())
+				assert.same({}, Summaries.pendingVendorItems)
+			end)
+
+			it("does not repeat the row once a bag update already showed it", function()
+				Summaries:OnItemLooted("RLF_ITEM_LOOTED", 200, 2, "item:200")
+				Summaries:BAG_UPDATE_DELAYED()
+				assert.equal(1, #shownRows())
+				while #timers > 0 do
+					table.remove(timers).fn()
+				end
+				assert.equal(1, #shownRows())
+			end)
+		end)
+
 		describe("the junk coin on a Vendor item's row", function()
 			local rows, itemConfig
 
@@ -566,6 +618,13 @@ describe("Summaries module", function()
 				}
 			end)
 
+			--- The loot message also schedules a recheck; these tests are about the row look timers.
+			local function looted(itemId, quality, key)
+				Summaries:OnItemLooted("RLF_ITEM_LOOTED", itemId, quality, key)
+				timers = {}
+				Summaries.recheckScheduled = false
+			end
+
 			local function row()
 				local r = { applied = {} }
 				r.ApplyJunkIndicator = function(self, corner)
@@ -576,7 +635,7 @@ describe("Summaries module", function()
 
 			it("is drawn on the row of a looted item Vendor will sell", function()
 				rows["item:200"] = row()
-				Summaries:OnItemLooted("RLF_ITEM_LOOTED", 200, 2, "item:200")
+				looted(200, 2, "item:200")
 				Summaries:BAG_UPDATE_DELAYED()
 				assert.same({ "TOPRIGHT" }, rows["item:200"].applied)
 				assert.same({ corner = "TOPRIGHT" }, rows["item:200"].junkIndicator)
@@ -584,7 +643,7 @@ describe("Summaries module", function()
 
 			it("is not drawn on the row of an item Vendor keeps", function()
 				rows["item:101"] = row()
-				Summaries:OnItemLooted("RLF_ITEM_LOOTED", 101, 0, "item:101")
+				looted(101, 0, "item:101")
 				Summaries:BAG_UPDATE_DELAYED()
 				assert.same({}, rows["item:101"].applied)
 			end)
@@ -592,13 +651,13 @@ describe("Summaries module", function()
 			it("is not drawn when the frame does not ask for the coin", function()
 				itemConfig.junkIndicator.enabled = false
 				rows["item:200"] = row()
-				Summaries:OnItemLooted("RLF_ITEM_LOOTED", 200, 2, "item:200")
+				looted(200, 2, "item:200")
 				Summaries:BAG_UPDATE_DELAYED()
 				assert.same({}, rows["item:200"].applied)
 			end)
 
 			it("is looked for again shortly when the row is not there yet, and drawn once it appears", function()
-				Summaries:OnItemLooted("RLF_ITEM_LOOTED", 200, 2, "item:200")
+				looted(200, 2, "item:200")
 				Summaries:BAG_UPDATE_DELAYED()
 				assert.equal(1, #timers) -- no row yet: look again
 
@@ -610,7 +669,7 @@ describe("Summaries module", function()
 			end)
 
 			it("gives up looking after a number of tries", function()
-				Summaries:OnItemLooted("RLF_ITEM_LOOTED", 200, 2, "item:200")
+				looted(200, 2, "item:200")
 				Summaries:BAG_UPDATE_DELAYED()
 				local looks = 1
 				while #timers > 0 do
@@ -623,13 +682,13 @@ describe("Summaries module", function()
 
 			it("does not keep looking when no frame wants the coin", function()
 				itemConfig.junkIndicator.enabled = false
-				Summaries:OnItemLooted("RLF_ITEM_LOOTED", 200, 2, "item:200")
+				looted(200, 2, "item:200")
 				Summaries:BAG_UPDATE_DELAYED()
 				assert.equal(0, #timers)
 			end)
 
 			it("is skipped quietly when the row never appears", function()
-				Summaries:OnItemLooted("RLF_ITEM_LOOTED", 200, 2, "item:200")
+				looted(200, 2, "item:200")
 				assert.has_no.errors(function()
 					Summaries:BAG_UPDATE_DELAYED()
 					while #timers > 0 do
@@ -641,7 +700,7 @@ describe("Summaries module", function()
 			it("is drawn even when the summary row is turned off", function()
 				summariesCfg.junk.enabled = false
 				rows["item:200"] = row()
-				Summaries:OnItemLooted("RLF_ITEM_LOOTED", 200, 2, "item:200")
+				looted(200, 2, "item:200")
 				Summaries:BAG_UPDATE_DELAYED()
 				assert.same({ "TOPRIGHT" }, rows["item:200"].applied)
 				-- ...and no summary row is shown.
