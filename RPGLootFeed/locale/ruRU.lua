@@ -1,6 +1,6 @@
 --@strip-comments@
 ---Translator ZamestoTV v1.22.3, 1.27.2, 1.28.0, 1.32.0
----Translator Карнажж v1.23.0, v1.25.0, v1.26.0, v1.27.0, v1.41.0
+---Translator Карнажж v1.23.0, v1.25.0, v1.26.0, v1.27.0, v1.39.0
 ---@type string, G_RLF
 local _, G_RLF = ...
 
