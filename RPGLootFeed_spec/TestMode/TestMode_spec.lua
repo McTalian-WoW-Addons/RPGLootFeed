@@ -13,7 +13,7 @@ describe("TestMode module", function()
 		ns = nsMocks:unitLoadedAfter(nsMocks.LoadSections.All)
 
 		-- Load the module before each test
-		assert(loadfile("RPGLootFeed/GameTesting/TestMode.lua"))("TestAddon", ns)
+		assert(loadfile("RPGLootFeed/TestMode/TestMode.lua"))("TestAddon", ns)
 	end)
 
 	it("TODO", function()
