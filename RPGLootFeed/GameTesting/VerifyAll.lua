@@ -480,6 +480,19 @@ local function verifyKeepRows(done)
 	end, done)
 end
 
+--- The secondary text sits on the item name's line: its vertical middle is the name's, within
+--- half a pixel. Reported as skipped when the client has not resolved the rows' positions yet.
+local function checkCentered(row, name)
+	local pTop, pBottom = row.PrimaryText:GetTop(), row.PrimaryText:GetBottom()
+	local sTop, sBottom = row.SecondaryText:GetTop(), row.SecondaryText:GetBottom()
+	if not (pTop and pBottom and sTop and sBottom) then
+		note(name .. ": SKIPPED, the row has no resolved position")
+		return
+	end
+	local offset = ((sTop + sBottom) - (pTop + pBottom)) / 2
+	isTrue(math.abs(offset) <= 0.5, name .. " (off by " .. ("%.2f"):format(offset) .. ")")
+end
+
 --- Secondary text on the same line: it sits in the primary line, level with the item name.
 local function verifyInlineSecondaryText(done)
 	runScenario("Same-line secondary text", 2.5, function(undo, ctx)
@@ -515,6 +528,120 @@ local function verifyInlineSecondaryText(done)
 		local secondaryTop, primaryBottom = row.SecondaryText:GetTop(), row.PrimaryText:GetBottom()
 		if secondaryTop and primaryBottom then
 			isTrue(secondaryTop > primaryBottom, "Same-line text: it is level with the item name, not below it")
+		end
+		checkCentered(row, "Same-line text: centered on the item name")
+
+		-- The indent meant for the second line must not widen the gap after the item name.
+		row.secondaryText = "    (indented)"
+		row.SecondaryText:Show()
+		row:LayoutPrimaryLine()
+		check(row.SecondaryText:GetText(), "(indented)", "Same-line text: leading spaces are trimmed")
+
+		-- A smaller secondary font drops by half the difference; look again once it has settled.
+		local path, size, flags = row.SecondaryText:GetFont()
+		if path and size then
+			row.SecondaryText:SetFont(path, math.max(6, size - 4), flags)
+			row:LayoutPrimaryLine()
+		end
+		return {
+			delay = 0.3,
+			verify = function()
+				checkCentered(row, "Same-line text: still centered with a smaller secondary font")
+			end,
+		}
+	end, done)
+end
+
+--- The Square and EllesmereUI icon skins crop the icon and draw the quality border. WoW Forever masks
+--- the item button's icon, which used to stop both, so the scenario puts a mask back on the icon and
+--- checks that the skin takes it off again, which holds on every client, masked or not.
+---@param skin string
+---@param done fun()
+local function verifyIconSkin(skin, done)
+	local label = "Icon skin " .. skin
+	if G_RLF.IconSkinResolver:Resolve(skin) ~= skin then
+		note(label .. ": SKIPPED, it is not available on this client (EllesmereUI not loaded?)")
+		done()
+		return
+	end
+	runScenario(label, 2.5, function(undo, ctx)
+		undo.set(styling(), "iconSkin", skin)
+		undo.set(styling(), "enableIconQualityBorder", true)
+		ctx.key = "VERIFY_ICON_SKIN"
+		local itemModule = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot)
+		withItem(36, function(info)
+			ctx.loaded = info ~= nil
+			if not info then
+				return
+			end
+			info.itemQuality = G_RLF.ItemQualEnum.Rare
+			local payload = itemModule:BuildPayload(info, 1)
+			if payload then
+				payload.key = ctx.key
+				G_RLF.LootElementBase:fromPayload(payload):Show(info.itemName, info.itemQuality)
+			end
+		end)
+	end, function(ctx)
+		isTrue(ctx.loaded, label .. ": the test item loaded")
+		local row = mainFrame():GetRow(ctx.key)
+		isTrue(row, label .. ": the row is on screen")
+		if not row then
+			return
+		end
+		local icon = row.Icon.icon
+		note(("%s: Forever %s"):format(label, tostring(G_RLF:IsForever())))
+		check(icon:GetNumMaskTextures(), 0, label .. ": the icon has no mask")
+		check(row.squareCropApplied, true, label .. ": the icon is cropped")
+		local ulx, _, _, _, _, _, lrx = icon:GetTexCoord()
+		isTrue(ulx and lrx and math.abs(ulx - 0.08) < 0.001 and math.abs(lrx - 0.92) < 0.001, label .. ": crop edges")
+		local shown = 0
+		for _, edge in ipairs(row:GetSquareBorderEdges()) do
+			if edge:IsShown() then
+				shown = shown + 1
+			end
+		end
+		check(shown, 4, label .. ": the quality border has four edges")
+		check(row.Icon.IconBorder:IsShown(), false, label .. ": Blizzard's round border is gone")
+
+		-- Positive control: a masked, uncropped icon, as Forever's button hands us.
+		local mask = row.Icon:CreateMaskTexture()
+		mask:SetAllPoints(icon)
+		mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+		icon:AddMaskTexture(mask)
+		icon:SetTexCoord(0, 1, 0, 1)
+		row.squareCropApplied = false
+		check(icon:GetNumMaskTextures(), 1, label .. ": (control) the icon is masked")
+		row:UpdateIcon(row.key, row.icon, row.quality)
+		return {
+			delay = 0.5,
+			verify = function()
+				check(icon:GetNumMaskTextures(), 0, label .. ": the skin removes a mask it finds")
+				check(row.squareCropApplied, true, label .. ": and then crops the icon")
+			end,
+		}
+	end, done)
+end
+
+--- With no icon skin, the icon is left as the client draws it.
+local function verifyIconSkinOff(done)
+	runScenario("Icon skin off", 2.5, function(undo, ctx)
+		undo.set(styling(), "iconSkin", G_RLF.IconSkin.NONE)
+		ctx.key = "VERIFY_ICON_SKIN_OFF"
+		local itemModule = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot)
+		withItem(36, function(info)
+			ctx.loaded = info ~= nil
+			local payload = info and itemModule:BuildPayload(info, 1)
+			if payload then
+				payload.key = ctx.key
+				G_RLF.LootElementBase:fromPayload(payload):Show(info.itemName, info.itemQuality)
+			end
+		end)
+	end, function(ctx)
+		isTrue(ctx.loaded, "Icon skin off: the test item loaded")
+		local row = mainFrame():GetRow(ctx.key)
+		isTrue(row, "Icon skin off: the row is on screen")
+		if row then
+			isTrue(not row.squareCropApplied, "Icon skin off: the icon is not cropped")
 		end
 	end, done)
 end
@@ -562,6 +689,7 @@ end
 local function existing(name, start, wait)
 	return {
 		name = name,
+		tags = { "core" },
 		run = function(done)
 			start()
 			C_Timer.After(wait, done)
@@ -569,6 +697,9 @@ local function existing(name, start, wait)
 	}
 end
 
+--- Every check, with the tags that pick it. `core` always runs. `recent` marks the checks written
+--- for the release being verified: a plain /rlf verify runs core plus recent, and when that release
+--- ships its checks lose `recent` and stay available under their area tags and `all`.
 local function buildSteps()
 	return {
 		existing("Integration test", function()
@@ -582,6 +713,7 @@ local function buildSteps()
 		end, 3),
 		{
 			name = "Test rows, then the edge audit", -- nocheck
+			tags = { "core" },
 			timeout = 20,
 			run = function(done)
 				TestMode:FireTestRows()
@@ -591,16 +723,144 @@ local function buildSteps()
 				end)
 			end,
 		},
-		{ name = "Options render", run = verifyOptionsRender }, -- nocheck
-		{ name = "Highlight styles and corner indicators", timeout = 25, run = verifyHighlightRows }, -- nocheck
-		{ name = "Junk coin", timeout = 25, run = verifyJunkCoin }, -- nocheck
-		{ name = "Quest item and quest starter highlights", timeout = 25, run = verifyQuestHighlights }, -- nocheck
-		{ name = "Summaries", timeout = 25, run = verifySummaries }, -- nocheck
-		{ name = "Keep rows until dismissed", timeout = 25, run = verifyKeepRows }, -- nocheck
-		{ name = "Secondary text on the same line", timeout = 25, run = verifyInlineSecondaryText }, -- nocheck
-		{ name = "Party Loot minimum quality", run = verifyPartyLootFilter }, -- nocheck
-		{ name = "Money sound controls", run = verifySoundControls }, -- nocheck
+		{ name = "Options render", tags = { "core" }, run = verifyOptionsRender }, -- nocheck
+		{
+			name = "Highlight styles and corner indicators", -- nocheck
+			tags = { "highlights" },
+			timeout = 25,
+			run = verifyHighlightRows,
+		},
+		{ name = "Junk coin", tags = { "highlights" }, timeout = 25, run = verifyJunkCoin }, -- nocheck
+		{
+			name = "Quest item and quest starter highlights", -- nocheck
+			tags = { "highlights" },
+			timeout = 25,
+			run = verifyQuestHighlights,
+		},
+		{ name = "Summaries", tags = { "rows" }, timeout = 25, run = verifySummaries }, -- nocheck
+		{ name = "Keep rows until dismissed", tags = { "rows" }, timeout = 25, run = verifyKeepRows }, -- nocheck
+		{
+			name = "Secondary text on the same line", -- nocheck
+			tags = { "text", "recent" },
+			timeout = 25,
+			run = verifyInlineSecondaryText,
+		},
+		{
+			name = "Icon skin Square", -- nocheck
+			tags = { "icons", "recent" },
+			timeout = 25,
+			run = function(done)
+				verifyIconSkin(G_RLF.IconSkin.SQUARE, done)
+			end,
+		},
+		{
+			name = "Icon skin EllesmereUI", -- nocheck
+			tags = { "icons", "recent" },
+			timeout = 25,
+			run = function(done)
+				verifyIconSkin(G_RLF.IconSkin.ELLESMERE, done)
+			end,
+		},
+		{ name = "Icon skin off", tags = { "icons", "recent" }, timeout = 25, run = verifyIconSkinOff }, -- nocheck
+		{ name = "Party Loot minimum quality", tags = { "party" }, run = verifyPartyLootFilter }, -- nocheck
+		{ name = "Money sound controls", tags = { "sound" }, run = verifySoundControls }, -- nocheck
 	}
+end
+
+--- Every tag the steps carry, sorted, for /rlf verify list and the unknown-tag message.
+local function allTags(steps)
+	local seen, list = {}, {}
+	for _, step in ipairs(steps) do
+		for _, tag in ipairs(step.tags or {}) do
+			if not seen[tag] then
+				seen[tag] = true
+				table.insert(list, tag)
+			end
+		end
+	end
+	table.sort(list)
+	return list
+end
+
+local function hasTag(step, wanted)
+	for _, tag in ipairs(step.tags or {}) do
+		if wanted[tag] then
+			return true
+		end
+	end
+	return false
+end
+
+--- Split what was typed after "verify" into words: `noreload`, `all`, `list`, and tags.
+---@param args string?
+---@return table
+local function parseArgs(args)
+	local parsed = { tags = {}, tagCount = 0 }
+	for word in (args or ""):lower():gmatch("%S+") do
+		if word == "noreload" then
+			parsed.noReload = true
+		elseif word == "all" then
+			parsed.all = true
+		elseif word == "list" then
+			parsed.list = true
+		else
+			parsed.tags[word] = true
+			parsed.tagCount = parsed.tagCount + 1
+		end
+	end
+	return parsed
+end
+
+--- The steps a run covers. Nothing named: core and recent. Tags named: core and those tags.
+--- `all`: everything. Also returns the tags nobody carries, so a typo is reported rather than
+--- quietly running less than was asked for.
+---@return table[] selected, string[] unknown, table[] skipped
+local function selectSteps(steps, parsed)
+	local known = {}
+	for _, tag in ipairs(allTags(steps)) do
+		known[tag] = true
+	end
+	local unknown = {}
+	for tag in pairs(parsed.tags) do
+		if not known[tag] then
+			table.insert(unknown, tag)
+		end
+	end
+	table.sort(unknown)
+
+	local wanted = { core = true }
+	if parsed.tagCount == 0 then
+		wanted.recent = true
+	else
+		for tag in pairs(parsed.tags) do
+			wanted[tag] = true
+		end
+	end
+
+	local selected, skipped = {}, {}
+	for _, step in ipairs(steps) do
+		if parsed.all or hasTag(step, wanted) then
+			table.insert(selected, step)
+		else
+			table.insert(skipped, step)
+		end
+	end
+	return selected, unknown, skipped
+end
+
+local function stepNames(steps)
+	local names = {}
+	for _, step in ipairs(steps) do
+		table.insert(names, step.name)
+	end
+	return table.concat(names, ", ")
+end
+
+local function printList(steps)
+	G_RLF:Print("Verify steps (tag: steps). A plain /rlf verify runs core and recent.") -- nocheck
+	for _, step in ipairs(steps) do
+		G_RLF:Print(("  %s [%s]"):format(step.name, table.concat(step.tags or {}, ", "))) -- nocheck
+	end
 end
 
 local function runSequence(steps, index, onDone)
@@ -664,9 +924,27 @@ local function showReloadPrompt()
 end
 
 --- Check this build on the client it is running on, with nobody playing. Ends by asking for a click
---- on Reload, which saves the results to disk, unless asked not to.
----@param noReload? boolean
-function TestMode:VerifyAll(noReload)
+--- on Reload, which saves the results to disk, unless `noreload` is among the words.
+--- With no words it runs core and recent; `all` runs every step; any other words are tags (see
+--- `list`) and pick the steps beside core.
+---@param args? string
+function TestMode:VerifyAll(args)
+	local parsed = parseArgs(args)
+	local steps = buildSteps()
+	if parsed.list then
+		printList(steps)
+		return
+	end
+	local selected, unknown, skipped = selectSteps(steps, parsed)
+	if #unknown > 0 then
+		G_RLF:Print( -- nocheck
+			("Verify: no step has the tag %s. Tags: %s, all, noreload."):format(
+				table.concat(unknown, ", "),
+				table.concat(allTags(steps), ", ")
+			)
+		)
+		return
+	end
 	if not self.integrationTestReady then
 		note("Verify: the loot display is not ready yet; try again in a moment")
 		G_RLF:Print("Verify: the loot display is not ready yet; try again in a moment") -- nocheck
@@ -682,19 +960,30 @@ function TestMode:VerifyAll(noReload)
 	TestMode:BeginTestRun(SUITE)
 	local _, _, _, interface = GetBuildInfo()
 	note(
-		("Verify on %s, interface %s, Vendor addon: %s"):format(
+		("Verify on %s, interface %s, Forever: %s, project %s, Vendor addon: %s"):format(
 			tostring(G_RLF.addonVersion),
 			tostring(interface),
+			tostring(G_RLF:IsForever()),
+			tostring(WOW_PROJECT_ID),
 			tostring(G_RLF.WoWAPI.Summaries.IsVendorAvailable())
 		)
 	)
-	G_RLF:Print("Verify started; it takes about a minute, then asks you to click Reload.") -- nocheck
+	note(("Verify ran %d of %d steps: %s"):format(#selected, #steps, stepNames(selected)))
+	if #skipped > 0 then
+		note("Verify did not run: " .. stepNames(skipped))
+	end
+	G_RLF:Print( -- nocheck
+		("Verify started (%d of %d steps); it takes up to a minute, then asks you to click Reload."):format(
+			#selected,
+			#steps
+		)
+	)
 
-	runSequence(buildSteps(), 1, function()
+	runSequence(selected, 1, function()
 		G_RLF.LootDisplay:HideLoot()
 		runner:displayResults()
 		self.verifying = false
-		if noReload then
+		if parsed.noReload then
 			G_RLF:Print("Verify done. /reload to save the results.") -- nocheck
 			return
 		end
