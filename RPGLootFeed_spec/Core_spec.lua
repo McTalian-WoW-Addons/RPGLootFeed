@@ -174,6 +174,43 @@ describe("Core module", function()
 				assert.spy(rawFrame.HookScript).was.called(1)
 			end)
 
+			it("logs the gamepad state as the options open, and what the cursor is over after a second", function()
+				mockOptionsFrame()
+				local timers = {}
+				ns.WoWAPI = ns.WoWAPI or {}
+				ns.WoWAPI.Input = {
+					DescribeGamePad = function()
+						return "gamepadEnabled=true"
+					end,
+					DescribeMouseFoci = function()
+						return "RLF_Box"
+					end,
+					After = function(_, fn)
+						table.insert(timers, fn)
+					end,
+				}
+				ns.LogDebug:clear()
+				RLF:OnOptionsOpen(nil, "TestAddon", nil, nil)
+				assert.spy(ns.LogDebug).was.called_with(_, match.is_string())
+				table.remove(timers)()
+				assert.spy(ns.LogDebug).was.called_with(_, "[INPUT] one second after open, cursor over: RLF_Box")
+			end)
+
+			it("still opens when the input logging fails", function()
+				mockOptionsFrame()
+				ns.WoWAPI = ns.WoWAPI or {}
+				ns.WoWAPI.Input = {
+					DescribeGamePad = function()
+						error("boom")
+					end,
+				}
+				local spySetBoundingBoxViz = spy.on(ns.LootDisplay, "SetBoundingBoxVisibility")
+				assert.has_no.errors(function()
+					RLF:OnOptionsOpen(nil, "TestAddon", nil, nil)
+				end)
+				assert.spy(spySetBoundingBoxViz).was.called_with(_, true)
+			end)
+
 			it("does nothing if the options are already open", function()
 				mockOptionsFrame()
 				local spySetBoundingBoxViz = spy.on(ns.LootDisplay, "SetBoundingBoxVisibility")

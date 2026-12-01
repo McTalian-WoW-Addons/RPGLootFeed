@@ -862,4 +862,41 @@ if G_RLF.DI then
 	end
 end
 
+-- ── Input API Adapter ────────────────────────────────────────────────────────
+
+--- What the client says about the gamepad and the frames under the cursor, for support logs.
+---@class RLF_WoWAPI_Input
+G_RLF.WoWAPI.Input = {
+	--- One line on the gamepad settings: the API answer and the cvars behind it.
+	---@return string
+	DescribeGamePad = function()
+		local function cvar(name)
+			local ok, value = pcall(C_CVar.GetCVar, name)
+			return ok and value or nil
+		end
+		local enabled = C_GamePad and C_GamePad.IsEnabled and C_GamePad.IsEnabled()
+		return string.format(
+			"gamepadEnabled=%s GamePadEnable=%s GamePadCursorEnable=%s",
+			tostring(enabled),
+			tostring(cvar("GamePadEnable")),
+			tostring(cvar("GamePadCursorAutoEnable"))
+		)
+	end,
+
+	--- Names of the frames under the cursor, topmost first.
+	---@return string
+	DescribeMouseFoci = function()
+		local names = {}
+		for _, frame in ipairs(GetMouseFoci and GetMouseFoci() or {}) do
+			local name = frame.GetName and frame:GetName()
+			table.insert(names, name or (frame.GetObjectType and frame:GetObjectType()) or tostring(frame))
+		end
+		return table.concat(names, ", ")
+	end,
+
+	After = function(seconds, fn)
+		return C_Timer.After(seconds, fn)
+	end,
+}
+
 return G_RLF.WoWAPI
