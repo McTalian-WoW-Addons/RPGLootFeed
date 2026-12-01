@@ -33,3 +33,7 @@ github-release-as-changelog: yes
 ignore:
   - _rlf_types.lua
 
+ignore-unless:
+  alpha:
+    - GameTesting
+    - Libs/LibGameTest-1.0
