@@ -332,6 +332,7 @@ function RLF:OnOptionsClose(...)
 			return
 		end
 		isOpen = false
+		G_RLF:LogDebug("[INPUT] options closed")
 		G_RLF.LootDisplay:SetBoundingBoxVisibility(false)
 		-- Hide sample rows when options close
 		G_RLF.LootDisplay:HideSampleRows()

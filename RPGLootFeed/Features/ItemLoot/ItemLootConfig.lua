@@ -411,6 +411,7 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 									end
 									if savedIsUnavailable and value ~= currentSaved and StaticPopup_Show then
 										registerPricesConfirmDialog()
+										G_RLF:LogDebug("[UI] StaticPopup shown: " .. PRICES_CONFIRM_DIALOG)
 										StaticPopup_Show(
 											PRICES_CONFIRM_DIALOG,
 											ahPriceModeLabel(currentSaved),
@@ -515,6 +516,7 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 									end
 									if savedIsUnavailable and value ~= currentSaved and StaticPopup_Show then
 										registerAHConfirmDialog()
+										G_RLF:LogDebug("[UI] StaticPopup shown: " .. AH_CONFIRM_DIALOG)
 										StaticPopup_Show(AH_CONFIRM_DIALOG, currentSaved, nil, { apply = applyChange })
 									else
 										applyChange()
