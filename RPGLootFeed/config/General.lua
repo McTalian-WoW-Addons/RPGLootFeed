@@ -594,6 +594,7 @@ G_RLF.options.args.interactions = {
 			end,
 			set = function(info, value)
 				if value then
+					G_RLF:LogDebug("[UI] StaticPopup shown: RLF_DISABLE_ALL_INTERACTION_CONFIRM")
 					StaticPopup_Show("RLF_DISABLE_ALL_INTERACTION_CONFIRM")
 				else
 					G_RLF.db.global.interactions.disableAllInteraction = false

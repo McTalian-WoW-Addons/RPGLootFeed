@@ -304,6 +304,7 @@ function G_RLF:OpenOptions(button)
 	if button == "LeftButton" then
 		G_RLF.acd:Open(addonName)
 	elseif button == "RightButton" then
+		G_RLF:LogDebug("[UI] minimap menu opened (UIDropDownMenu)")
 		local tmpMenu = {}
 		for _, item in ipairs(menu) do
 			table.insert(tmpMenu, item)
