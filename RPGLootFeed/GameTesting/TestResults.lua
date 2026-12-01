@@ -28,6 +28,61 @@ local store = LibGameTest:NewResultsStore({
 	end,
 })
 
+--- The window that lists each suite's last run and the runs before it, with a button per suite
+--- that /rlf verify runs. It is built on first use. LibGameTest releases before MINOR 2 have no
+--- window, so the addon still loads against them and says so when asked.
+---@type table?
+local resultsWindow
+
+---@return boolean shown Whether the window is available on the embedded LibGameTest
+local function ensureResultsWindow()
+	if resultsWindow then
+		return true
+	end
+	if not LibGameTest.NewResultsWindow then
+		return false
+	end
+	resultsWindow = LibGameTest:NewResultsWindow(store, {
+		title = "RPGLootFeed tests", -- nocheck
+		run = {
+			{
+				"Verify", -- nocheck
+				function()
+					TestMode:VerifyAll(true)
+				end,
+			},
+			{
+				"Smoke", -- nocheck
+				function()
+					TestMode:SmokeTest()
+				end,
+			},
+			{
+				"Integration", -- nocheck
+				function()
+					TestMode:IntegrationTest()
+				end,
+			},
+			{
+				"Config", -- nocheck
+				function()
+					TestMode:ConfigTest()
+				end,
+			},
+		},
+	})
+	return true
+end
+
+--- Show or hide the results window (/rlf results).
+function TestMode:ToggleResultsWindow()
+	if not ensureResultsWindow() then
+		G_RLF:Print("The results window needs LibGameTest-1.0 MINOR 2 or newer") -- nocheck
+		return
+	end
+	resultsWindow:Toggle()
+end
+
 --- Start a fresh record for a suite; call at the top of a run.
 ---@param suite string
 function TestMode:BeginTestRun(suite)
