@@ -46,6 +46,16 @@ Summaries.VendorAction = { NONE = 0, SELL = 1, DESTROY = 2 }
 ---@type table<number, boolean>
 Summaries.pendingVendorItems = {}
 
+--- How many times Vendor has said "not selling" about each pending item, so a late answer gets
+--- another look before the item is dropped.
+---@type table<number, number>
+Summaries.vendorAttempts = {}
+
+--- The loot message and the bag update can land in either order, and Vendor can answer before
+--- the bags settle. A check that finds nothing is repeated, a few times, shortly after.
+local RECHECK_ATTEMPTS = 4
+local RECHECK_INTERVAL_SECONDS = 0.5
+
 --- The first frame's summaries settings that has the feature on, or frame 1's.
 ---@return table
 function Summaries:Config()
@@ -275,10 +285,26 @@ function Summaries:OnItemLooted(_, itemId, quality, rowKey)
 	if self:UsesVendor() then
 		if itemId then
 			self.pendingVendorItems[itemId] = rowKey or true
+			self.vendorAttempts[itemId] = nil
+			self:ScheduleRecheck()
 		end
 	elseif (self:Config().junk or {}).enabled and quality == self.itemQualEnum.Poor then
 		self.junkPending = true
+		self:ScheduleRecheck()
 	end
+end
+
+--- Check again shortly, once at a time. Covers a bag update that came before the loot message,
+--- and Vendor not having an answer yet for an item that has just landed.
+function Summaries:ScheduleRecheck()
+	if self.recheckScheduled then
+		return
+	end
+	self.recheckScheduled = true
+	self.summariesApi.After(RECHECK_INTERVAL_SECONDS, function()
+		self.recheckScheduled = false
+		self:CheckJunk()
+	end)
 end
 
 function Summaries:CheckJunk()
@@ -303,6 +329,7 @@ function Summaries:CheckJunk()
 	if usesVendor then
 		-- The new items are in the bags now, so Vendor can say what it makes of them. Each one it
 		-- will sell gets the junk coin on its row, whether or not the summary row is on.
+		local retry = false
 		for itemId, rowKey in pairs(self.pendingVendorItems) do
 			local willSell = self:VendorWillSell(itemId)
 			self:LogDebug(
@@ -313,9 +340,23 @@ function Summaries:CheckJunk()
 			if willSell then
 				show = true
 				self:MarkVendorRow(type(rowKey) == "string" and rowKey or nil)
+				self.pendingVendorItems[itemId] = nil
+				self.vendorAttempts[itemId] = nil
+			else
+				-- Vendor may only be late with its answer: keep the item for a few more looks.
+				local tries = (self.vendorAttempts[itemId] or 0) + 1
+				if tries < RECHECK_ATTEMPTS then
+					self.vendorAttempts[itemId] = tries
+					retry = true
+				else
+					self.pendingVendorItems[itemId] = nil
+					self.vendorAttempts[itemId] = nil
+				end
 			end
 		end
-		self.pendingVendorItems = {}
+		if retry then
+			self:ScheduleRecheck()
+		end
 	elseif self.junkPending then
 		show = true
 	end
@@ -453,6 +494,8 @@ function Summaries:OnInitialize()
 	self.bagLevel = BagLevel.NONE
 	self.junkPending = false
 	self.pendingVendorItems = {}
+	self.vendorAttempts = {}
+	self.recheckScheduled = false
 	if G_RLF.DbAccessor:IsFeatureNeededByAnyFrame("summaries") then
 		self:Enable()
 	else
@@ -474,6 +517,7 @@ function Summaries:OnDisable()
 	self:UnregisterMessage("RLF_ITEM_LOOTED")
 	self.junkPending = false
 	self.pendingVendorItems = {}
+	self.vendorAttempts = {}
 end
 
 --- Start from how the bags are on arrival, so a full bag at login is not announced as news.
