@@ -1117,6 +1117,11 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 								end,
 								order = 2.76,
 							},
+							highlightLegendaryDivider = {
+								type = "header",
+								name = "",
+								order = 2.9,
+							},
 							highlightLegendary = {
 								type = "toggle",
 								name = G_RLF.L["Highlight Legendary Items"],
@@ -1206,6 +1211,11 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 								end,
 								order = 4.76,
 							},
+							highlightBetterThanEquippedDivider = {
+								type = "header",
+								name = "",
+								order = 4.9,
+							},
 							highlightBetterThanEquipped = {
 								type = "toggle",
 								name = G_RLF.L["Highlight Items Better Than Equipped"],
@@ -1294,6 +1304,11 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 									fc().itemHighlightIcons.betterThanEquipped = value
 								end,
 								order = 6.76,
+							},
+							hasTertiaryOrSocketDivider = {
+								type = "header",
+								name = "",
+								order = 6.9,
 							},
 							hasTertiaryOrSocket = {
 								type = "toggle",
@@ -1386,6 +1401,11 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 								end,
 								order = 8.76,
 							},
+							highlightQuestStarterDivider = {
+								type = "header",
+								name = "",
+								order = 8.78,
+							},
 							highlightQuestStarter = {
 								type = "toggle",
 								name = G_RLF.L["Highlight Quest-Starting Items"],
@@ -1475,6 +1495,11 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 								end,
 								order = 8.9,
 							},
+							highlightQuestDivider = {
+								type = "header",
+								name = "",
+								order = 8.95,
+							},
 							highlightQuest = {
 								type = "toggle",
 								name = G_RLF.L["Highlight Quest Items"],
@@ -1563,6 +1588,11 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 									fc().itemHighlightIcons.quest = value
 								end,
 								order = 10.76,
+							},
+							highlightTransmogDivider = {
+								type = "header",
+								name = "",
+								order = 10.9,
 							},
 							highlightTransmog = {
 								type = "toggle",
