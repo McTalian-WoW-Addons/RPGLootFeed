@@ -138,6 +138,14 @@ describe("ItemLoot Module", function()
 			HighlightStyle = { GLOW = "glow", INDICATOR = "indicator" },
 			HighlightCorner = { TOPRIGHT = "TOPRIGHT", BOTTOMRIGHT = "BOTTOMRIGHT" },
 			HighlightIndicatorAtlases = { mounts = "hud-microbutton-mounts-up", legendary = "questlegendary" },
+			-- The real icon lookup, so the choice-to-atlas rules are the shipped ones.
+			HighlightIndicatorAtlasFor = (function()
+				local enums = require("RPGLootFeed_spec._mocks.Internal.addonNamespace"):unitLoadedAfter(
+					require("RPGLootFeed_spec._mocks.Internal.addonNamespace").LoadSections.UtilsList
+				)
+				assert(loadfile("RPGLootFeed/utils/Enums.lua"))("TestAddon", enums)
+				return enums.HighlightIndicatorAtlasFor
+			end)(),
 			-- Runtime lookups inside function bodies (not captured as locals).
 			equipSlotMap = { INVTYPE_HEAD = 1, INVTYPE_CHEST = 5 },
 			AuctionIntegrations = {
@@ -1198,6 +1206,37 @@ describe("ItemLoot Module", function()
 				})
 				local payload = ItemLoot:BuildPayload(info, 1, nil)
 				assert.same({ atlas = "hud-microbutton-mounts-up", corner = "BOTTOMRIGHT" }, payload.highlightIndicator)
+			end)
+
+			it("uses the icon the player picked for the reason", function()
+				ns.db.global.item.itemHighlights.mounts = true
+				ns.db.global.item.itemHighlightStyles.mounts = "indicator"
+				ns.db.global.item.itemHighlightIcons = { mounts = "skull" }
+				local info = makeItemInfo({
+					IsMount = function()
+						return true
+					end,
+				})
+				assert.equal("dungeonskull", ItemLoot:BuildPayload(info, 1, nil).highlightIndicator.atlas)
+			end)
+
+			it("keeps the reason's own icon when the choice is the default, unset or unknown", function()
+				ns.db.global.item.itemHighlights.mounts = true
+				ns.db.global.item.itemHighlightStyles.mounts = "indicator"
+				local info = makeItemInfo({
+					IsMount = function()
+						return true
+					end,
+				})
+				for _, choice in ipairs({ "default", "retired-icon" }) do
+					ns.db.global.item.itemHighlightIcons = { mounts = choice }
+					assert.equal(
+						"hud-microbutton-mounts-up",
+						ItemLoot:BuildPayload(info, 1, nil).highlightIndicator.atlas
+					)
+				end
+				ns.db.global.item.itemHighlightIcons = nil
+				assert.equal("hud-microbutton-mounts-up", ItemLoot:BuildPayload(info, 1, nil).highlightIndicator.atlas)
 			end)
 
 			it("has no junk coin unless the frame asks for one", function()

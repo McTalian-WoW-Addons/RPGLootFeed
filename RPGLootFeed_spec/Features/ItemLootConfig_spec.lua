@@ -356,6 +356,45 @@ describe("ItemLootConfig module", function()
 			end
 		end)
 
+		it("defaults every reason to its own icon", function()
+			for key in pairs(ns.DefaultItemHighlightColors()) do
+				assert.equal(ns.HIGHLIGHT_ICON_DEFAULT, itemLootCfg.itemHighlightIcons[key], key)
+			end
+		end)
+
+		it("lists each curated icon once, with a name, after the default", function()
+			local values = highlightArgs.highlightMountIcon.values()
+			local sorting = highlightArgs.highlightMountIcon.sorting()
+			assert.equal(ns.HIGHLIGHT_ICON_DEFAULT, sorting[1])
+			assert.equal(#ns.HighlightIconChoices + 1, #sorting)
+			for _, icon in ipairs(ns.HighlightIconChoices) do
+				assert.is_string(values[icon.key], icon.key)
+				assert.is_string(icon.atlas, icon.key)
+			end
+		end)
+
+		for arg, key in pairs({
+			highlightMountIcon = "mounts",
+			highlightLegendaryIcon = "legendary",
+			highlightBetterThanEquippedIcon = "betterThanEquipped",
+			hasTertiaryOrSocketIcon = "hasTertiaryOrSocket",
+			highlightQuestIcon = "quest",
+			highlightQuestStarterIcon = "questStarter",
+			highlightTransmogIcon = "transmog",
+		}) do
+			it("has an icon dropdown for " .. key .. ", shown only for the indicator style", function()
+				local option = highlightArgs[arg]
+				assert.equal("select", option.type)
+				option.set(nil, "star")
+				assert.equal("star", itemLootCfg.itemHighlightIcons[key])
+				assert.equal("star", option.get())
+				itemLootCfg.itemHighlightStyles[key] = ns.HighlightStyle.GLOW
+				assert.is_true(option.hidden())
+				itemLootCfg.itemHighlightStyles[key] = ns.HighlightStyle.INDICATOR
+				assert.is_false(option.hidden())
+			end)
+		end
+
 		it("has an atlas for every highlight reason", function()
 			for key in pairs(ns.DefaultItemHighlightColors()) do
 				assert.is_string(ns.HighlightIndicatorAtlases[key], key)
