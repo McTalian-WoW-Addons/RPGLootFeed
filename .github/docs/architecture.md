@@ -103,11 +103,12 @@ RPGLootFeed/
 │   ├── ReputationHelpers.lua # Reputation data helpers
 │   ├── WoWAPIAdapters.lua   # Shared WoW API adapter namespace (G_RLF.WoWAPI.*)
 │   └── utils.xml            # XML include chain for utilities
-├── GameTesting/             # In-game testing support
-│   ├── GameTestRunner.lua   # Pure-Lua test runner (busted-tested)
+├── TestMode/                # /rlf test random-loot preview (ships in every build)
 │   ├── TestMode.lua         # Test data initialization & readiness
-│   ├── SmokeTest.lua        # Automated smoke tests (alpha only)
-│   └── IntegrationTest.lua  # Visual integration tests (alpha only)
+│   └── TestMode.xml         # XML include chain
+├── GameTesting/             # In-game test suites (alpha only)
+│   ├── SmokeTest.lua        # Automated smoke tests
+│   └── IntegrationTest.lua  # Visual integration tests
 ├── locale/                   # Localization strings
 │   ├── enUS.lua             # English (base)
 │   ├── deDE.lua, esES.lua, frFR.lua, etc.
@@ -325,14 +326,20 @@ The portrait offset formula was corrected in this session: the old formula (`por
 
 **Pattern**: Use `G_RLF.L["Key"]` to access localized strings throughout the addon
 
-### `/GameTesting`
+### `/TestMode`
 
-**Purpose**: In-game testing utilities (alpha builds only, guarded by `--@alpha@` preprocessor blocks)
+**Purpose**: Player-facing Test Mode (`/rlf test` and the options-panel button). Loads in every build, because `Core.lua`, `config/General.lua` and `LootDisplay.lua` look up the module.
 
 **Contains**:
 
-- `GameTestRunner.lua` — Pure-Lua test runner class (no WoW API deps); supports `section()` for grouped output, `assertEqual()`, `runTestSafely()`, and `displayResults()`. Busted-tested in `RPGLootFeed_spec/GameTesting/GameTestRunner_spec.lua`.
-- `TestMode.lua` — AceModule that initializes test data (items, currencies, factions) and coordinates readiness signals for smoke/integration tests.
+- `TestMode.lua` — AceModule that initializes test data (items, currencies, factions), generates random loot for Test Mode, and coordinates readiness signals for smoke/integration tests. Its hooks into the test suites sit in `--@alpha@` blocks.
+
+### `/GameTesting`
+
+**Purpose**: In-game test suites (alpha builds only). The toc line for `testing.xml` is wrapped in `#@alpha@`, and the XML repeats the guard. Nothing outside this folder may depend on it.
+
+**Contains**:
+
 - `SmokeTest.lua` — Comprehensive programmatic validation suite (10 sections) that runs automatically on addon load. Validates WoW globals, module registration, DB structure, migrations, LootDisplay frame state, element constructors, locale keys, and event handler wiring.
 - `IntegrationTest.lua` — Visual integration tests that render sample loot rows for manual inspection. Triggered after all test data is cached and LootDisplay signals readiness.
 
@@ -466,4 +473,5 @@ The load order is defined in `RPGLootFeed.toc` and is critical:
 8. **Feature internals** (`_Internals/`: TextTemplateEngine → LootElementBase → FeatureBase → LootDisplayProperties → ...)
 9. **Feature implementations** (ItemLoot, Currency, Money, TravelPoints, etc.)
 10. **LootDisplay** (Frame mixins, display manager, history)
-11. **GameTesting** (loaded last for test mode)
+11. **TestMode** (Test Mode module)
+12. **GameTesting** (alpha only, loaded last)

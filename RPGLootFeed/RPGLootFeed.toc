@@ -34,4 +34,7 @@ config/config.xml
 BlizzOverrides/overrides.xml
 Features/features.xml
 LootDisplay/LootDisplay.xml
+TestMode/TestMode.xml
+#@alpha@
 GameTesting/testing.xml
+#@end-alpha@
