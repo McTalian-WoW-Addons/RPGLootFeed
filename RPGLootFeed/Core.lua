@@ -286,6 +286,29 @@ function RLF:WatchOptionsFrame(name)
 	end
 end
 
+--- A support log line for gamepad problems: what the client says about the gamepad as the
+--- options open, whether the Blizzard options entry exists, and which frames the cursor is over
+--- a moment later. It never gets in the way of opening the options.
+function RLF:LogOptionsInputState()
+	local input = G_RLF.WoWAPI and G_RLF.WoWAPI.Input
+	if not input then
+		return
+	end
+	pcall(function()
+		G_RLF:LogDebug(
+			"[INPUT] options opened "
+				.. input.DescribeGamePad()
+				.. " blizzOptions="
+				.. tostring(self.optionsFrame ~= nil)
+		)
+		input.After(1, function()
+			pcall(function()
+				G_RLF:LogDebug("[INPUT] one second after open, cursor over: " .. input.DescribeMouseFoci())
+			end)
+		end)
+	end)
+end
+
 function RLF:OnOptionsOpen(...)
 	local _, name, container, path = ...
 	G_RLF:fn(function()
@@ -294,6 +317,7 @@ function RLF:OnOptionsOpen(...)
 		end
 		if name == addonName and not isOpen then
 			isOpen = true
+			self:LogOptionsInputState()
 			G_RLF.LootDisplay:SetBoundingBoxVisibility(true)
 			-- Show sample rows in existing frames
 			G_RLF.LootDisplay:ShowSampleRows()
