@@ -233,6 +233,17 @@ end
 ---@param quality number
 ---@param rowKey? string The key of the row ItemLoot showed for it
 function Summaries:OnItemLooted(_, itemId, quality, rowKey)
+	self:LogDebug(
+		string.format(
+			"[SUMMARY] looted item=%s quality=%s row=%s vendor=%s",
+			tostring(itemId),
+			tostring(quality),
+			tostring(rowKey),
+			tostring(self:UsesVendor())
+		),
+		addonName,
+		self.moduleName
+	)
 	if self:UsesVendor() then
 		if itemId then
 			self.pendingVendorItems[itemId] = rowKey or true
@@ -246,11 +257,32 @@ function Summaries:CheckJunk()
 	local usesVendor = self:UsesVendor()
 	local summaryOn = (self:Config().junk or {}).enabled and true or false
 	local show = false
+	local pendingCount = 0
+	for _ in pairs(self.pendingVendorItems) do
+		pendingCount = pendingCount + 1
+	end
+	self:LogDebug(
+		string.format(
+			"[SUMMARY] bag update vendor=%s summaryOn=%s pendingVendor=%d junkPending=%s",
+			tostring(usesVendor),
+			tostring(summaryOn),
+			pendingCount,
+			tostring(self.junkPending)
+		),
+		addonName,
+		self.moduleName
+	)
 	if usesVendor then
 		-- The new items are in the bags now, so Vendor can say what it makes of them. Each one it
 		-- will sell gets the junk coin on its row, whether or not the summary row is on.
 		for itemId, rowKey in pairs(self.pendingVendorItems) do
-			if self:VendorWillSell(itemId) then
+			local willSell = self:VendorWillSell(itemId)
+			self:LogDebug(
+				string.format("[SUMMARY] vendor check item=%s willSell=%s", tostring(itemId), tostring(willSell)),
+				addonName,
+				self.moduleName
+			)
+			if willSell then
 				show = true
 				self:MarkVendorRow(type(rowKey) == "string" and rowKey or nil)
 			end
@@ -261,6 +293,11 @@ function Summaries:CheckJunk()
 	end
 	self.junkPending = false
 	if not (show and summaryOn) then
+		self:LogDebug(
+			string.format("[SUMMARY] no row: show=%s summaryOn=%s", tostring(show), tostring(summaryOn)),
+			addonName,
+			self.moduleName
+		)
 		return
 	end
 	local slotCount, totalCopper
@@ -270,8 +307,14 @@ function Summaries:CheckJunk()
 		slotCount, totalCopper = self:ScanJunk()
 	end
 	if slotCount == 0 then
+		self:LogDebug("[SUMMARY] no row: scan found 0 slots", addonName, self.moduleName)
 		return
 	end
+	self:LogDebug(
+		string.format("[SUMMARY] showing row slots=%d copper=%d", slotCount, totalCopper),
+		addonName,
+		self.moduleName
+	)
 	self.lootElementBase:fromPayload(self:BuildJunkPayload(slotCount, totalCopper, usesVendor)):Show()
 end
 
