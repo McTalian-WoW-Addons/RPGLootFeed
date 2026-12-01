@@ -177,13 +177,41 @@ end
 ---@return boolean
 function Summaries:VendorWillSell(itemId)
 	local api = self.summariesApi
+	local found = 0
 	for bag = 0, api.GetLastBagIndex() do
 		for slot = 1, api.GetContainerNumSlots(bag) or 0 do
 			local info = api.GetContainerItemInfo(bag, slot)
-			if info and info.itemID == itemId and api.VendorEvaluateItem(bag, slot) == Summaries.VendorAction.SELL then
-				return true
+			if info and info.itemID == itemId then
+				found = found + 1
+				local action = api.VendorEvaluateItem(bag, slot)
+				self:LogDebug(
+					string.format(
+						"[SUMMARY] slot item=%s bag=%d slot=%d quality=%s action=%s",
+						tostring(itemId),
+						bag,
+						slot,
+						tostring(info.quality),
+						tostring(action)
+					),
+					addonName,
+					self.moduleName
+				)
+				if action == Summaries.VendorAction.SELL then
+					return true
+				end
 			end
 		end
+	end
+	if found == 0 then
+		self:LogDebug(
+			string.format(
+				"[SUMMARY] no bag slot holds item=%s (last bag index %s)",
+				tostring(itemId),
+				tostring(api.GetLastBagIndex())
+			),
+			addonName,
+			self.moduleName
+		)
 	end
 	return false
 end
