@@ -53,6 +53,14 @@ function LootRollFramesOverride:ShouldConceal(rollID)
 	return false
 end
 
+--- What RLF has done to Blizzard's roll frames, kept in tables of our own, keyed weakly by frame.
+--- Writing fields onto a Blizzard frame puts an addon-owned value into Blizzard's table, and Blizzard
+--- code that later reads the frame would run tainted.
+---@type table<Frame, Frame[]> The frames whose mouse we turned off, per concealed roll frame
+local concealedMouse = setmetatable({}, { __mode = "k" })
+---@type table<Frame, number> The roll id the player already rolled on, per roll frame
+local rolledIds = setmetatable({}, { __mode = "k" })
+
 ---@param frame Frame
 ---@param disabled Frame[]
 local function disableMouse(frame, disabled)
@@ -67,23 +75,25 @@ end
 
 ---@param frame Frame
 function LootRollFramesOverride:Conceal(frame)
-	if frame._rlfConcealed then
+	if concealedMouse[frame] then
 		return
 	end
-	frame._rlfConcealed = {}
-	disableMouse(frame, frame._rlfConcealed)
+	local disabled = {}
+	concealedMouse[frame] = disabled
+	disableMouse(frame, disabled)
 	frame:SetAlpha(0)
 end
 
 ---@param frame Frame
 function LootRollFramesOverride:Reveal(frame)
-	if not frame._rlfConcealed then
+	local disabled = concealedMouse[frame]
+	if not disabled then
 		return
 	end
-	for _, f in ipairs(frame._rlfConcealed) do
+	for _, f in ipairs(disabled) do
 		f:EnableMouse(true)
 	end
-	frame._rlfConcealed = nil
+	concealedMouse[frame] = nil
 	frame:SetAlpha(1)
 end
 
@@ -95,9 +105,23 @@ function LootRollFramesOverride:MarkRolled(rollID)
 	for i = 1, NUM_GROUP_LOOT_FRAMES or 4 do
 		local frame = _G["GroupLootFrame" .. i]
 		if frame and frame.rollID == rollID then
-			frame._rlfRolledID = rollID
+			rolledIds[frame] = rollID
 		end
 	end
+end
+
+--- The roll id the player already rolled on for a Blizzard roll frame, or nil.
+---@param frame Frame
+---@return number?
+function LootRollFramesOverride:GetRolledId(frame)
+	return rolledIds[frame]
+end
+
+--- Is this Blizzard roll frame hidden by us right now?
+---@param frame Frame
+---@return boolean
+function LootRollFramesOverride:IsConcealed(frame)
+	return concealedMouse[frame] ~= nil
 end
 
 --- Is this shown frame a leftover whose roll is over? Blizzard removes a roll
@@ -111,7 +135,7 @@ function LootRollFramesOverride:IsStale(frame)
 	if not rollID or not frame:IsShown() then
 		return false
 	end
-	if frame._rlfRolledID == rollID then
+	if rolledIds[frame] == rollID then
 		return true
 	end
 	local lootRolls = G_RLF.LootRolls
@@ -128,7 +152,7 @@ function LootRollFramesOverride:Refresh()
 		if frame then
 			if frame:IsShown() and self:ShouldConceal(frame.rollID) then
 				self:Conceal(frame)
-			elseif frame._rlfConcealed and self:IsStale(frame) then
+			elseif concealedMouse[frame] and self:IsStale(frame) then
 				-- Leave it concealed (invisible and click-through); Blizzard still
 				-- removes it through its own code path.
 			else
