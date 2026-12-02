@@ -6,25 +6,6 @@ local G_RLF = ns
 
 local General = {}
 
-if not G_RLF.IsBisected("popups") then
-	StaticPopupDialogs["RLF_DISABLE_ALL_INTERACTION_CONFIRM"] = {
-		text = G_RLF.L["DisableAllInteractionConfirm"],
-		button1 = G_RLF.L["DisableAllInteractionConfirmAccept"],
-		button2 = G_RLF.L["DisableAllInteractionConfirmCancel"],
-		OnAccept = function()
-			G_RLF.db.global.interactions.disableAllInteraction = true
-			G_RLF.LootDisplay:OnDisableAllInteractionChange()
-		end,
-		OnCancel = function()
-			G_RLF:NotifyChange(addonName)
-		end,
-		timeout = 0,
-		whileDead = true,
-		hideOnEscape = true,
-		preferredIndex = 3,
-	}
-end
-
 G_RLF.options.args.general = {
 	type = "group",
 	handler = General,
@@ -596,8 +577,18 @@ G_RLF.options.args.interactions = {
 			end,
 			set = function(info, value)
 				if value then
-					G_RLF:LogDebug("[UI] StaticPopup shown: RLF_DISABLE_ALL_INTERACTION_CONFIRM")
-					StaticPopup_Show("RLF_DISABLE_ALL_INTERACTION_CONFIRM")
+					G_RLF.ConfirmDialog:Show({
+						text = G_RLF.L["DisableAllInteractionConfirm"],
+						acceptText = G_RLF.L["DisableAllInteractionConfirmAccept"],
+						cancelText = G_RLF.L["DisableAllInteractionConfirmCancel"],
+						onAccept = function()
+							G_RLF.db.global.interactions.disableAllInteraction = true
+							G_RLF.LootDisplay:OnDisableAllInteractionChange()
+						end,
+						onCancel = function()
+							G_RLF:NotifyChange(addonName)
+						end,
+					})
 				else
 					G_RLF.db.global.interactions.disableAllInteraction = false
 					G_RLF.LootDisplay:OnDisableAllInteractionChange()

@@ -9,7 +9,7 @@ G_RLF.addonVersion = "@project-version@"
 --- Alpha-only switches for finding which part of the addon a problem depends on (/rlf bisect).
 --- They are read from the raw saved variables so files can ask while they load. Release builds
 --- never have a switch on.
----@param name string compartment | launcher | popups | overrides
+---@param name string compartment | launcher | overrides
 ---@return boolean
 function G_RLF.IsBisected(name)
 	local result = false
@@ -162,7 +162,7 @@ function RLF:OnInitialize()
 	--@alpha@
 	do
 		local off = {}
-		for _, key in ipairs({ "compartment", "launcher", "popups", "overrides" }) do
+		for _, key in ipairs({ "compartment", "launcher", "overrides" }) do
 			if G_RLF.IsBisected(key) then
 				table.insert(off, key)
 			end
@@ -237,7 +237,7 @@ function RLF:SlashCommand(msg, editBox)
 			local name = msg:match("^bisect (%S+)")
 			local bisect = G_RLF.db.global.bisect or {}
 			G_RLF.db.global.bisect = bisect
-			local known = { compartment = true, launcher = true, popups = true, overrides = true }
+			local known = { compartment = true, launcher = true, overrides = true }
 			if name == "off" then
 				G_RLF.db.global.bisect = nil
 				local offMsg = "Bisect: all switches off. /reload to apply." -- nocheck
@@ -252,7 +252,7 @@ function RLF:SlashCommand(msg, editBox)
 					table.insert(off, key)
 				end
 				table.sort(off)
-				local listFmt = "Bisect: compartment launcher popups overrides off. Off now: %s" -- nocheck
+				local listFmt = "Bisect: compartment launcher overrides off. Off now: %s" -- nocheck
 				G_RLF:Print(string.format(listFmt, #off > 0 and table.concat(off, ", ") or "none")) -- nocheck
 			end
 		elseif msg == "results" then

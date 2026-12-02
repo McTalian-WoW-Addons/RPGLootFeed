@@ -7,9 +7,6 @@ local G_RLF = ns
 local lsm = G_RLF.lsm
 local PricesEnum = G_RLF.PricesEnum
 
-local AH_CONFIRM_DIALOG = "RPGLOOTFEED_CONFIRM_AH_SOURCE"
-local PRICES_CONFIRM_DIALOG = "RPGLOOTFEED_CONFIRM_PRICES_MODE"
-
 local function isAHBasedMode(mode)
 	return mode == PricesEnum.AH
 		or mode == PricesEnum.VendorAH
@@ -30,52 +27,23 @@ local function ahPriceModeLabel(mode)
 	return mode
 end
 
-local function registerAHConfirmDialog()
-	if G_RLF.IsBisected("popups") or not StaticPopupDialogs or StaticPopupDialogs[AH_CONFIRM_DIALOG] then
-		return
-	end
-	StaticPopupDialogs[AH_CONFIRM_DIALOG] = {
-		text = G_RLF.L["AHSourceChangeConfirmFmt"],
-		button1 = YES,
-		button2 = NO,
-		OnAccept = function(self, data)
-			if data and data.apply then
-				data.apply()
-				G_RLF:NotifyChange(addonName)
-			end
-		end,
-		OnCancel = function()
+--- Ask before changing a price setting whose saved value cannot work right now. Our own dialog,
+--- not StaticPopup: see RLF_ConfirmDialog for why.
+---@param text string
+---@param applyChange fun()
+local function confirmChange(text, applyChange)
+	G_RLF.ConfirmDialog:Show({
+		text = text,
+		acceptText = YES,
+		cancelText = NO,
+		onAccept = function()
+			applyChange()
 			G_RLF:NotifyChange(addonName)
 		end,
-		timeout = 0,
-		whileDead = true,
-		hideOnEscape = true,
-		preferredIndex = 3,
-	}
-end
-
-local function registerPricesConfirmDialog()
-	if G_RLF.IsBisected("popups") or not StaticPopupDialogs or StaticPopupDialogs[PRICES_CONFIRM_DIALOG] then
-		return
-	end
-	StaticPopupDialogs[PRICES_CONFIRM_DIALOG] = {
-		text = G_RLF.L["PricesModeChangeConfirmFmt"],
-		button1 = YES,
-		button2 = NO,
-		OnAccept = function(self, data)
-			if data and data.apply then
-				data.apply()
-				G_RLF:NotifyChange(addonName)
-			end
-		end,
-		OnCancel = function()
+		onCancel = function()
 			G_RLF:NotifyChange(addonName)
 		end,
-		timeout = 0,
-		whileDead = true,
-		hideOnEscape = true,
-		preferredIndex = 3,
-	}
+	})
 end
 
 local function testIcon(frameId, icon)
@@ -409,14 +377,13 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 									local function applyChange()
 										fc().pricesForSellableItems = value
 									end
-									if savedIsUnavailable and value ~= currentSaved and StaticPopup_Show then
-										registerPricesConfirmDialog()
-										G_RLF:LogDebug("[UI] StaticPopup shown: " .. PRICES_CONFIRM_DIALOG)
-										StaticPopup_Show(
-											PRICES_CONFIRM_DIALOG,
-											ahPriceModeLabel(currentSaved),
-											nil,
-											{ apply = applyChange }
+									if savedIsUnavailable and value ~= currentSaved then
+										confirmChange(
+											string.format(
+												G_RLF.L["PricesModeChangeConfirmFmt"],
+												ahPriceModeLabel(currentSaved)
+											),
+											applyChange
 										)
 									else
 										applyChange()
@@ -514,10 +481,11 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 											G_RLF.AuctionIntegrations.activeIntegration = nil
 										end
 									end
-									if savedIsUnavailable and value ~= currentSaved and StaticPopup_Show then
-										registerAHConfirmDialog()
-										G_RLF:LogDebug("[UI] StaticPopup shown: " .. AH_CONFIRM_DIALOG)
-										StaticPopup_Show(AH_CONFIRM_DIALOG, currentSaved, nil, { apply = applyChange })
+									if savedIsUnavailable and value ~= currentSaved then
+										confirmChange(
+											string.format(G_RLF.L["AHSourceChangeConfirmFmt"], currentSaved),
+											applyChange
+										)
 									else
 										applyChange()
 									end

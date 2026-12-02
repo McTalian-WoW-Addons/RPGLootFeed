@@ -19,6 +19,7 @@
 - Confirm API signatures, events, and enums per flavor with `/wow-dev:wow-api`.
 - Run `presence` from the `wago-datamining` skill on a FileDataID before hardcoding it.
 - Guard non-universal assets and APIs with `G_RLF:IsRetail()` / `G_RLF:IsClassic()`.
+- Never use `StaticPopupDialogs`/`StaticPopup_Show`: an addon callback taints the popup hide path and the gamepad stops casting. Use `G_RLF.ConfirmDialog:Show`.
 
 ## Strings
 
