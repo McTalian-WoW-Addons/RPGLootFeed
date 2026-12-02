@@ -45,6 +45,66 @@ describe("Core module", function()
 			RLF = assert(loadfile("RPGLootFeed/Core.lua"))("TestAddon", ns)
 		end)
 
+		describe("UpdateCompartmentHover", function()
+			local entry, onEnter, onLeave, gamepadUi
+
+			before_each(function()
+				onEnter, onLeave = function() end, function() end
+				entry = { funcOnEnter = onEnter, funcOnLeave = onLeave }
+				gamepadUi = false
+				ns.DBIcon = {
+					GetMinimapButton = function()
+						return { compartmentData = entry }
+					end,
+				}
+				ns.WoWAPI = ns.WoWAPI or {}
+				ns.WoWAPI.Input = {
+					IsGamepadUIEnabled = function()
+						return gamepadUi
+					end,
+				}
+				RLF.compartmentHover = nil
+			end)
+
+			it("keeps the hover tooltip when Blizzard's gamepad interface is off", function()
+				RLF:UpdateCompartmentHover()
+				assert.equal(onEnter, entry.funcOnEnter)
+				assert.equal(onLeave, entry.funcOnLeave)
+			end)
+
+			it("drops the hover callbacks while the gamepad interface is on", function()
+				gamepadUi = true
+				RLF:UpdateCompartmentHover()
+				assert.is_nil(entry.funcOnEnter)
+				assert.is_nil(entry.funcOnLeave)
+			end)
+
+			it("brings the tooltip back when the gamepad interface goes away", function()
+				gamepadUi = true
+				RLF:UpdateCompartmentHover()
+				gamepadUi = false
+				RLF:UpdateCompartmentHover()
+				assert.equal(onEnter, entry.funcOnEnter)
+				assert.equal(onLeave, entry.funcOnLeave)
+			end)
+
+			it("does nothing when the entry is not in the compartment", function()
+				ns.DBIcon.GetMinimapButton = function()
+					return { compartmentData = nil }
+				end
+				assert.has_no.errors(function()
+					RLF:UpdateCompartmentHover()
+				end)
+			end)
+
+			it("does nothing when the minimap library cannot find the button", function()
+				ns.DBIcon.GetMinimapButton = function() end
+				assert.has_no.errors(function()
+					RLF:UpdateCompartmentHover()
+				end)
+			end)
+		end)
+
 		describe("IsBisected", function()
 			local realDb
 

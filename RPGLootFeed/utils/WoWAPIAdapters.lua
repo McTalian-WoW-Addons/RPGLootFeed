@@ -894,6 +894,18 @@ G_RLF.WoWAPI.Input = {
 		return table.concat(names, ", ")
 	end,
 
+	--- Is Blizzard's gamepad interface on? Only WoW Forever has one.
+	---@return boolean
+	IsGamepadUIEnabled = function()
+		return (InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled()) and true or false
+	end,
+
+	--- Blizzard's Addon Compartment button, on clients that have one.
+	---@return Frame?
+	GetCompartmentButton = function()
+		return _G.AddonCompartmentFrame
+	end,
+
 	After = function(seconds, fn)
 		return C_Timer.After(seconds, fn)
 	end,

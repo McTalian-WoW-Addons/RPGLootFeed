@@ -77,6 +77,139 @@ describe("AddonMethods", function()
 			assert(loadfile("RPGLootFeed/utils/AddonMethods.lua"))("TestAddon", ns)
 		end)
 
+		describe("OpenOptions", function()
+			local shown, hideLoot, saved
+
+			local function texts()
+				local out = {}
+				for _, entry in ipairs(shown.entries) do
+					table.insert(out, entry.text)
+				end
+				return out
+			end
+
+			before_each(function()
+				saved = {
+					LogDebug = ns.LogDebug,
+					WoWAPI = ns.WoWAPI,
+					LootDisplay = ns.LootDisplay,
+					Notifications = ns.Notifications,
+					LauncherMenu = ns.LauncherMenu,
+					db = ns.db,
+					acd = ns.acd,
+				}
+				shown = nil
+				hideLoot = spy.new(function() end)
+				ns.LogDebug = spy.new(function() end)
+				ns.WoWAPI = ns.WoWAPI or {}
+				ns.WoWAPI.Input = {
+					GetCompartmentButton = function()
+						return "compartment button"
+					end,
+				}
+				ns.LauncherMenu = {
+					Show = function(_, title, entries, owner)
+						shown = { title = title, entries = entries, owner = owner }
+					end,
+				}
+				ns.LootDisplay = { HideLoot = hideLoot }
+				ns.Notifications = {
+					GetNumUnseenNotifications = function()
+						return 0
+					end,
+				}
+				ns.db = { global = { lootHistory = { enabled = false } } }
+				ns.acd = { Open = spy.new(function() end) }
+			end)
+
+			after_each(function()
+				for _, key in ipairs({
+					"LogDebug",
+					"WoWAPI",
+					"LootDisplay",
+					"Notifications",
+					"LauncherMenu",
+					"db",
+					"acd",
+				}) do
+					ns[key] = saved[key]
+				end
+			end)
+
+			it("opens the options on a left click and no menu", function()
+				ns:OpenOptions("LeftButton")
+				assert.spy(ns.acd.Open).was.called(1)
+				assert.is_nil(shown)
+			end)
+
+			it("opens our own menu on a right click, never a Blizzard one", function()
+				_G.CloseDropDownMenus = function()
+					error("a Blizzard menu must not be used")
+				end
+				_G.MenuUtil = setmetatable({}, {
+					__index = function()
+						error("a Blizzard menu must not be used")
+					end,
+				})
+				assert.has_no.errors(function()
+					ns:OpenOptions("RightButton")
+				end)
+				_G.CloseDropDownMenus, _G.MenuUtil = nil, nil
+				assert.equal("TestAddon", shown.title)
+			end)
+
+			it("lists Clear rows and Close, and nothing else by default", function()
+				ns:OpenOptions("RightButton")
+				assert.same({ ns.L["Clear rows"], ns.L["Close"] }, texts())
+			end)
+
+			it("adds the loot history entry when loot history is on", function()
+				ns.db.global.lootHistory.enabled = true
+				ns:OpenOptions("RightButton")
+				assert.same({ ns.L["Clear rows"], ns.L["Toggle Loot History"], ns.L["Close"] }, texts())
+			end)
+
+			it("adds the notifications entry, with the count, when some are unseen", function()
+				ns.Notifications.GetNumUnseenNotifications = function()
+					return 2
+				end
+				ns:OpenOptions("RightButton")
+				assert.equal(3, #shown.entries)
+				assert.equal(string.format(ns.L["View Notifications"], 2), shown.entries[2].text)
+			end)
+
+			it("runs an entry's action and logs which entry was picked", function()
+				ns:OpenOptions("RightButton")
+				ns.LogDebug:clear()
+				shown.entries[1].func()
+				assert.spy(hideLoot).was.called(1)
+				---@diagnostic disable-next-line: undefined-field
+				assert.spy(ns.LogDebug).was.called_with(_, match.contains_string("launcher menu item: Clear rows"))
+			end)
+
+			it("lets the Close entry do nothing, since the menu closes itself", function()
+				ns:OpenOptions("RightButton")
+				assert.has_no.errors(shown.entries[#shown.entries].func)
+			end)
+
+			it("opens beside a minimap button, which is a real region with a data object", function()
+				local minimapButton = { dataObject = {} }
+				ns:OpenOptions("RightButton", minimapButton)
+				assert.equal(minimapButton, shown.owner)
+			end)
+
+			it("opens beside the compartment's own button when the click came from the compartment", function()
+				-- The compartment passes the menu's proxy, which has no data object and closes at once.
+				ns:OpenOptions("RightButton", { notARegion = true })
+				assert.equal("compartment button", shown.owner)
+			end)
+
+			it("falls back to the compartment's button when nothing was passed", function()
+				ns:OpenOptions("RightButton")
+				assert.equal("compartment button", shown.owner)
+			end)
+		end)
+
 		describe("fn", function()
 			it("calls the function with xpcall and errorhandler", function()
 				local funcSpy = spy.new(function() end)
