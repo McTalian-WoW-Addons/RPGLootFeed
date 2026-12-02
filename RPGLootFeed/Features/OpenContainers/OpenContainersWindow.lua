@@ -39,22 +39,6 @@ local function afterChange()
 	G_RLF:NotifyChange(addonName)
 end
 
-if not G_RLF.IsBisected("popups") then
-	StaticPopupDialogs["RLF_OPEN_CONTAINERS_RESTORE_DEFAULTS"] = {
-		text = G_RLF.L["RestoreDefaultsConfirm"],
-		button1 = G_RLF.L["Restore Defaults"],
-		button2 = CANCEL,
-		OnAccept = function()
-			module():Seed(true)
-			afterChange()
-		end,
-		timeout = 0,
-		whileDead = true,
-		hideOnEscape = true,
-		preferredIndex = 3,
-	}
-end
-
 local function fillList(listKey)
 	local scroll = scrolls[listKey]
 	if not scroll then
@@ -175,8 +159,15 @@ function Window:Open()
 	restore:SetText(L["Restore Defaults"])
 	restore:SetRelativeWidth(0.4)
 	restore:SetCallback("OnClick", function()
-		G_RLF:LogDebug("[UI] StaticPopup shown: RLF_OPEN_CONTAINERS_RESTORE_DEFAULTS")
-		StaticPopup_Show("RLF_OPEN_CONTAINERS_RESTORE_DEFAULTS")
+		G_RLF.ConfirmDialog:Show({
+			text = L["RestoreDefaultsConfirm"],
+			acceptText = L["Restore Defaults"],
+			cancelText = CANCEL,
+			onAccept = function()
+				module():Seed(true)
+				afterChange()
+			end,
+		})
 	end)
 	frame:AddChild(restore)
 

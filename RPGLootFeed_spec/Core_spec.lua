@@ -58,18 +58,18 @@ describe("Core module", function()
 
 			it("is off when there are no saved variables yet", function()
 				_G.RPGLootFeedDB = nil
-				assert.is_false(ns.IsBisected("popups"))
+				assert.is_false(ns.IsBisected("overrides"))
 			end)
 
 			it("is off when nothing was switched off", function()
 				_G.RPGLootFeedDB = { global = {} }
-				assert.is_false(ns.IsBisected("popups"))
+				assert.is_false(ns.IsBisected("overrides"))
 			end)
 
 			it("is on only for the switch that was set", function()
-				_G.RPGLootFeedDB = { global = { bisect = { popups = true } } }
-				assert.is_true(ns.IsBisected("popups"))
-				assert.is_false(ns.IsBisected("compartment"))
+				_G.RPGLootFeedDB = { global = { bisect = { overrides = true } } }
+				assert.is_true(ns.IsBisected("overrides"))
+				assert.is_false(ns.IsBisected("launcher"))
 			end)
 		end)
 

@@ -120,6 +120,48 @@ describe("General module", function()
 		assert.is_not_nil(tooltipOptions.args.onlyShiftOnEnter)
 	end)
 
+	describe("turning off all interaction", function()
+		local toggle, shown
+
+		before_each(function()
+			toggle = ns.options.args.interactions.args.disableAllInteraction
+			shown = nil
+			ns.ConfirmDialog = {
+				Show = function(_, options)
+					shown = options
+				end,
+			}
+			ns.db = { global = { interactions = { disableAllInteraction = false } } }
+			ns.LootDisplay = { OnDisableAllInteractionChange = function() end }
+			ns.NotifyChange = function() end
+		end)
+
+		it("asks with the addon's own dialog, never Blizzard's StaticPopup", function()
+			_G.StaticPopup_Show = function()
+				error("StaticPopup must not be used: it taints the gamepad")
+			end
+			assert.has_no.errors(function()
+				toggle.set(nil, true)
+			end)
+			_G.StaticPopup_Show = nil
+			assert.is_not_nil(shown)
+			assert.is_false(ns.db.global.interactions.disableAllInteraction)
+		end)
+
+		it("turns it off only once the player accepts", function()
+			toggle.set(nil, true)
+			shown.onAccept()
+			assert.is_true(ns.db.global.interactions.disableAllInteraction)
+		end)
+
+		it("turns interaction back on without asking", function()
+			ns.db.global.interactions.disableAllInteraction = true
+			toggle.set(nil, false)
+			assert.is_nil(shown)
+			assert.is_false(ns.db.global.interactions.disableAllInteraction)
+		end)
+	end)
+
 	it("has a top-level Interactions page", function()
 		local interactions = ns.options.args.interactions
 		assert.is_not_nil(interactions)
