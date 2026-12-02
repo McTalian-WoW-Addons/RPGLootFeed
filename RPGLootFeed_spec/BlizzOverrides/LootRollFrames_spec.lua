@@ -239,12 +239,33 @@ describe("LootRollFrames override", function()
 			assert.are.equal(0, rollFrame._alpha)
 		end)
 
+		it("keeps its state in tables of its own, never as fields on Blizzard's frame", function()
+			concealThenDropRow()
+			Override:MarkRolled(7)
+			Override:Refresh()
+
+			assert.is_true(Override:IsConcealed(rollFrame))
+			for key in pairs(rollFrame) do
+				assert.is_nil(tostring(key):match("^_rlf"), "wrote " .. tostring(key) .. " onto a Blizzard frame")
+			end
+		end)
+
+		it("forgets a frame once it is revealed", function()
+			concealThenDropRow()
+			assert.is_true(Override:IsConcealed(rollFrame))
+			openRolls[7] = false
+			rollFrame.rollID = 8
+			openRolls[8] = true
+			Override:Refresh()
+			assert.is_false(Override:IsConcealed(rollFrame))
+		end)
+
 		it("only marks the frames that show that roll", function()
 			Override:MarkRolled(99)
 
-			assert.is_nil(rollFrame._rlfRolledID)
+			assert.is_nil(Override:GetRolledId(rollFrame))
 			Override:MarkRolled(7)
-			assert.are.equal(7, rollFrame._rlfRolledID)
+			assert.are.equal(7, Override:GetRolledId(rollFrame))
 		end)
 
 		it("reveals a reused frame for a new roll", function()
