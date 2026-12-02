@@ -894,6 +894,30 @@ G_RLF.WoWAPI.Input = {
 		return table.concat(names, ", ")
 	end,
 
+	--- Whether a global is still as Blizzard defined it: "secure", or "TAINTED by <addon>" when an
+	--- addon replaced or wrote it (issecurevariable names the addon that did).
+	---@param name string
+	---@return string
+	DescribeGlobalSecurity = function(name)
+		if not issecurevariable then
+			return "unknown"
+		end
+		local ok, secure, taintedBy = pcall(issecurevariable, name)
+		if not ok then
+			return "unknown"
+		end
+		if secure then
+			return "secure"
+		end
+		return "TAINTED by " .. tostring(taintedBy)
+	end,
+
+	--- How many frame names are in Blizzard's UISpecialFrames (Escape closes those windows).
+	---@return number
+	CountSpecialFrames = function()
+		return _G.UISpecialFrames and #_G.UISpecialFrames or 0
+	end,
+
 	--- Is Blizzard's gamepad interface on? Only WoW Forever has one.
 	---@return boolean
 	IsGamepadUIEnabled = function()

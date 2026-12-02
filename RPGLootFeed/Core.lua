@@ -20,6 +20,33 @@ function G_RLF.IsBisected(name)
 	return result
 end
 
+--- Alpha-only support log line: whether the two globals AceConfigDialog is known to taint are still
+--- Blizzard's. AceConfigDialog replaces CloseSpecialWindows the first time any options window opens,
+--- and the game calls it from ShowUIPanel and the game menu, so afterwards those paths run tainted.
+--- Taking this at login, on each click and around Open shows who changed what, and when. Release
+--- builds do nothing here.
+---@param context string Where the snapshot was taken
+function G_RLF:LogSecureGlobals(context) end
+--@alpha@
+function G_RLF:LogSecureGlobals(context)
+	local input = G_RLF.WoWAPI and G_RLF.WoWAPI.Input
+	if not input then
+		return
+	end
+	pcall(function()
+		G_RLF:LogDebug(
+			string.format(
+				"[TAINT] %s: CloseSpecialWindows=%s UISpecialFrames=%s (%d entries)",
+				context,
+				input.DescribeGlobalSecurity("CloseSpecialWindows"),
+				input.DescribeGlobalSecurity("UISpecialFrames"),
+				input.CountSpecialFrames()
+			)
+		)
+	end)
+end
+--@end-alpha@
+
 ---@class RPGLootFeed: AceAddon, AceConsole-3.0, AceEvent-3.0, AceHook-3.0, AceTimer-3.0
 ---@field public GetModule fun(self: RPGLootFeed, name: string): RLF_Module
 ---@field public NewModule fun(self: RPGLootFeed, name: string, ...: string): RLF_Module
@@ -117,6 +144,7 @@ function RLF:OnInitialize()
 		icon = "Interface\\AddOns\\RPGLootFeed\\Icons\\logo.blp",
 		OnClick = function(og_frame, button)
 			G_RLF:LogDebug("[UI] launcher click: " .. tostring(button))
+			G_RLF:LogSecureGlobals("launcher click")
 			G_RLF:OpenOptions(button, og_frame)
 		end,
 		OnTooltipShow = function(tooltip)
@@ -306,6 +334,7 @@ function RLF:SlashCommand(msg, editBox)
 			---@type RLF_LootDisplayFrame
 			G_RLF.HistoryService:ToggleHistoryFrame()
 		else
+			G_RLF:LogSecureGlobals("before Open (slash command)")
 			G_RLF.acd:Open(addonName)
 		end
 	end)
@@ -313,6 +342,9 @@ end
 
 local currentVersion = "@project-version@"
 function RLF:PLAYER_ENTERING_WORLD(event, isLogin, isReload)
+	if isLogin or isReload then
+		G_RLF:LogSecureGlobals("login")
+	end
 	if self.optionsFrame == nil then
 		self.optionsFrame = G_RLF.acd:AddToBlizOptions(addonName, addonName)
 	end
@@ -395,6 +427,9 @@ end
 
 function RLF:OnOptionsOpen(...)
 	local _, name, container, path = ...
+	-- A post-hook, so this is the state just after Open ran. It also runs for the Blizzard settings
+	-- page, which opens through the same function.
+	G_RLF:LogSecureGlobals(container and "after Open (Blizzard settings page)" or "after Open")
 	G_RLF:fn(function()
 		if container then
 			return
