@@ -61,6 +61,7 @@ G_RLF.options.args.blizz = {
 					end,
 					set = function(info, value)
 						G_RLF.db.global.blizzOverrides.disableBlizzLootToasts = value
+						G_RLF.RLF:GetModule(G_RLF.BlizzModule.LootToasts):ApplyHookSetting()
 					end,
 					order = 3,
 				},
@@ -74,6 +75,7 @@ G_RLF.options.args.blizz = {
 					end,
 					set = function(info, value)
 						G_RLF.db.global.blizzOverrides.disableBlizzMoneyAlerts = value
+						G_RLF.RLF:GetModule(G_RLF.BlizzModule.MoneyAlerts):ApplyHookSetting()
 					end,
 					order = 4,
 				},
@@ -86,6 +88,7 @@ G_RLF.options.args.blizz = {
 					end,
 					set = function(info, value)
 						G_RLF.db.global.blizzOverrides.bossBannerConfig = value
+						G_RLF.RLF:GetModule(G_RLF.BlizzModule.BossBanner):ApplyHookSetting()
 					end,
 					width = "double",
 					values = {

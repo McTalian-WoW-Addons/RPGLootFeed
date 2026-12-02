@@ -20,7 +20,45 @@ describe("MoneyAlerts module", function()
 			MoneyAlertOverride:OnInitialize()
 			assert
 				.spy(MoneyAlertOverride.RegisterEvent).was
-				.called_with(MoneyAlertOverride, "PLAYER_ENTERING_WORLD", "MoneyAlertHook")
+				.called_with(MoneyAlertOverride, "PLAYER_ENTERING_WORLD", "ApplyHookSetting")
+		end)
+	end)
+
+	describe("ApplyHookSetting", function()
+		before_each(function()
+			MoneyAlertOverride.RawHook = spy.new(function() end)
+			MoneyAlertOverride.Unhook = spy.new(function() end)
+			MoneyAlertOverride.UnregisterEvent = spy.new(function() end)
+		end)
+
+		it("installs nothing for a player who never turned the option on", function()
+			ns.db.global.blizzOverrides.disableBlizzMoneyAlerts = false
+			MoneyAlertOverride:ApplyHookSetting()
+			assert.spy(MoneyAlertOverride.RawHook).was.not_called()
+		end)
+
+		it("installs the replacement while the option is on", function()
+			ns.db.global.blizzOverrides.disableBlizzMoneyAlerts = true
+			MoneyAlertOverride:ApplyHookSetting()
+			assert.spy(MoneyAlertOverride.RawHook).was.called(1)
+		end)
+
+		it("removes the replacement when the option is turned off again", function()
+			ns.db.global.blizzOverrides.disableBlizzMoneyAlerts = false
+			MoneyAlertOverride.IsHooked = function()
+				return true
+			end
+			MoneyAlertOverride:ApplyHookSetting()
+			assert.spy(MoneyAlertOverride.Unhook).was.called_with(MoneyAlertOverride, MoneyWonAlertSystem, "AddAlert")
+		end)
+
+		it("does nothing under the overrides bisect switch", function()
+			ns.IsBisected = function()
+				return true
+			end
+			ns.db.global.blizzOverrides.disableBlizzMoneyAlerts = true
+			MoneyAlertOverride:ApplyHookSetting()
+			assert.spy(MoneyAlertOverride.RawHook).was.not_called()
 		end)
 	end)
 
