@@ -294,7 +294,7 @@ end
 ---@return function
 local function loggedMenuFunc(label, fn)
 	return function(...)
-		G_RLF:LogDebug("[UI] launcher menu item: " .. label)
+		G_RLF:LogSupport("[UI] launcher menu item: " .. label)
 		return fn(...)
 	end
 end
@@ -357,7 +357,7 @@ function G_RLF:OpenOptions(button, clicked)
 		G_RLF:LogSecureGlobals("before Open (launcher)")
 		G_RLF.acd:Open(addonName)
 	elseif button == "RightButton" then
-		G_RLF:LogDebug("[UI] launcher menu opened")
+		G_RLF:LogSupport("[UI] launcher menu opened")
 		G_RLF.LauncherMenu:Show(addonName, buildLauncherEntries(), launcherOwner(clicked))
 	end
 end

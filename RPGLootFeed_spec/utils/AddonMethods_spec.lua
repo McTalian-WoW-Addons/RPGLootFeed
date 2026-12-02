@@ -203,11 +203,13 @@ describe("AddonMethods", function()
 
 			it("runs an entry's action and logs which entry was picked", function()
 				ns:OpenOptions("RightButton")
-				ns.LogDebug:clear()
+				local logged = {}
+				ns.LogSupport = function(_, message)
+					table.insert(logged, message)
+				end
 				shown.entries[1].func()
 				assert.spy(hideLoot).was.called(1)
-				---@diagnostic disable-next-line: undefined-field
-				assert.spy(ns.LogDebug).was.called_with(_, match.contains_string("launcher menu item: Clear rows"))
+				assert.is_truthy(logged[1]:find("launcher menu item: Clear rows", 1, true))
 			end)
 
 			it("lets the Close entry do nothing, since the menu closes itself", function()

@@ -20,6 +20,16 @@ function G_RLF.IsBisected(name)
 	return result
 end
 
+--- Alpha-only support log line for the launcher, compartment and options-input diagnostics.
+--- Release builds do nothing here.
+---@param message string
+function G_RLF:LogSupport(message) end
+--@alpha@
+function G_RLF:LogSupport(message)
+	G_RLF:LogDebug(message)
+end
+--@end-alpha@
+
 --- Click handler for the Addon Compartment entry, which the TOC declares (AddonCompartmentFunc).
 --- Blizzard builds that entry itself and runs this only when it is clicked, through its own
 --- securecallfunction, so opening the compartment reads nothing that addon code made. Registering
@@ -29,7 +39,7 @@ end
 ---@param addonName string
 ---@param buttonName string LeftButton or RightButton
 function RPGLootFeed_OnAddonCompartmentClick(addonName, buttonName)
-	G_RLF:LogDebug("[UI] compartment click: " .. tostring(buttonName))
+	G_RLF:LogSupport("[UI] compartment click: " .. tostring(buttonName))
 	G_RLF:LogSecureGlobals("compartment click")
 	G_RLF:OpenOptions(buttonName)
 end
@@ -175,7 +185,7 @@ function RLF:OnInitialize()
 		type = "launcher",
 		icon = "Interface\\AddOns\\RPGLootFeed\\Icons\\logo.blp",
 		OnClick = function(og_frame, button)
-			G_RLF:LogDebug("[UI] launcher click: " .. tostring(button))
+			G_RLF:LogSupport("[UI] launcher click: " .. tostring(button))
 			G_RLF:LogSecureGlobals("launcher click")
 			G_RLF:OpenOptions(button, og_frame)
 		end,
@@ -416,12 +426,13 @@ end
 --- options open, whether the Blizzard options entry exists, and which frames the cursor is over
 --- a moment later. It never gets in the way of opening the options.
 function RLF:LogOptionsInputState()
+	--@alpha@
 	local input = G_RLF.WoWAPI and G_RLF.WoWAPI.Input
 	if not input then
 		return
 	end
 	pcall(function()
-		G_RLF:LogDebug(
+		G_RLF:LogSupport(
 			"[INPUT] options opened "
 				.. input.DescribeGamePad()
 				.. " blizzOptions="
@@ -429,10 +440,11 @@ function RLF:LogOptionsInputState()
 		)
 		input.After(1, function()
 			pcall(function()
-				G_RLF:LogDebug("[INPUT] one second after open, cursor over: " .. input.DescribeMouseFoci())
+				G_RLF:LogSupport("[INPUT] one second after open, cursor over: " .. input.DescribeMouseFoci())
 			end)
 		end)
 	end)
+	--@end-alpha@
 end
 
 function RLF:OnOptionsOpen(...)
@@ -463,7 +475,7 @@ function RLF:OnOptionsClose(...)
 			return
 		end
 		isOpen = false
-		G_RLF:LogDebug("[INPUT] options closed")
+		G_RLF:LogSupport("[INPUT] options closed")
 		G_RLF.LootDisplay:SetBoundingBoxVisibility(false)
 		-- Hide sample rows when options close
 		G_RLF.LootDisplay:HideSampleRows()
