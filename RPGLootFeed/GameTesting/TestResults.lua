@@ -50,7 +50,8 @@ local function ensureResultsWindow()
 		-- the Smoke Test; the Debug suites only keep notes.
 		run = {
 			["Verify"] = function() -- nocheck
-				TestMode:VerifyAll(true)
+				-- Every step, and no reload: the window shows the results as they come in.
+				TestMode:VerifyAll("all noreload")
 			end,
 			["Smoke Test"] = function() -- nocheck
 				TestMode:SmokeTest()
