@@ -10,16 +10,16 @@ local C = LibStub("C_Everywhere")
 -- trunk-ignore-begin(no-invalid-prints/invalid-print)
 ---@type RLF_TestMode
 local TestMode = G_RLF.RLF:GetModule(G_RLF.SupportModule.TestMode) --[[@as RLF_TestMode]]
-local runner = LibStub("LibGameTest-1.0"):NewRunner("Smoke Test", {
-	printHeader = function(msg)
-		G_RLF:Print(msg)
-	end,
-	printLine = print,
-	raiseError = error,
-	record = function(result)
-		TestMode:RecordTestResult(result)
-	end,
-})
+local runner = LibStub("LibGameTest-1.0"):NewRunner(
+	"Smoke Test",
+	TestMode:RunnerOptions({
+		printHeader = function(msg)
+			G_RLF:Print(msg)
+		end,
+		printLine = print,
+		raiseError = error,
+	})
+)
 
 --- Print a diagnostic line and keep it with the saved results.
 local function note(text)
@@ -855,16 +855,16 @@ end
 
 --- The checks that need real items. Items are not cached at login, so ask for all of them,
 --- wait for them to load, then assert; this runs after the main smoke test and records its own result.
-local itemRunner = LibStub("LibGameTest-1.0"):NewRunner("Smoke Test: Items", {
-	printHeader = function(msg)
-		G_RLF:Print(msg)
-	end,
-	printLine = print,
-	raiseError = error,
-	record = function(result)
-		TestMode:RecordTestResult(result)
-	end,
-})
+local itemRunner = LibStub("LibGameTest-1.0"):NewRunner(
+	"Smoke Test: Items",
+	TestMode:RunnerOptions({
+		printHeader = function(msg)
+			G_RLF:Print(msg)
+		end,
+		printLine = print,
+		raiseError = error,
+	})
+)
 
 local function itemControlNote(text)
 	TestMode:LogDiagnostic("Smoke Test: Items", text)

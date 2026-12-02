@@ -8,13 +8,16 @@ local G_RLF = ns
 -- trunk-ignore-begin(no-invalid-prints/invalid-print)
 ---@type RLF_TestMode
 local TestMode = G_RLF.RLF:GetModule(G_RLF.SupportModule.TestMode) --[[@as RLF_TestMode]]
-local runner = LibStub("LibGameTest-1.0"):NewRunner("Config Test", {
-	printHeader = function(msg)
-		G_RLF:Print(msg)
-	end,
-	printLine = print,
-	raiseError = error,
-})
+local runner = LibStub("LibGameTest-1.0"):NewRunner(
+	"Config Test",
+	TestMode:RunnerOptions({
+		printHeader = function(msg)
+			G_RLF:Print(msg)
+		end,
+		printLine = print,
+		raiseError = error,
+	})
+)
 
 -- ── Channel Registry ──────────────────────────────────────────────────────────
 -- Each channel is registered via registerChannel() and runs in sequence when
@@ -390,6 +393,7 @@ function TestMode:ConfigTest()
 	end
 
 	runner:reset()
+	TestMode:BeginTestRun("Config Test")
 
 	local lootDisplay = G_RLF.LootDisplay
 

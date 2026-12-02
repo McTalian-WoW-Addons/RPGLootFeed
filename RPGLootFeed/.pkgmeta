@@ -25,12 +25,12 @@ externals:
   Libs/LibSharedMedia-3.0: https://repos.curseforge.com/wow/libsharedmedia-3-0/trunk/LibSharedMedia-3.0
   Libs/LibStub: https://repos.wowace.com/wow/ace3/trunk/LibStub
   Libs/LibPixelPerfect-1.0: https://github.com/McTalian/LibPixelPerfect-1.0/LibPixelPerfect-1.0
-  # TEMPORARY: pinned to the results window commit on feat/5-result-history-window (LibGameTest #5).
+  # TEMPORARY: pinned to the head of feat/5-result-history-window (LibGameTest #5, results window).
   # A branch pin fails in WBT (it only finds local refs/heads/*), so this pins the commit. Move it back
   # to the plain URL (or a tag) once that is merged and released; do not merge with this pin.
   Libs/LibGameTest-1.0:
     url: https://github.com/McTalian-WoW-Addons/LibGameTest-1.0/LibGameTest-1.0
-    commit: 7f1260fc2b2bd9e2cfafbf258930c7cb94a01b31
+    commit: 550e6849c5ec08f938b5b9a3b8fc0c68873d05af
 
 enable-nolib-creation: yes
 github-release-as-changelog: yes

@@ -8,16 +8,16 @@ local G_RLF = ns
 -- trunk-ignore-begin(no-invalid-prints/invalid-print)
 ---@type RLF_TestMode
 local TestMode = G_RLF.RLF:GetModule(G_RLF.SupportModule.TestMode) --[[@as RLF_TestMode]]
-local runner = LibStub("LibGameTest-1.0"):NewRunner("Integration Test", {
-	printHeader = function(msg)
-		G_RLF:Print(msg)
-	end,
-	printLine = print,
-	raiseError = error,
-	record = function(result)
-		TestMode:RecordTestResult(result)
-	end,
-})
+local runner = LibStub("LibGameTest-1.0"):NewRunner(
+	"Integration Test",
+	TestMode:RunnerOptions({
+		printHeader = function(msg)
+			G_RLF:Print(msg)
+		end,
+		printLine = print,
+		raiseError = error,
+	})
+)
 
 --- Print a diagnostic line and keep it with the saved results.
 local function note(text)

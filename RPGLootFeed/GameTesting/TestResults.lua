@@ -26,6 +26,8 @@ local store = LibGameTest:NewResultsStore({
 	printLine = function(text)
 		G_RLF:Print(text)
 	end,
+	-- The Smoke Test makes up to about 480 assertions on Retail; the default of 500 is too close.
+	maxCases = 800,
 })
 
 --- The window that lists each suite's last run and the runs before it, with a button per suite
@@ -44,31 +46,36 @@ local function ensureResultsWindow()
 	end
 	resultsWindow = LibGameTest:NewResultsWindow(store, {
 		title = "RPGLootFeed tests", -- nocheck
+		-- Keyed by the exact suite names the runs save under. Smoke Test: Items runs as part of
+		-- the Smoke Test; the Debug suites only keep notes.
 		run = {
-			{
-				"Verify", -- nocheck
-				function()
-					TestMode:VerifyAll(true)
-				end,
-			},
-			{
-				"Smoke", -- nocheck
-				function()
-					TestMode:SmokeTest()
-				end,
-			},
-			{
-				"Integration", -- nocheck
-				function()
-					TestMode:IntegrationTest()
-				end,
-			},
-			{
-				"Config", -- nocheck
-				function()
-					TestMode:ConfigTest()
-				end,
-			},
+			["Verify"] = function() -- nocheck
+				TestMode:VerifyAll(true)
+			end,
+			["Smoke Test"] = function() -- nocheck
+				TestMode:SmokeTest()
+			end,
+			["Smoke Test: Items"] = function() -- nocheck
+				TestMode:SmokeTest()
+			end,
+			["Integration Test"] = function() -- nocheck
+				TestMode:IntegrationTest()
+			end,
+			["Config Test"] = function() -- nocheck
+				TestMode:ConfigTest()
+			end,
+			["Debug Probe"] = function() -- nocheck
+				TestMode:DebugProbe()
+			end,
+			["Debug Rows"] = function() -- nocheck
+				TestMode:FireTestRows()
+			end,
+			["Debug Styles"] = function() -- nocheck
+				TestMode:FireStyleRows()
+			end,
+			["Debug Edges"] = function() -- nocheck
+				TestMode:AuditRowEdges()
+			end,
 		},
 	})
 	return true
@@ -96,9 +103,22 @@ function TestMode:LogDiagnostic(suite, text)
 	store:Note(suite, text)
 end
 
---- Save a finished suite's counts and failed assertions.
----@param result LibGameTestResult
-function TestMode:RecordTestResult(result)
-	store:Record(result)
+--- Options for a LibGameTest runner whose results and every assertion are saved with the suite
+--- (and shown live in the results window). Pass the runner's own print and error options.
+---@param extra? table printHeader, printLine, raiseError
+---@return table
+function TestMode:RunnerOptions(extra)
+	if store.RunnerOptions then
+		return store:RunnerOptions(extra)
+	end
+	-- An older LibGameTest keeps the counts but not each assertion.
+	local opts = {}
+	for key, value in pairs(extra or {}) do
+		opts[key] = value
+	end
+	opts.record = function(result)
+		store:Record(result)
+	end
+	return opts
 end
 --@end-alpha@

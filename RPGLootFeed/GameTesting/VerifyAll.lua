@@ -21,17 +21,17 @@ local TestMode = G_RLF.RLF:GetModule(G_RLF.SupportModule.TestMode) --[[@as RLF_T
 local SUITE = "Verify"
 local MAIN = G_RLF.Frames.MAIN
 
-local runner = LibStub("LibGameTest-1.0"):NewRunner(SUITE, {
-	printHeader = function(msg)
-		G_RLF:Print(msg)
-	end,
-	printLine = print,
-	-- A failed check must not stop the run; the failures are in the saved results.
-	raiseError = function() end,
-	record = function(result)
-		TestMode:RecordTestResult(result)
-	end,
-})
+local runner = LibStub("LibGameTest-1.0"):NewRunner(
+	SUITE,
+	TestMode:RunnerOptions({
+		printHeader = function(msg)
+			G_RLF:Print(msg)
+		end,
+		printLine = print,
+		-- A failed check must not stop the run; the failures are in the saved results.
+		raiseError = function() end,
+	})
+)
 
 local function note(text)
 	TestMode:LogDiagnostic(SUITE, text)
