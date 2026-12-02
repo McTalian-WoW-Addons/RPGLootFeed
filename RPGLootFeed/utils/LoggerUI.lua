@@ -81,11 +81,60 @@ function Logger:UpdateContent()
 			end
 		end
 	end
+	--- What the window shows now, kept for the copy button.
+	self.lastText = text
 	RunNextFrame(function()
 		if self.frame and self.frame.contentBox then
 			self.frame.contentBox:SetText(text)
 		end
 	end)
+end
+
+--- Make the filter dropdowns show the filter state, for after a preset changed it.
+local function syncFilterWidgets()
+	local fB = Logger.frame and Logger.frame.filterBar
+	if not fB then
+		return
+	end
+	local function sync(widget, state)
+		if widget then
+			for k, v in pairs(state) do
+				---@diagnostic disable-next-line: param-type-mismatch
+				widget:SetItemValue(k, v)
+			end
+		end
+	end
+	sync(fB.logSources, eventSource)
+	sync(fB.logLevels, eventLevel)
+	sync(fB.logTypes, eventType)
+end
+
+--- Show the log with a preset filter: every source and every level on, and only the given feeds'
+--- entries (plus the general ones). Unlike Show, it never closes a window that is open.
+---@param feeds? table<string, boolean> Feed types (FeatureModule values) to show; nil shows all
+function Logger:ShowFiltered(feeds)
+	for key in pairs(eventSource) do
+		eventSource[key] = true
+	end
+	for key in pairs(eventLevel) do
+		eventLevel[key] = true
+	end
+	for key in pairs(eventType) do
+		eventType[key] = (feeds == nil or feeds[key]) and true or false
+	end
+	syncFilterWidgets()
+	self:UpdateContent()
+	RunNextFrame(function()
+		if self.frame then
+			self.frame:Show()
+		end
+	end)
+end
+
+--- Open a copy window with the log as the window shows it now, without color codes.
+function Logger:CopyLog()
+	self:UpdateContent()
+	G_RLF.CopyBox:Show(G_RLF.L["Copy Log"], G_RLF.CopyBox.Plain(self.lastText or ""), G_RLF.L["CopyLogInstructions"])
 end
 
 -- ── Frame construction ───────────────────────────────────────────────────────
@@ -162,6 +211,17 @@ function createFilterBarComponents()
 		RunNextFrame(function()
 			fB.clearButton:SetText("Clear Current Log")
 			fB.clearButton:SetCallback("OnClick", OnClearLog)
+		end)
+	end
+
+	if not fB.copyButton then
+		fB.copyButton = gui:Create("Button")
+		fB:AddChild(fB.copyButton)
+		RunNextFrame(function()
+			fB.copyButton:SetText(G_RLF.L["Copy Log"])
+			fB.copyButton:SetCallback("OnClick", function()
+				Logger:CopyLog()
+			end)
 		end)
 	end
 

@@ -85,4 +85,76 @@ describe("Support options (issue #650)", function()
 		args().openLog.func()
 		assert.equal(1, shown)
 	end)
+
+	describe("logs by feed", function()
+		local filtered, logger, calls, lastFeeds
+
+		before_each(function()
+			filtered, calls, lastFeeds = {}, 0, nil
+			logger = {
+				ShowFiltered = function(_, feeds)
+					calls = calls + 1
+					lastFeeds = feeds
+					table.insert(filtered, feeds)
+				end,
+			}
+			ns.RLF.GetModule = function()
+				return logger
+			end
+		end)
+
+		local function group()
+			return args().logsByFeed
+		end
+
+		it("is an inline group between Open Log and the retention slider", function()
+			assert.equal("group", group().type)
+			assert.is_true(group().inline)
+			assert.is_true(group().order > args().openLog.order)
+			assert.is_true(group().order < args().maxEntries.order)
+		end)
+
+		it("opens the log with every feed from All Logs", function()
+			group().args.allLogs.func()
+			assert.equal(1, calls)
+			assert.is_nil(lastFeeds)
+		end)
+
+		it("has one button per feed, each opening only that feed's entries", function()
+			local FeatureModule = ns.FeatureModule
+			local feeds = {
+				FeatureModule.ItemLoot,
+				FeatureModule.PartyLoot,
+				FeatureModule.Currency,
+				FeatureModule.Money,
+				FeatureModule.Experience,
+				FeatureModule.Reputation,
+				FeatureModule.Profession,
+				FeatureModule.TravelPoints,
+				FeatureModule.Transmog,
+				FeatureModule.LootRolls,
+				FeatureModule.Summaries,
+			}
+			for _, feed in ipairs(feeds) do
+				local button = group().args["feed" .. feed]
+				assert.is_not_nil(button, feed)
+				assert.equal("execute", button.type)
+				assert.is_string(button.name)
+				filtered = {}
+				button.func()
+				assert.same({ [feed] = true }, filtered[1])
+			end
+		end)
+
+		it("matches the feeds the log window can filter by", function()
+			local count = 0
+			for key, option in pairs(group().args) do
+				if key:match("^feed") then
+					count = count + 1
+					assert.equal("execute", option.type)
+				end
+			end
+			assert.equal(11, count)
+		end)
+	end)
 end)

@@ -65,4 +65,81 @@ describe("LoggerUI module", function()
 			end
 		)
 	end)
+
+	describe("preset filters (issue #650)", function()
+		before_each(function()
+			Logger.frame.Show = function() end
+		end)
+
+		local function addEntries()
+			Logger:addLogEntry("DEBUG", "item message", "TestAddon", ns.FeatureModule.ItemLoot)
+			Logger:addLogEntry("INFO", "currency message", "TestAddon", ns.FeatureModule.Currency)
+			Logger:addLogEntry("WARN", "general message", "TestAddon")
+		end
+
+		it("shows only the chosen feed's entries, plus the general ones", function()
+			addEntries()
+			Logger:ShowFiltered({ [ns.FeatureModule.ItemLoot] = true })
+			local text = Logger.frame.contentBox.text
+			assert.is_true(text:find("item message", 1, true) ~= nil)
+			assert.is_true(text:find("general message", 1, true) ~= nil)
+			assert.is_nil(text:find("currency message", 1, true))
+		end)
+
+		it("turns every log level back on, even ones a player had switched off", function()
+			addEntries()
+			-- A level switched off earlier is on again for the preset.
+			Logger:ShowFiltered({ [ns.FeatureModule.ItemLoot] = true })
+			Logger:addLogEntry("DEBUG", "another item debug", "TestAddon", ns.FeatureModule.ItemLoot)
+			Logger:UpdateContent()
+			assert.is_true(Logger.frame.contentBox.text:find("another item debug", 1, true) ~= nil)
+		end)
+
+		it("shows every feed when no feed is given", function()
+			addEntries()
+			Logger:ShowFiltered({ [ns.FeatureModule.ItemLoot] = true })
+			Logger:ShowFiltered(nil)
+			local text = Logger.frame.contentBox.text
+			assert.is_true(text:find("item message", 1, true) ~= nil)
+			assert.is_true(text:find("currency message", 1, true) ~= nil)
+		end)
+
+		it("opens the window, and never closes one that is open", function()
+			local shown = 0
+			Logger.frame.Show = function()
+				shown = shown + 1
+			end
+			Logger:ShowFiltered(nil)
+			Logger:ShowFiltered(nil)
+			assert.equal(2, shown)
+		end)
+
+		it("keeps the last text for the copy button, as shown", function()
+			addEntries()
+			Logger:ShowFiltered({ [ns.FeatureModule.Currency] = true })
+			assert.is_true(Logger.lastText:find("currency message", 1, true) ~= nil)
+			assert.is_nil(Logger.lastText:find("item message", 1, true))
+		end)
+	end)
+
+	describe("copy log", function()
+		it("hands the current text, without color codes, to the copy box", function()
+			Logger:addLogEntry("INFO", "copy me", "TestAddon", ns.FeatureModule.ItemLoot)
+			local shown
+			ns.CopyBox = {
+				Plain = function(text)
+					return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+				end,
+				Show = function(_, title, text, instructions)
+					shown = { title = title, text = text, instructions = instructions }
+				end,
+			}
+			Logger:CopyLog()
+			assert.is_not_nil(shown)
+			assert.is_true(shown.text:find("copy me", 1, true) ~= nil)
+			assert.is_nil(shown.text:find("|c", 1, true))
+			assert.equal(ns.L["Copy Log"], shown.title)
+			assert.equal(ns.L["CopyLogInstructions"], shown.instructions)
+		end)
+	end)
 end)

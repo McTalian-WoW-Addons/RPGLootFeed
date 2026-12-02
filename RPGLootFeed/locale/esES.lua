@@ -15,8 +15,12 @@ end
 --- To add translations, simply uncomment the line(s) and replace the English text after the equal sign (=) with the translated value.
 
 --#region next
+-- L["All Logs"] = "All Logs"
+-- L["AllLogsDesc"] = "Open the log with every feed and every log level shown."
 -- L["Bag"] = "Bag"
 -- L["Coin"] = "Coin"
+-- L["Copy Log"] = "Copy Log"
+-- L["CopyLogInstructions"] = "The log is selected. Press Ctrl+C (Cmd+C on a Mac) to copy it; this window closes when you do."
 -- L["Crossed Flags"] = "Crossed Flags"
 -- L["Crossed Swords"] = "Crossed Swords"
 -- L["Default Icon"] = "Default Icon"
@@ -26,8 +30,14 @@ end
 -- L["Green Check"] = "Green Check"
 -- L["Indicator Icon"] = "Indicator Icon"
 -- L["IndicatorIconDesc"] = "The icon the indicator shows in the corner of the item icon. The default is the icon that suits this highlight."
+-- L["Logs by Feed"] = "Logs by Feed"
+-- L["LogsByFeedDesc"] = "Open the log showing only one feed's entries, with every log level on. Use the Copy Log button in the log window to copy it."
+-- L["Loot Rolls"] = "Loot Rolls"
+-- L["OpenFeedLogDesc"] = "Open the log showing only this feed's entries, with every log level on."
+-- L["Professions"] = "Professions"
 -- L["Skull"] = "Skull"
 -- L["Star"] = "Star"
+-- L["Summaries"] = "Summaries"
 -- L["Yellow Check"] = "Yellow Check"
 --#endregion
 
