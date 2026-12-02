@@ -28,21 +28,37 @@ end
 ---@param context string Where the snapshot was taken
 function G_RLF:LogSecureGlobals(context) end
 --@alpha@
+--- Snapshots taken before the log can store anything (the database does not exist yet), kept until
+--- the first one that can.
+local pendingSecureSnapshots = {}
 function G_RLF:LogSecureGlobals(context)
 	local input = G_RLF.WoWAPI and G_RLF.WoWAPI.Input
 	if not input then
 		return
 	end
-	pcall(function()
-		G_RLF:LogDebug(
-			string.format(
-				"[TAINT] %s: CloseSpecialWindows=%s UISpecialFrames=%s (%d entries)",
-				context,
-				input.DescribeGlobalSecurity("CloseSpecialWindows"),
-				input.DescribeGlobalSecurity("UISpecialFrames"),
-				input.CountSpecialFrames()
-			)
+	local ok, message = pcall(function()
+		return string.format(
+			"[TAINT] %s: CloseSpecialWindows=%s %s UISpecialFrames=%s (%d entries)",
+			context,
+			input.DescribeGlobalSecurity("CloseSpecialWindows"),
+			input.DescribeGlobalValue("CloseSpecialWindows"),
+			input.DescribeGlobalSecurity("UISpecialFrames"),
+			input.CountSpecialFrames()
 		)
+	end)
+	if not ok then
+		return
+	end
+	if not (G_RLF.db and G_RLF.db.global) then
+		table.insert(pendingSecureSnapshots, message)
+		return
+	end
+	pcall(function()
+		for _, early in ipairs(pendingSecureSnapshots) do
+			G_RLF:LogDebug(early)
+		end
+		pendingSecureSnapshots = {}
+		G_RLF:LogDebug(message)
 	end)
 end
 --@end-alpha@
@@ -121,6 +137,8 @@ G_RLF.PerfPixel = LibStub("LibPixelPerfect-1.0")
 
 local TestMode
 function RLF:OnInitialize()
+	-- The earliest point RLF's own code runs with the adapters loaded.
+	G_RLF:LogSecureGlobals("OnInitialize start")
 	---@class RLF_DB : AceDBObject-3.0
 	---@field global RLF_DBGlobal
 	---@field locale RLF_DBLocale
@@ -229,6 +247,7 @@ function RLF:OnInitialize()
 	end
 
 	TestMode = self:GetModule(G_RLF.SupportModule.TestMode) --[[@as RLF_TestMode]]
+	G_RLF:LogSecureGlobals("OnInitialize end")
 end
 
 --- Give the Addon Compartment entry its hover tooltip, except while Blizzard's gamepad interface is
@@ -347,6 +366,7 @@ function RLF:PLAYER_ENTERING_WORLD(event, isLogin, isReload)
 	end
 	if self.optionsFrame == nil then
 		self.optionsFrame = G_RLF.acd:AddToBlizOptions(addonName, addonName)
+		G_RLF:LogSecureGlobals("after AddToBlizOptions")
 	end
 
 	G_RLF.RLF_MainLootFrame:UpdateTabVisibility()
@@ -429,7 +449,9 @@ function RLF:OnOptionsOpen(...)
 	local _, name, container, path = ...
 	-- A post-hook, so this is the state just after Open ran. It also runs for the Blizzard settings
 	-- page, which opens through the same function.
-	G_RLF:LogSecureGlobals(container and "after Open (Blizzard settings page)" or "after Open")
+	G_RLF:LogSecureGlobals(
+		string.format("after Open %s%s", tostring(name), container and " (Blizzard settings page)" or "")
+	)
 	G_RLF:fn(function()
 		if container then
 			return

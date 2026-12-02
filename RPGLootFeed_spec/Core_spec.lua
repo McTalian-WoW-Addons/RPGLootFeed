@@ -53,10 +53,14 @@ describe("Core module", function()
 				ns.LogDebug = function(_, message)
 					table.insert(logged, message)
 				end
+				ns.db = { global = {} }
 				ns.WoWAPI = ns.WoWAPI or {}
 				ns.WoWAPI.Input = {
 					DescribeGlobalSecurity = function(name)
 						return name == "CloseSpecialWindows" and "TAINTED by QuestFocus" or "secure"
+					end,
+					DescribeGlobalValue = function()
+						return "function: 0xabc"
 					end,
 					CountSpecialFrames = function()
 						return 12
@@ -64,11 +68,33 @@ describe("Core module", function()
 				}
 			end)
 
-			it("logs where the snapshot was taken and the state of both globals", function()
+			it("logs where the snapshot was taken, the state of both globals and the function's address", function()
 				ns:LogSecureGlobals("login")
 				assert.same({
-					"[TAINT] login: CloseSpecialWindows=TAINTED by QuestFocus UISpecialFrames=secure (12 entries)",
+					"[TAINT] login: CloseSpecialWindows=TAINTED by QuestFocus function: 0xabc UISpecialFrames=secure (12 entries)",
 				}, logged)
+			end)
+
+			it("keeps early snapshots until the log can store them, then logs them in order", function()
+				ns.db = nil
+				ns:LogSecureGlobals("OnInitialize start")
+				ns:LogSecureGlobals("OnInitialize end")
+				assert.same({}, logged)
+				ns.db = { global = {} }
+				ns:LogSecureGlobals("login")
+				assert.equal(3, #logged)
+				assert.is_truthy(logged[1]:find("OnInitialize start", 1, true))
+				assert.is_truthy(logged[2]:find("OnInitialize end", 1, true))
+				assert.is_truthy(logged[3]:find("login", 1, true))
+			end)
+
+			it("logs each early snapshot only once", function()
+				ns.db = nil
+				ns:LogSecureGlobals("early")
+				ns.db = { global = {} }
+				ns:LogSecureGlobals("one")
+				ns:LogSecureGlobals("two")
+				assert.equal(3, #logged)
 			end)
 
 			it("never throws, even if the adapter fails", function()
@@ -360,16 +386,19 @@ describe("Core module", function()
 				assert.spy(spySetBoundingBoxViz).was.called_with(_, true)
 			end)
 
-			it("takes a taint snapshot after Open, for the options window and the Blizzard settings page", function()
-				mockOptionsFrame()
-				local contexts = {}
-				ns.LogSecureGlobals = function(_, context)
-					table.insert(contexts, context)
+			it(
+				"takes a taint snapshot after Open, naming whose options opened and whether it was the Blizzard settings page",
+				function()
+					mockOptionsFrame()
+					local contexts = {}
+					ns.LogSecureGlobals = function(_, context)
+						table.insert(contexts, context)
+					end
+					RLF:OnOptionsOpen(nil, "TestAddon", nil, nil)
+					RLF:OnOptionsOpen(nil, "TestAddon", {}, nil)
+					assert.same({ "after Open TestAddon", "after Open TestAddon (Blizzard settings page)" }, contexts)
 				end
-				RLF:OnOptionsOpen(nil, "TestAddon", nil, nil)
-				RLF:OnOptionsOpen(nil, "TestAddon", {}, nil)
-				assert.same({ "after Open", "after Open (Blizzard settings page)" }, contexts)
-			end)
+			)
 
 			it("does nothing if the options are already open", function()
 				mockOptionsFrame()
