@@ -121,7 +121,7 @@ describe("General module", function()
 	end)
 
 	describe("turning off all interaction", function()
-		local toggle, shown
+		local toggle, shown, notified
 
 		before_each(function()
 			toggle = ns.options.args.interactions.args.disableAllInteraction
@@ -133,7 +133,10 @@ describe("General module", function()
 			}
 			ns.db = { global = { interactions = { disableAllInteraction = false } } }
 			ns.LootDisplay = { OnDisableAllInteractionChange = function() end }
-			ns.NotifyChange = function() end
+			notified = 0
+			ns.NotifyChange = function()
+				notified = notified + 1
+			end
 		end)
 
 		it("asks with the addon's own dialog, never Blizzard's StaticPopup", function()
@@ -152,6 +155,27 @@ describe("General module", function()
 			toggle.set(nil, true)
 			shown.onAccept()
 			assert.is_true(ns.db.global.interactions.disableAllInteraction)
+		end)
+
+		it("redraws the options after accept, so the checkbox shows checked", function()
+			toggle.set(nil, true)
+			assert.equal(0, notified)
+			shown.onAccept()
+			assert.equal(1, notified)
+		end)
+
+		it("redraws the options after cancel, so the checkbox stays unchecked", function()
+			toggle.set(nil, true)
+			shown.onCancel()
+			assert.equal(1, notified)
+			assert.is_false(ns.db.global.interactions.disableAllInteraction)
+		end)
+
+		it("does not ask again when it is already on, and just redraws a stale checkbox", function()
+			ns.db.global.interactions.disableAllInteraction = true
+			toggle.set(nil, true)
+			assert.is_nil(shown)
+			assert.equal(1, notified)
 		end)
 
 		it("turns interaction back on without asking", function()

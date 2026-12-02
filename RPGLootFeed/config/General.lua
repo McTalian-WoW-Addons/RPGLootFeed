@@ -577,6 +577,11 @@ G_RLF.options.args.interactions = {
 			end,
 			set = function(info, value)
 				if value then
+					if G_RLF.db.global.interactions.disableAllInteraction then
+						-- Already on, so the checkbox on screen was stale: nothing to confirm, redraw it.
+						G_RLF:NotifyChange(addonName)
+						return
+					end
 					G_RLF.ConfirmDialog:Show({
 						text = G_RLF.L["DisableAllInteractionConfirm"],
 						acceptText = G_RLF.L["DisableAllInteractionConfirmAccept"],
@@ -584,6 +589,8 @@ G_RLF.options.args.interactions = {
 						onAccept = function()
 							G_RLF.db.global.interactions.disableAllInteraction = true
 							G_RLF.LootDisplay:OnDisableAllInteractionChange()
+							-- The checkbox was redrawn unchecked when the dialog opened.
+							G_RLF:NotifyChange(addonName)
 						end,
 						onCancel = function()
 							G_RLF:NotifyChange(addonName)
