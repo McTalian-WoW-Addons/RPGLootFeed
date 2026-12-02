@@ -4,6 +4,7 @@
   <Script file="SoundService.lua"/>
   <Script file="Notifications.lua"/>
   <Script file="AddonMethods.lua"/>
+  <Script file="CopyBox.lua"/>
   <!--@alpha@-->
   <Script file="AlphaHelpers.lua"/>
   <!--@end-alpha@-->

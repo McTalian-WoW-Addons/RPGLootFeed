@@ -27,6 +27,64 @@ G_RLF.defaults.global.logging = {
 	hiddenCategories = { PIN = true },
 }
 
+--- The feeds that have a button to open the log showing only their entries, in the order listed.
+--- `type` is the log entry type (a FeatureModule value); the label is the feed's name.
+---@return { type: string, label: string }[]
+local function feedLogButtons()
+	local FeatureModule = G_RLF.FeatureModule
+	return {
+		{ type = FeatureModule.ItemLoot, label = G_RLF.L["Item Loot"] },
+		{ type = FeatureModule.PartyLoot, label = G_RLF.L["Party Loot"] },
+		{ type = FeatureModule.Currency, label = G_RLF.L["Currency"] },
+		{ type = FeatureModule.Money, label = G_RLF.L["Money"] },
+		{ type = FeatureModule.Experience, label = G_RLF.L["Experience"] },
+		{ type = FeatureModule.Reputation, label = G_RLF.L["Reputation"] },
+		{ type = FeatureModule.Profession, label = G_RLF.L["Professions"] },
+		{ type = FeatureModule.TravelPoints, label = G_RLF.L["Travel Points"] },
+		{ type = FeatureModule.Transmog, label = G_RLF.L["Transmog"] },
+		{ type = FeatureModule.LootRolls, label = G_RLF.L["Loot Rolls"] },
+		{ type = FeatureModule.Summaries, label = G_RLF.L["Summaries"] },
+	}
+end
+
+local function logger()
+	return G_RLF.RLF:GetModule(G_RLF.SupportModule.Logger)
+end
+
+local function buildFeedLogArgs()
+	local feedArgs = {
+		description = {
+			type = "description",
+			name = G_RLF.L["LogsByFeedDesc"],
+			fontSize = "medium",
+			order = 1,
+		},
+		allLogs = {
+			type = "execute",
+			name = G_RLF.L["All Logs"],
+			desc = G_RLF.L["AllLogsDesc"],
+			func = function()
+				logger():ShowFiltered(nil)
+			end,
+			width = "normal",
+			order = 2,
+		},
+	}
+	for index, feed in ipairs(feedLogButtons()) do
+		feedArgs["feed" .. feed.type] = {
+			type = "execute",
+			name = feed.label,
+			desc = G_RLF.L["OpenFeedLogDesc"],
+			func = function()
+				logger():ShowFiltered({ [feed.type] = true })
+			end,
+			width = "normal",
+			order = 2 + index,
+		}
+	end
+	return feedArgs
+end
+
 local function loggingDb()
 	return G_RLF.db.global.logging
 end
@@ -74,6 +132,13 @@ local args = {
 		end,
 		width = "normal",
 		order = 3,
+	},
+	logsByFeed = {
+		type = "group",
+		inline = true,
+		name = G_RLF.L["Logs by Feed"],
+		args = buildFeedLogArgs(),
+		order = 4,
 	},
 	maxEntries = {
 		type = "range",
