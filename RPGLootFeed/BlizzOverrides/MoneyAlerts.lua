@@ -12,7 +12,28 @@ function MoneyAlertOverride:OnInitialize()
 	if G_RLF.IsBisected("overrides") then
 		return
 	end
-	self:RegisterEvent("PLAYER_ENTERING_WORLD", "MoneyAlertHook")
+	self:RegisterEvent("PLAYER_ENTERING_WORLD", "ApplyHookSetting")
+end
+
+--- The replacement of Blizzard's AddAlert is installed only while the option is on, so a player
+--- who never turns it on does not run Blizzard's alert code inside our function. Called on login
+--- and from the option.
+function MoneyAlertOverride:ApplyHookSetting()
+	if G_RLF.IsBisected("overrides") then
+		return
+	end
+	if G_RLF.db.global.blizzOverrides.disableBlizzMoneyAlerts then
+		self:MoneyAlertHook()
+	else
+		self:UnregisterEvent("PLAYER_ENTERING_WORLD")
+		self:MoneyAlertUnhook()
+	end
+end
+
+function MoneyAlertOverride:MoneyAlertUnhook()
+	if MoneyWonAlertSystem and self:IsHooked(MoneyWonAlertSystem, "AddAlert") then
+		self:Unhook(MoneyWonAlertSystem, "AddAlert")
+	end
 end
 
 local moneyAlertAttempts = 0
@@ -26,7 +47,7 @@ function MoneyAlertOverride:MoneyAlertHook()
 	else
 		-- "Use" the locale key so it doesn't get flagged as unused. We use it dynamically in the retryHook
 		local _ = G_RLF.L["AddMoneyAlertUnavailable"]
-		moneyAlertAttempts = G_RLF.retryHook(self, moneyAlertAttempts, "MoneyAlertHook", "AddMoneyAlertUnavailable")
+		moneyAlertAttempts = G_RLF.retryHook(self, moneyAlertAttempts, "ApplyHookSetting", "AddMoneyAlertUnavailable")
 	end
 end
 

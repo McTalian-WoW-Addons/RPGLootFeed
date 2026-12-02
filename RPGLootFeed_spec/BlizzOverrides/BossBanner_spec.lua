@@ -3,6 +3,7 @@ local assert = require("luassert")
 local match = require("luassert.match")
 local busted = require("busted")
 local before_each = busted.before_each
+local after_each = busted.after_each
 local describe = busted.describe
 local it = busted.it
 local mock = busted.mock
@@ -23,7 +24,83 @@ describe("BossBanner module", function()
 			BossBannerOverride:OnInitialize()
 			assert
 				.spy(BossBannerOverride.RegisterEvent).was
-				.called_with(BossBannerOverride, "PLAYER_ENTERING_WORLD", "BossBannerHook")
+				.called_with(BossBannerOverride, "PLAYER_ENTERING_WORLD", "ApplyHookSetting")
+		end)
+	end)
+
+	describe("ApplyHookSetting", function()
+		local banner, realBanner
+		before_each(function()
+			realBanner = _G.BossBanner
+			banner = { UnregisterEvent = spy.new(function() end), RegisterEvent = spy.new(function() end) }
+			_G.BossBanner = banner
+			BossBannerOverride.RawHookScript = spy.new(function() end)
+			BossBannerOverride.Unhook = spy.new(function() end)
+			BossBannerOverride.UnregisterEvent = spy.new(function() end)
+			BossBannerOverride.removedEvents = nil
+		end)
+
+		after_each(function()
+			_G.BossBanner = realBanner
+		end)
+
+		it("touches nothing for a player who never changed the option", function()
+			ns.db.global.blizzOverrides.bossBannerConfig = ns.DisableBossBanner.ENABLED
+			BossBannerOverride:ApplyHookSetting()
+			assert.spy(banner.UnregisterEvent).was.not_called()
+			assert.spy(BossBannerOverride.RawHookScript).was.not_called()
+		end)
+
+		it("stops the banner listening for everything when it is fully disabled, with no script replaced", function()
+			ns.db.global.blizzOverrides.bossBannerConfig = ns.DisableBossBanner.FULLY_DISABLE
+			BossBannerOverride:ApplyHookSetting()
+			assert.spy(banner.UnregisterEvent).was.called_with(banner, "BOSS_KILL")
+			assert.spy(banner.UnregisterEvent).was.called_with(banner, "ENCOUNTER_LOOT_RECEIVED")
+			assert.spy(BossBannerOverride.RawHookScript).was.not_called()
+		end)
+
+		it("stops only the loot event when loot is disabled", function()
+			ns.db.global.blizzOverrides.bossBannerConfig = ns.DisableBossBanner.DISABLE_LOOT
+			BossBannerOverride:ApplyHookSetting()
+			assert.spy(banner.UnregisterEvent).was.called(1)
+			assert.spy(banner.UnregisterEvent).was.called_with(banner, "ENCOUNTER_LOOT_RECEIVED")
+			assert.spy(BossBannerOverride.RawHookScript).was.not_called()
+		end)
+
+		for _, mode in ipairs({ "DISABLE_MY_LOOT", "DISABLE_GROUP_LOOT" }) do
+			it("replaces the OnEvent script only for the per-player filter " .. mode, function()
+				ns.db.global.blizzOverrides.bossBannerConfig = ns.DisableBossBanner[mode]
+				BossBannerOverride:ApplyHookSetting()
+				assert.spy(BossBannerOverride.RawHookScript).was.called(1)
+				assert.spy(banner.UnregisterEvent).was.not_called()
+			end)
+		end
+
+		it("puts back only the events it removed when the option is cleared", function()
+			ns.db.global.blizzOverrides.bossBannerConfig = ns.DisableBossBanner.DISABLE_LOOT
+			BossBannerOverride:ApplyHookSetting()
+			ns.db.global.blizzOverrides.bossBannerConfig = ns.DisableBossBanner.ENABLED
+			BossBannerOverride:ApplyHookSetting()
+			assert.spy(banner.RegisterEvent).was.called(1)
+			assert.spy(banner.RegisterEvent).was.called_with(banner, "ENCOUNTER_LOOT_RECEIVED")
+		end)
+
+		it("removes the script replacement when the filter is switched off", function()
+			ns.db.global.blizzOverrides.bossBannerConfig = ns.DisableBossBanner.ENABLED
+			BossBannerOverride.IsHooked = function()
+				return true
+			end
+			BossBannerOverride:ApplyHookSetting()
+			assert.spy(BossBannerOverride.Unhook).was.called_with(BossBannerOverride, banner, "OnEvent")
+		end)
+
+		it("does nothing under the overrides bisect switch", function()
+			ns.IsBisected = function()
+				return true
+			end
+			ns.db.global.blizzOverrides.bossBannerConfig = ns.DisableBossBanner.FULLY_DISABLE
+			BossBannerOverride:ApplyHookSetting()
+			assert.spy(banner.UnregisterEvent).was.not_called()
 		end)
 	end)
 

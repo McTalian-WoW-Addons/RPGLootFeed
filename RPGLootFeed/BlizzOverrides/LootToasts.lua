@@ -12,7 +12,28 @@ function LootToastOverride:OnInitialize()
 	if G_RLF.IsBisected("overrides") then
 		return
 	end
-	self:RegisterEvent("PLAYER_ENTERING_WORLD", "LootToastHook")
+	self:RegisterEvent("PLAYER_ENTERING_WORLD", "ApplyHookSetting")
+end
+
+--- The replacement of Blizzard's AddAlert is installed only while the option is on. A replaced
+--- Blizzard function runs the original inside our (tainted) function for every alert, so a player
+--- who never turns the option on should not have it at all. Called on login and from the option.
+function LootToastOverride:ApplyHookSetting()
+	if G_RLF.IsBisected("overrides") then
+		return
+	end
+	if G_RLF.db.global.blizzOverrides.disableBlizzLootToasts then
+		self:LootToastHook()
+	else
+		self:UnregisterEvent("PLAYER_ENTERING_WORLD")
+		self:LootToastUnhook()
+	end
+end
+
+function LootToastOverride:LootToastUnhook()
+	if LootAlertSystem and self:IsHooked(LootAlertSystem, "AddAlert") then
+		self:Unhook(LootAlertSystem, "AddAlert")
+	end
 end
 
 local lootAlertAttempts = 0
@@ -26,7 +47,7 @@ function LootToastOverride:LootToastHook()
 	else
 		-- "Use" the locale key so it doesn't get flagged as unused. We use it dynamically in the retryHook
 		local _ = G_RLF.L["AddLootAlertUnavailable"]
-		lootAlertAttempts = G_RLF.retryHook(self, lootAlertAttempts, "LootToastHook", "AddLootAlertUnavailable")
+		lootAlertAttempts = G_RLF.retryHook(self, lootAlertAttempts, "ApplyHookSetting", "AddLootAlertUnavailable")
 	end
 end
 

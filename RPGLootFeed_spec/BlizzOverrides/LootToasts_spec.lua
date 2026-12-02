@@ -20,7 +20,45 @@ describe("LootToasts module", function()
 			LootToastOverride:OnInitialize()
 			assert
 				.spy(LootToastOverride.RegisterEvent).was
-				.called_with(LootToastOverride, "PLAYER_ENTERING_WORLD", "LootToastHook")
+				.called_with(LootToastOverride, "PLAYER_ENTERING_WORLD", "ApplyHookSetting")
+		end)
+	end)
+
+	describe("ApplyHookSetting", function()
+		before_each(function()
+			LootToastOverride.RawHook = spy.new(function() end)
+			LootToastOverride.Unhook = spy.new(function() end)
+			LootToastOverride.UnregisterEvent = spy.new(function() end)
+		end)
+
+		it("installs nothing for a player who never turned the option on", function()
+			ns.db.global.blizzOverrides.disableBlizzLootToasts = false
+			LootToastOverride:ApplyHookSetting()
+			assert.spy(LootToastOverride.RawHook).was.not_called()
+		end)
+
+		it("installs the replacement while the option is on", function()
+			ns.db.global.blizzOverrides.disableBlizzLootToasts = true
+			LootToastOverride:ApplyHookSetting()
+			assert.spy(LootToastOverride.RawHook).was.called(1)
+		end)
+
+		it("removes the replacement when the option is turned off again", function()
+			ns.db.global.blizzOverrides.disableBlizzLootToasts = false
+			LootToastOverride.IsHooked = function()
+				return true
+			end
+			LootToastOverride:ApplyHookSetting()
+			assert.spy(LootToastOverride.Unhook).was.called_with(LootToastOverride, LootAlertSystem, "AddAlert")
+		end)
+
+		it("does nothing under the overrides bisect switch", function()
+			ns.IsBisected = function()
+				return true
+			end
+			ns.db.global.blizzOverrides.disableBlizzLootToasts = true
+			LootToastOverride:ApplyHookSetting()
+			assert.spy(LootToastOverride.RawHook).was.not_called()
 		end)
 	end)
 
