@@ -34,3 +34,4 @@ ignore-unless:
   alpha:
     - GameTesting
     - Libs/LibGameTest-1.0
+    - utils/AlphaHelpers.lua
