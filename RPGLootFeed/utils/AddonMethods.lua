@@ -354,6 +354,7 @@ end
 ---@param clicked? any What was clicked (see launcherOwner)
 function G_RLF:OpenOptions(button, clicked)
 	if button == "LeftButton" then
+		G_RLF:LogSecureGlobals("before Open (launcher)")
 		G_RLF.acd:Open(addonName)
 	elseif button == "RightButton" then
 		G_RLF:LogDebug("[UI] launcher menu opened")

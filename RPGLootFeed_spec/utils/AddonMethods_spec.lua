@@ -91,6 +91,7 @@ describe("AddonMethods", function()
 			before_each(function()
 				saved = {
 					LogDebug = ns.LogDebug,
+					LogSecureGlobals = ns.LogSecureGlobals,
 					WoWAPI = ns.WoWAPI,
 					LootDisplay = ns.LootDisplay,
 					Notifications = ns.Notifications,
@@ -125,6 +126,7 @@ describe("AddonMethods", function()
 			after_each(function()
 				for _, key in ipairs({
 					"LogDebug",
+					"LogSecureGlobals",
 					"WoWAPI",
 					"LootDisplay",
 					"Notifications",
@@ -140,6 +142,27 @@ describe("AddonMethods", function()
 				ns:OpenOptions("LeftButton")
 				assert.spy(ns.acd.Open).was.called(1)
 				assert.is_nil(shown)
+			end)
+
+			it("takes a taint snapshot just before it opens the options window", function()
+				local order = {}
+				ns.LogSecureGlobals = function(_, context)
+					table.insert(order, context)
+				end
+				ns.acd.Open = function()
+					table.insert(order, "Open")
+				end
+				ns:OpenOptions("LeftButton")
+				assert.same({ "before Open (launcher)", "Open" }, order)
+			end)
+
+			it("takes no taint snapshot for the right-click menu", function()
+				local snapshots = 0
+				ns.LogSecureGlobals = function()
+					snapshots = snapshots + 1
+				end
+				ns:OpenOptions("RightButton")
+				assert.equal(0, snapshots)
 			end)
 
 			it("opens our own menu on a right click, never a Blizzard one", function()

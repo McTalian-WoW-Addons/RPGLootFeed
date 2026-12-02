@@ -45,6 +45,66 @@ describe("Core module", function()
 			RLF = assert(loadfile("RPGLootFeed/Core.lua"))("TestAddon", ns)
 		end)
 
+		describe("LogSecureGlobals (alpha taint snapshot)", function()
+			local logged
+
+			before_each(function()
+				logged = {}
+				ns.LogDebug = function(_, message)
+					table.insert(logged, message)
+				end
+				ns.WoWAPI = ns.WoWAPI or {}
+				ns.WoWAPI.Input = {
+					DescribeGlobalSecurity = function(name)
+						return name == "CloseSpecialWindows" and "TAINTED by QuestFocus" or "secure"
+					end,
+					CountSpecialFrames = function()
+						return 12
+					end,
+				}
+			end)
+
+			it("logs where the snapshot was taken and the state of both globals", function()
+				ns:LogSecureGlobals("login")
+				assert.same({
+					"[TAINT] login: CloseSpecialWindows=TAINTED by QuestFocus UISpecialFrames=secure (12 entries)",
+				}, logged)
+			end)
+
+			it("never throws, even if the adapter fails", function()
+				ns.WoWAPI.Input.DescribeGlobalSecurity = function()
+					error("boom")
+				end
+				assert.has_no.errors(function()
+					ns:LogSecureGlobals("login")
+				end)
+				assert.same({}, logged)
+			end)
+
+			it("does nothing before the input adapter exists", function()
+				ns.WoWAPI.Input = nil
+				assert.has_no.errors(function()
+					ns:LogSecureGlobals("login")
+				end)
+			end)
+
+			it("is taken at login and on reload, but not on a plain zone change", function()
+				local contexts = {}
+				ns.LogSecureGlobals = function(_, context)
+					table.insert(contexts, context)
+				end
+				RLF.optionsFrame = {}
+				ns.RLF_MainLootFrame = { UpdateTabVisibility = function() end }
+				ns.db.global.lastVersionLoaded = "@project-version@"
+				pcall(RLF.PLAYER_ENTERING_WORLD, RLF, "PLAYER_ENTERING_WORLD", false, false)
+				assert.same({}, contexts)
+				pcall(RLF.PLAYER_ENTERING_WORLD, RLF, "PLAYER_ENTERING_WORLD", true, false)
+				assert.same({ "login" }, contexts)
+				pcall(RLF.PLAYER_ENTERING_WORLD, RLF, "PLAYER_ENTERING_WORLD", false, true)
+				assert.same({ "login", "login" }, contexts)
+			end)
+		end)
+
 		describe("UpdateCompartmentHover", function()
 			local entry, onEnter, onLeave, gamepadUi
 
@@ -298,6 +358,17 @@ describe("Core module", function()
 					RLF:OnOptionsOpen(nil, "TestAddon", nil, nil)
 				end)
 				assert.spy(spySetBoundingBoxViz).was.called_with(_, true)
+			end)
+
+			it("takes a taint snapshot after Open, for the options window and the Blizzard settings page", function()
+				mockOptionsFrame()
+				local contexts = {}
+				ns.LogSecureGlobals = function(_, context)
+					table.insert(contexts, context)
+				end
+				RLF:OnOptionsOpen(nil, "TestAddon", nil, nil)
+				RLF:OnOptionsOpen(nil, "TestAddon", {}, nil)
+				assert.same({ "after Open", "after Open (Blizzard settings page)" }, contexts)
 			end)
 
 			it("does nothing if the options are already open", function()
