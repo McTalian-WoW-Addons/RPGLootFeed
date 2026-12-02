@@ -90,10 +90,12 @@ function TestMode:ToggleResultsWindow()
 	resultsWindow:Toggle()
 end
 
---- Start a fresh record for a suite; call at the top of a run.
+--- Start a fresh record for a suite; call at the top of a run. A suite that only records notes
+--- (no runner, no assertions) passes `{ notesOnly = true }` so it never reads as unfinished.
 ---@param suite string
-function TestMode:BeginTestRun(suite)
-	store:Begin(suite)
+---@param opts? { notesOnly?: boolean }
+function TestMode:BeginTestRun(suite, opts)
+	store:Begin(suite, opts)
 end
 
 --- Print a diagnostic line and keep it with the suite's saved results.

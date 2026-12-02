@@ -86,7 +86,7 @@ end
 --- Prints, for each probe item: its type, whether C_PlayerInfo.CanUseItem says the
 --- character can use it, and which tooltip lines are red.
 function TestMode:DebugProbe()
-	TestMode:BeginTestRun("Debug Probe")
+	TestMode:BeginTestRun("Debug Probe", { notesOnly = true })
 	probeEmit("Debug probe (" .. #PROBE_ITEM_IDS .. " items)") -- nocheck
 	for _, itemId in ipairs(PROBE_ITEM_IDS) do
 		-- Ask for the item every time; click the button again once they have loaded.
@@ -167,7 +167,7 @@ end
 
 --- Fire the TEST_ROWS into the feed; the chat lists them in the order they appear.
 function TestMode:FireTestRows()
-	TestMode:BeginTestRun("Debug Rows")
+	TestMode:BeginTestRun("Debug Rows", { notesOnly = true })
 	rowsEmit("Firing " .. #TEST_ROWS .. " test rows") -- nocheck
 	fireTestRow(1)
 end
@@ -190,7 +190,7 @@ local STYLE_ROWS = {
 --- Fire a highlighted row for each of the STYLE_ROWS, using the main frame's configured
 --- reason colors.
 function TestMode:FireStyleRows()
-	TestMode:BeginTestRun("Debug Styles")
+	TestMode:BeginTestRun("Debug Styles", { notesOnly = true })
 	local emit = emitter("Debug Styles")
 	local itemApi = G_RLF.WoWAPI.ItemLoot
 	local itemModule = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot) --[[@as RLF_ItemLoot]]
@@ -258,7 +258,7 @@ end
 --- disappears when its edge sits between two pixels, so anything marked OFF-GRID here is a
 --- candidate. Run it while the rows you are looking at are still on screen.
 function TestMode:AuditRowEdges()
-	TestMode:BeginTestRun("Debug Edges")
+	TestMode:BeginTestRun("Debug Edges", { notesOnly = true })
 	edgesEmit(
 		string.format(
 			"UIParent scale %.4f, pixel factor %.5f, row border size %s",
