@@ -63,6 +63,7 @@ function addonNamespaceMocks:unitLoadedAfter(loadSection)
 	end
 	-- Core.lua defines this too; it only writes an alpha support log line.
 	ns.LogSecureGlobals = function() end
+	ns.LogSupport = function() end
 	if loadSection >= addonNamespaceMocks.LoadSections.Core then
 		ns.addonVersion = "v1.0.0"
 		ns.localeName = "RPGLootFeedLocale"
