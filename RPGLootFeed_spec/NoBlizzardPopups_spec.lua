@@ -7,7 +7,11 @@ local it = busted.it
 --- callback taints that path, and on a gamepad Blizzard's code then calls a protected function
 --- (SetPreferredGamepadInteractTarget) and is blocked, so spells stop responding until the player
 --- closes a menu. Confirmations go through G_RLF.ConfirmDialog instead.
-describe("Blizzard popups", function()
+---
+--- The same goes for Blizzard's menus (the legacy UIDropDownMenu and the newer MenuUtil menu):
+--- opening one from addon code runs Blizzard's menu and gamepad-binding code inside our tainted call.
+--- The launcher menu is G_RLF.LauncherMenu.
+describe("Blizzard popups and menus", function()
 	local function packagedLuaFiles()
 		local files = {}
 		local handle = io.popen(
@@ -21,6 +25,16 @@ describe("Blizzard popups", function()
 		return files
 	end
 
+	--- What addon code must never call or define, as plain text found in a line of code.
+	local forbidden = {
+		"StaticPopup_Show",
+		"StaticPopupDialogs",
+		"UIDropDownMenu",
+		"EasyMenu",
+		"CloseDropDownMenus",
+		"MenuUtil",
+	}
+
 	it("are never opened or defined by addon code", function()
 		local files = packagedLuaFiles()
 		assert.is_true(#files > 50, "the file search found too few files")
@@ -30,8 +44,10 @@ describe("Blizzard popups", function()
 			for line in io.lines(path) do
 				lineNumber = lineNumber + 1
 				local code = line:gsub("%-%-.*$", "")
-				if code:find("StaticPopup_Show", 1, true) or code:find("StaticPopupDialogs", 1, true) then
-					table.insert(offenders, path .. ":" .. lineNumber)
+				for _, word in ipairs(forbidden) do
+					if code:find(word, 1, true) then
+						table.insert(offenders, path .. ":" .. lineNumber .. " " .. word)
+					end
 				end
 			end
 		end

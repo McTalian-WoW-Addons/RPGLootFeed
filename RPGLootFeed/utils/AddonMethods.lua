@@ -287,70 +287,77 @@ function G_RLF:ExtractDynamicsFromPattern(localeString, segments)
 	return nil, nil
 end
 
---- A menu entry's callback that first leaves a support log line, so the log shows which entry the
---- player picked. The menu is a UIDropDownMenu, so the callback runs inside Blizzard's click path.
+--- A menu entry's action that first leaves a support log line, so the log shows which entry the
+--- player picked.
 ---@param label string
 ---@param fn function
 ---@return function
 local function loggedMenuFunc(label, fn)
 	return function(...)
-		G_RLF:LogDebug("[UI] minimap menu item: " .. label)
+		G_RLF:LogDebug("[UI] launcher menu item: " .. label)
 		return fn(...)
 	end
 end
 
-local menu = {
-	{ text = addonName, isTitle = true, notCheckable = true },
-	{
-		text = G_RLF.L["Clear rows"],
-		func = loggedMenuFunc("Clear rows", function()
-			G_RLF.LootDisplay:HideLoot()
-		end),
-		notCheckable = true,
-	},
-}
-local menuFrame = CreateFrame("Frame", addonName .. "MenuFrame", UIParent, "UIDropDownMenuTemplate")
-local LibEasyMenu = LibStub("LibEasyMenu")
+--- The entries of the launcher's right-click menu, as they are right now.
+---@return RLF_LauncherMenuEntry[]
+local function buildLauncherEntries()
+	local entries = {
+		{
+			text = G_RLF.L["Clear rows"],
+			func = loggedMenuFunc("Clear rows", function()
+				G_RLF.LootDisplay:HideLoot()
+			end),
+		},
+	}
+	local unseenNotifications = G_RLF.Notifications:GetNumUnseenNotifications()
+	if unseenNotifications > 0 then
+		table.insert(entries, {
+			text = string.format(G_RLF.L["View Notifications"], unseenNotifications),
+			func = loggedMenuFunc("View Notifications", function()
+				local notifModule = G_RLF.RLF:GetModule(G_RLF.SupportModule.Notifications) --[[@as RLF_Notifications]]
+				if notifModule then
+					notifModule:ViewAllNotifications()
+				end
+			end),
+		})
+	end
+	if G_RLF.db.global.lootHistory.enabled then
+		table.insert(entries, {
+			text = G_RLF.L["Toggle Loot History"],
+			func = loggedMenuFunc("Toggle Loot History", function()
+				G_RLF.HistoryService:ToggleHistoryFrame()
+			end),
+		})
+	end
+	table.insert(entries, {
+		text = G_RLF.L["Close"],
+		func = loggedMenuFunc("Close", function() end),
+	})
+	return entries
+end
 
-function G_RLF:OpenOptions(button)
+--- The region the menu should open beside. A minimap button is a real region, and is itself what
+--- was clicked. A click in the Addon Compartment arrives with that menu's proxy, which closes as
+--- soon as the click is handled, so the compartment's button is used instead.
+---@param clicked any The first argument the launcher's OnClick received
+---@return Frame?
+local function launcherOwner(clicked)
+	if type(clicked) == "table" and clicked.dataObject then
+		return clicked
+	end
+	return G_RLF.WoWAPI.Input.GetCompartmentButton()
+end
+
+--- Left click opens the options; right click opens the launcher menu.
+---@param button string
+---@param clicked? any What was clicked (see launcherOwner)
+function G_RLF:OpenOptions(button, clicked)
 	if button == "LeftButton" then
 		G_RLF.acd:Open(addonName)
 	elseif button == "RightButton" then
-		G_RLF:LogDebug("[UI] minimap menu opened (UIDropDownMenu)")
-		local tmpMenu = {}
-		for _, item in ipairs(menu) do
-			table.insert(tmpMenu, item)
-		end
-		local unseenNotifications = G_RLF.Notifications:GetNumUnseenNotifications()
-		if unseenNotifications > 0 then
-			table.insert(tmpMenu, {
-				text = string.format(G_RLF.L["View Notifications"], unseenNotifications),
-				func = loggedMenuFunc("View Notifications", function()
-					local notifModule = G_RLF.RLF:GetModule(G_RLF.SupportModule.Notifications) --[[@as RLF_Notifications]]
-					if notifModule then
-						notifModule:ViewAllNotifications()
-					end
-				end),
-				notCheckable = true,
-			})
-		end
-		if G_RLF.db.global.lootHistory.enabled then
-			table.insert(tmpMenu, {
-				text = G_RLF.L["Toggle Loot History"],
-				func = loggedMenuFunc("Toggle Loot History", function()
-					G_RLF.HistoryService:ToggleHistoryFrame()
-				end),
-				notCheckable = true,
-			})
-		end
-		table.insert(tmpMenu, {
-			text = G_RLF.L["Close"],
-			func = loggedMenuFunc("Close", function()
-				CloseDropDownMenus()
-			end),
-			notCheckable = true,
-		})
-		LibEasyMenu:EasyMenu(tmpMenu, menuFrame, "cursor", 0, 0, "MENU")
+		G_RLF:LogDebug("[UI] launcher menu opened")
+		G_RLF.LauncherMenu:Show(addonName, buildLauncherEntries(), launcherOwner(clicked))
 	end
 end
 

@@ -19,9 +19,6 @@ externals:
     url: https://github.com/tekkub/libdatabroker-1-1
     curse-slug: libdatabroker-1-1
   Libs/LibDBIcon-1.0: https://repos.curseforge.com/wow/libdbicon-1-0/trunk/LibDBIcon-1.0
-  Libs/LibEasyMenu:
-    url: https://github.com/Wipie/LibEasyMenu
-    curse-slug: libeasymenu
   Libs/LibSharedMedia-3.0: https://repos.curseforge.com/wow/libsharedmedia-3-0/trunk/LibSharedMedia-3.0
   Libs/LibStub: https://repos.wowace.com/wow/ace3/trunk/LibStub
   Libs/LibPixelPerfect-1.0: https://github.com/McTalian/LibPixelPerfect-1.0/LibPixelPerfect-1.0

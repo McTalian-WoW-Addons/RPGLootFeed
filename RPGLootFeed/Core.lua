@@ -117,7 +117,7 @@ function RLF:OnInitialize()
 		icon = "Interface\\AddOns\\RPGLootFeed\\Icons\\logo.blp",
 		OnClick = function(og_frame, button)
 			G_RLF:LogDebug("[UI] launcher click: " .. tostring(button))
-			G_RLF:OpenOptions(button)
+			G_RLF:OpenOptions(button, og_frame)
 		end,
 		OnTooltipShow = function(tooltip)
 			tooltip:AddLine(
@@ -179,8 +179,10 @@ function RLF:OnInitialize()
 		G_RLF.DBIcon:Register(addonName, rlfLDB, G_RLF.db.global.minimap)
 		if not G_RLF.IsBisected("compartment") then
 			G_RLF.DBIcon:AddButtonToCompartment(addonName)
+			self:UpdateCompartmentHover()
 		end
 	end
+	self:RegisterEvent("GAME_PAD_ACTIVE_CHANGED", "UpdateCompartmentHover")
 	-- Post-hook so the options frame already exists in acd.OpenFrames when we look.
 	self:SecureHook(G_RLF.acd, "Open", "OnOptionsOpen")
 	self:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -199,6 +201,28 @@ function RLF:OnInitialize()
 	end
 
 	TestMode = self:GetModule(G_RLF.SupportModule.TestMode) --[[@as RLF_TestMode]]
+end
+
+--- Give the Addon Compartment entry its hover tooltip, except while Blizzard's gamepad interface is
+--- on. Blizzard calls an entry's hover callback directly, from the menu's own gamepad navigation
+--- (it fires when the entry is selected), so addon code running there taints that code and the game
+--- blocks a protected call (SetPreferredGamepadInteractTarget). Clicks are not affected: Blizzard runs
+--- those through securecallfunction. Everyone else keeps the tooltip. Re-checked when the gamepad
+--- changes, because the menu reads these fields each time it opens.
+function RLF:UpdateCompartmentHover()
+	local dbIcon = G_RLF.DBIcon
+	local button = dbIcon and dbIcon.GetMinimapButton and dbIcon:GetMinimapButton(addonName)
+	local entry = button and button.compartmentData
+	if not entry then
+		return
+	end
+	-- Remember what LibDBIcon gave the entry, once, so the tooltip can come back.
+	self.compartmentHover = self.compartmentHover or { onEnter = entry.funcOnEnter, onLeave = entry.funcOnLeave }
+	if G_RLF.WoWAPI.Input.IsGamepadUIEnabled() then
+		entry.funcOnEnter, entry.funcOnLeave = nil, nil
+	else
+		entry.funcOnEnter, entry.funcOnLeave = self.compartmentHover.onEnter, self.compartmentHover.onLeave
+	end
 end
 
 function RLF:SlashCommand(msg, editBox)

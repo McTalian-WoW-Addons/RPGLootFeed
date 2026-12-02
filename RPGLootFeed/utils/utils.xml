@@ -6,6 +6,7 @@
   <Script file="AddonMethods.lua"/>
   <Script file="ConfirmDialog.lua"/>
   <Script file="CopyBox.lua"/>
+  <Script file="LauncherMenu.lua"/>
   <!--@alpha@-->
   <Script file="AlphaHelpers.lua"/>
   <!--@end-alpha@-->
