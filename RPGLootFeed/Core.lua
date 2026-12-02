@@ -9,7 +9,7 @@ G_RLF.addonVersion = "@project-version@"
 --- Alpha-only switches for finding which part of the addon a problem depends on (/rlf bisect).
 --- They are read from the raw saved variables so files can ask while they load. Release builds
 --- never have a switch on.
----@param name string compartment | launcher | overrides
+---@param name string launcher | overrides
 ---@return boolean
 function G_RLF.IsBisected(name)
 	local result = false
@@ -18,6 +18,20 @@ function G_RLF.IsBisected(name)
 	result = (sv and sv.global and sv.global.bisect and sv.global.bisect[name]) and true or false
 	--@end-alpha@
 	return result
+end
+
+--- Click handler for the Addon Compartment entry, which the TOC declares (AddonCompartmentFunc).
+--- Blizzard builds that entry itself and runs this only when it is clicked, through its own
+--- securecallfunction, so opening the compartment reads nothing that addon code made. Registering
+--- the entry through LibDBIcon instead hands Blizzard a table made by addon code to read every time
+--- the compartment opens. A TOC entry has no hover tooltip, as one would run addon code from
+--- Blizzard's gamepad navigation.
+---@param addonName string
+---@param buttonName string LeftButton or RightButton
+function RPGLootFeed_OnAddonCompartmentClick(addonName, buttonName)
+	G_RLF:LogDebug("[UI] compartment click: " .. tostring(buttonName))
+	G_RLF:LogSecureGlobals("compartment click")
+	G_RLF:OpenOptions(buttonName)
 end
 
 --- Alpha-only support log line: whether the two globals AceConfigDialog is known to taint are still
@@ -208,7 +222,7 @@ function RLF:OnInitialize()
 	--@alpha@
 	do
 		local off = {}
-		for _, key in ipairs({ "compartment", "launcher", "overrides" }) do
+		for _, key in ipairs({ "launcher", "overrides" }) do
 			if G_RLF.IsBisected(key) then
 				table.insert(off, key)
 			end
@@ -219,16 +233,14 @@ function RLF:OnInitialize()
 	end
 	--@end-alpha@
 	if not G_RLF.IsBisected("launcher") then
-		if G_RLF.IsBisected("compartment") then
-			G_RLF.db.global.minimap.showInCompartment = false
+		-- The Addon Compartment entry comes from the TOC (see RPGLootFeed_OnAddonCompartmentClick), so
+		-- LibDBIcon's version is turned off, including a saved showInCompartment from older versions.
+		local minimapDb = G_RLF.db.global.minimap
+		if minimapDb then
+			minimapDb.showInCompartment = false
 		end
-		G_RLF.DBIcon:Register(addonName, rlfLDB, G_RLF.db.global.minimap)
-		if not G_RLF.IsBisected("compartment") then
-			G_RLF.DBIcon:AddButtonToCompartment(addonName)
-			self:UpdateCompartmentHover()
-		end
+		G_RLF.DBIcon:Register(addonName, rlfLDB, minimapDb)
 	end
-	self:RegisterEvent("GAME_PAD_ACTIVE_CHANGED", "UpdateCompartmentHover")
 	-- Post-hook so the options frame already exists in acd.OpenFrames when we look.
 	self:SecureHook(G_RLF.acd, "Open", "OnOptionsOpen")
 	self:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -248,28 +260,6 @@ function RLF:OnInitialize()
 
 	TestMode = self:GetModule(G_RLF.SupportModule.TestMode) --[[@as RLF_TestMode]]
 	G_RLF:LogSecureGlobals("OnInitialize end")
-end
-
---- Give the Addon Compartment entry its hover tooltip, except while Blizzard's gamepad interface is
---- on. Blizzard calls an entry's hover callback directly, from the menu's own gamepad navigation
---- (it fires when the entry is selected), so addon code running there taints that code and the game
---- blocks a protected call (SetPreferredGamepadInteractTarget). Clicks are not affected: Blizzard runs
---- those through securecallfunction. Everyone else keeps the tooltip. Re-checked when the gamepad
---- changes, because the menu reads these fields each time it opens.
-function RLF:UpdateCompartmentHover()
-	local dbIcon = G_RLF.DBIcon
-	local button = dbIcon and dbIcon.GetMinimapButton and dbIcon:GetMinimapButton(addonName)
-	local entry = button and button.compartmentData
-	if not entry then
-		return
-	end
-	-- Remember what LibDBIcon gave the entry, once, so the tooltip can come back.
-	self.compartmentHover = self.compartmentHover or { onEnter = entry.funcOnEnter, onLeave = entry.funcOnLeave }
-	if G_RLF.WoWAPI.Input.IsGamepadUIEnabled() then
-		entry.funcOnEnter, entry.funcOnLeave = nil, nil
-	else
-		entry.funcOnEnter, entry.funcOnLeave = self.compartmentHover.onEnter, self.compartmentHover.onLeave
-	end
 end
 
 function RLF:SlashCommand(msg, editBox)
@@ -308,7 +298,7 @@ function RLF:SlashCommand(msg, editBox)
 			local name = msg:match("^bisect (%S+)")
 			local bisect = G_RLF.db.global.bisect or {}
 			G_RLF.db.global.bisect = bisect
-			local known = { compartment = true, launcher = true, overrides = true }
+			local known = { launcher = true, overrides = true }
 			if name == "off" then
 				G_RLF.db.global.bisect = nil
 				local offMsg = "Bisect: all switches off. /reload to apply." -- nocheck
@@ -323,7 +313,7 @@ function RLF:SlashCommand(msg, editBox)
 					table.insert(off, key)
 				end
 				table.sort(off)
-				local listFmt = "Bisect: compartment launcher overrides off. Off now: %s" -- nocheck
+				local listFmt = "Bisect: launcher overrides off. Off now: %s" -- nocheck
 				G_RLF:Print(string.format(listFmt, #off > 0 and table.concat(off, ", ") or "none")) -- nocheck
 			end
 		elseif msg == "results" then

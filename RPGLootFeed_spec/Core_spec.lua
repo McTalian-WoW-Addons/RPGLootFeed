@@ -131,63 +131,66 @@ describe("Core module", function()
 			end)
 		end)
 
-		describe("UpdateCompartmentHover", function()
-			local entry, onEnter, onLeave, gamepadUi
-
-			before_each(function()
-				onEnter, onLeave = function() end, function() end
-				entry = { funcOnEnter = onEnter, funcOnLeave = onLeave }
-				gamepadUi = false
-				ns.DBIcon = {
-					GetMinimapButton = function()
-						return { compartmentData = entry }
-					end,
-				}
-				ns.WoWAPI = ns.WoWAPI or {}
-				ns.WoWAPI.Input = {
-					IsGamepadUIEnabled = function()
-						return gamepadUi
-					end,
-				}
-				RLF.compartmentHover = nil
-			end)
-
-			it("keeps the hover tooltip when Blizzard's gamepad interface is off", function()
-				RLF:UpdateCompartmentHover()
-				assert.equal(onEnter, entry.funcOnEnter)
-				assert.equal(onLeave, entry.funcOnLeave)
-			end)
-
-			it("drops the hover callbacks while the gamepad interface is on", function()
-				gamepadUi = true
-				RLF:UpdateCompartmentHover()
-				assert.is_nil(entry.funcOnEnter)
-				assert.is_nil(entry.funcOnLeave)
-			end)
-
-			it("brings the tooltip back when the gamepad interface goes away", function()
-				gamepadUi = true
-				RLF:UpdateCompartmentHover()
-				gamepadUi = false
-				RLF:UpdateCompartmentHover()
-				assert.equal(onEnter, entry.funcOnEnter)
-				assert.equal(onLeave, entry.funcOnLeave)
-			end)
-
-			it("does nothing when the entry is not in the compartment", function()
-				ns.DBIcon.GetMinimapButton = function()
-					return { compartmentData = nil }
+		describe("the Addon Compartment entry", function()
+			local function tocLines()
+				local lines = {}
+				for line in io.lines("RPGLootFeed/RPGLootFeed.toc") do
+					table.insert(lines, line)
 				end
-				assert.has_no.errors(function()
-					RLF:UpdateCompartmentHover()
-				end)
+				return lines
+			end
+
+			it("is declared in the TOC, so Blizzard builds it", function()
+				local found
+				for _, line in ipairs(tocLines()) do
+					found = found or line:match("^## AddonCompartmentFunc:%s*(%S+)")
+				end
+				assert.equal("RPGLootFeed_OnAddonCompartmentClick", found)
 			end)
 
-			it("does nothing when the minimap library cannot find the button", function()
-				ns.DBIcon.GetMinimapButton = function() end
-				assert.has_no.errors(function()
-					RLF:UpdateCompartmentHover()
-				end)
+			it("declares no hover callbacks, which would run addon code from the menu's gamepad navigation", function()
+				for _, line in ipairs(tocLines()) do
+					assert.is_nil(line:match("^## AddonCompartmentFuncOn"), line)
+				end
+			end)
+
+			it("has the global function the TOC names", function()
+				assert.equal("function", type(_G.RPGLootFeed_OnAddonCompartmentClick))
+			end)
+
+			it("opens the options on a left click and the launcher menu on a right click", function()
+				ns.LogDebug = function() end
+				local clicked = {}
+				ns.OpenOptions = function(_, button, owner)
+					table.insert(clicked, { button, owner })
+				end
+				_G.RPGLootFeed_OnAddonCompartmentClick("TestAddon", "LeftButton")
+				_G.RPGLootFeed_OnAddonCompartmentClick("TestAddon", "RightButton")
+				-- Only the button name is passed; the menu then opens beside the compartment's button.
+				assert.same({ { "LeftButton" }, { "RightButton" } }, clicked)
+			end)
+
+			it("is registered through LibDBIcon no longer, even for a saved showInCompartment", function()
+				local aceDb = LibStub("AceDB-3.0")
+				local realNew = aceDb.New
+				aceDb.New = function()
+					return { global = { minimap = { showInCompartment = true } } }
+				end
+				local registered = {}
+				ns.DBIcon = {
+					Register = function(_, _, _, db)
+						registered.db = db
+					end,
+					AddButtonToCompartment = function()
+						registered.compartment = true
+					end,
+					GetMinimapButton = function() end,
+				}
+				RLF:OnInitialize()
+				aceDb.New = realNew
+				assert.is_not_nil(registered.db)
+				assert.is_false(registered.db.showInCompartment)
+				assert.is_nil(registered.compartment)
 			end)
 		end)
 
@@ -263,7 +266,7 @@ describe("Core module", function()
 					local run1 = spy.new(function() end)
 					ns.migrations = { { run = run1 } }
 					-- Override AceDB mock to return a db with an existing version
-					local aceDb = libStubReturn["AceDB-3.0"]
+					local aceDb = LibStub("AceDB-3.0")
 					local origNew = aceDb.New
 					stub(aceDb, "New", function()
 						return { global = { migrationVersion = 1 } }
