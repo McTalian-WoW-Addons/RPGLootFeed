@@ -6,15 +6,18 @@ local describe = busted.describe
 local it = busted.it
 
 describe("ConfirmDialog", function()
-	local ConfirmDialog, created, realCreateFrame, realUIParent
+	local ConfirmDialog, created, textures, realCreateFrame, realUIParent
 
 	--- A frame that records what the dialog does to it. Any method the dialog calls that is not
 	--- listed here does nothing.
 	local function fakeFrame()
-		local f = { scripts = {}, shown = false, text = nil, propagate = nil }
+		local f = { scripts = {}, shown = false, text = nil, propagate = nil, points = {} }
 		setmetatable(f, {
-			__index = function()
-				return function() end
+			-- Methods are capitalised; any other missing key is a missing field, as on a real frame.
+			__index = function(_, key)
+				if type(key) == "string" and key:match("^%u") then
+					return function() end
+				end
 			end,
 		})
 		function f:SetScript(name, fn)
@@ -35,17 +38,49 @@ describe("ConfirmDialog", function()
 		function f:GetStringHeight()
 			return 30
 		end
+		function f:GetStringWidth()
+			return #(self.text or "") * 7
+		end
+		function f:GetFontString()
+			return self
+		end
+		function f:SetWidth(width)
+			self.width = width
+		end
+		function f:SetHeight(height)
+			self.height = height
+		end
+		function f:SetSize(width, height)
+			self.width, self.height = width, height
+		end
+		function f:ClearAllPoints()
+			self.points = {}
+		end
+		function f:SetPoint(...)
+			table.insert(self.points, { ... })
+		end
 		function f:SetPropagateKeyboardInput(value)
 			self.propagate = value
 		end
 		function f:CreateFontString()
-			return fakeFrame()
+			local fontString = fakeFrame()
+			self.fontStrings = self.fontStrings or {}
+			table.insert(self.fontStrings, fontString)
+			return fontString
+		end
+		function f:CreateTexture()
+			local texture = fakeFrame()
+			table.insert(textures, texture)
+			return texture
+		end
+		function f:SetColorTexture(r, g, b, a)
+			self.color = { r, g, b, a }
 		end
 		return f
 	end
 
 	before_each(function()
-		created = {}
+		created, textures = {}, {}
 		realCreateFrame, realUIParent = _G.CreateFrame, _G.UIParent
 		_G.UIParent = {}
 		_G.CreateFrame = function()
@@ -153,5 +188,55 @@ describe("ConfirmDialog", function()
 		cancel.scripts.OnClick()
 		accept.scripts.OnClick()
 		assert.same({ accepted = 1, cancelled = 0 }, calls)
+	end)
+
+	describe("layout", function()
+		it("fills the background with an opaque color, so the window behind does not show through", function()
+			show()
+			local fill = textures[1]
+			assert.is_not_nil(fill)
+			assert.equal(1, fill.color[4])
+		end)
+
+		it("keeps short labels at the minimum button width and the dialog at its base width", function()
+			local _, frame, accept, cancel = show()
+			assert.equal(120, accept.width)
+			assert.equal(120, cancel.width)
+			assert.equal(380, frame.width)
+		end)
+
+		it("widens a button for a long label, so the text stays inside it", function()
+			local _, _, accept = show({ acceptText = "Yes, Disable Interactions" })
+			-- The fake measures 7 pixels a character; the button needs the text plus padding.
+			assert.is_true(accept.width >= #"Yes, Disable Interactions" * 7 + 40)
+		end)
+
+		it("widens the dialog when two long buttons would not fit", function()
+			local _, frame, accept, cancel = show({
+				acceptText = "Yes, Disable Every Interaction With Rows",
+				cancelText = "No, Keep Interactions Exactly As They Are",
+			})
+			assert.is_true(frame.width >= accept.width + cancel.width + 12 + 40)
+		end)
+
+		it("puts the second button just right of the first, with a gap", function()
+			local _, _, accept, cancel = show({ acceptText = "Yes, Disable Interactions" })
+			local point = cancel.points[1]
+			assert.equal("LEFT", point[1])
+			assert.equal(accept, point[2])
+			assert.equal("RIGHT", point[3])
+			assert.equal(12, point[4])
+		end)
+
+		it("wraps the question inside the dialog's margins", function()
+			local _, frame = show()
+			local label = frame.fontStrings[1]
+			assert.equal(frame.width - 40, label.width)
+		end)
+
+		it("sizes the dialog's height from the wrapped text", function()
+			local _, frame = show()
+			assert.equal(30 + 56 + 20, frame.height)
+		end)
 	end)
 end)
