@@ -19,6 +19,7 @@
 - Confirm API signatures, events, and enums per flavor with `/wow-dev:wow-api`.
 - Run `presence` from the `wago-datamining` skill on a FileDataID before hardcoding it.
 - Guard non-universal assets and APIs with `G_RLF:IsRetail()` / `G_RLF:IsClassic()`.
+- Declare the Addon Compartment entry in the TOC (`## AddonCompartmentFunc`) with a click handler only. Never register it through LibDBIcon (`AddButtonToCompartment`) or add hover callbacks: Blizzard reads the addon-made table every time the compartment opens, and calls hover callbacks from its gamepad navigation.
 - Never use `StaticPopupDialogs`/`StaticPopup_Show`: an addon callback taints the popup hide path and the gamepad stops casting. Use `G_RLF.ConfirmDialog:Show`.
 
 ## Strings
