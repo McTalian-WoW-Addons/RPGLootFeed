@@ -287,13 +287,25 @@ function G_RLF:ExtractDynamicsFromPattern(localeString, segments)
 	return nil, nil
 end
 
+--- A menu entry's callback that first leaves a support log line, so the log shows which entry the
+--- player picked. The menu is a UIDropDownMenu, so the callback runs inside Blizzard's click path.
+---@param label string
+---@param fn function
+---@return function
+local function loggedMenuFunc(label, fn)
+	return function(...)
+		G_RLF:LogDebug("[UI] minimap menu item: " .. label)
+		return fn(...)
+	end
+end
+
 local menu = {
 	{ text = addonName, isTitle = true, notCheckable = true },
 	{
 		text = G_RLF.L["Clear rows"],
-		func = function()
+		func = loggedMenuFunc("Clear rows", function()
 			G_RLF.LootDisplay:HideLoot()
-		end,
+		end),
 		notCheckable = true,
 	},
 }
@@ -313,29 +325,29 @@ function G_RLF:OpenOptions(button)
 		if unseenNotifications > 0 then
 			table.insert(tmpMenu, {
 				text = string.format(G_RLF.L["View Notifications"], unseenNotifications),
-				func = function()
+				func = loggedMenuFunc("View Notifications", function()
 					local notifModule = G_RLF.RLF:GetModule(G_RLF.SupportModule.Notifications) --[[@as RLF_Notifications]]
 					if notifModule then
 						notifModule:ViewAllNotifications()
 					end
-				end,
+				end),
 				notCheckable = true,
 			})
 		end
 		if G_RLF.db.global.lootHistory.enabled then
 			table.insert(tmpMenu, {
 				text = G_RLF.L["Toggle Loot History"],
-				func = function()
+				func = loggedMenuFunc("Toggle Loot History", function()
 					G_RLF.HistoryService:ToggleHistoryFrame()
-				end,
+				end),
 				notCheckable = true,
 			})
 		end
 		table.insert(tmpMenu, {
 			text = G_RLF.L["Close"],
-			func = function()
+			func = loggedMenuFunc("Close", function()
 				CloseDropDownMenus()
-			end,
+			end),
 			notCheckable = true,
 		})
 		LibEasyMenu:EasyMenu(tmpMenu, menuFrame, "cursor", 0, 0, "MENU")
