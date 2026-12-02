@@ -6,6 +6,20 @@ local G_RLF = ns
 
 G_RLF.addonVersion = "@project-version@"
 
+--- Alpha-only switches for finding which part of the addon a problem depends on (/rlf bisect).
+--- They are read from the raw saved variables so files can ask while they load. Release builds
+--- never have a switch on.
+---@param name string compartment | launcher | popups | overrides
+---@return boolean
+function G_RLF.IsBisected(name)
+	local result = false
+	--@alpha@
+	local sv = _G.RPGLootFeedDB
+	result = (sv and sv.global and sv.global.bisect and sv.global.bisect[name]) and true or false
+	--@end-alpha@
+	return result
+end
+
 ---@class RPGLootFeed: AceAddon, AceConsole-3.0, AceEvent-3.0, AceHook-3.0, AceTimer-3.0
 ---@field public GetModule fun(self: RPGLootFeed, name: string): RLF_Module
 ---@field public NewModule fun(self: RPGLootFeed, name: string, ...: string): RLF_Module
@@ -145,8 +159,28 @@ function RLF:OnInitialize()
 	-- the client instead of trusting a version table: SetFont reports success,
 	-- and a rejected flag string returns false.
 	G_RLF.supportsSlug = G_RLF:ProbeSlugSupport()
-	G_RLF.DBIcon:Register(addonName, rlfLDB, G_RLF.db.global.minimap)
-	G_RLF.DBIcon:AddButtonToCompartment(addonName)
+	--@alpha@
+	do
+		local off = {}
+		for _, key in ipairs({ "compartment", "launcher", "popups", "overrides" }) do
+			if G_RLF.IsBisected(key) then
+				table.insert(off, key)
+			end
+		end
+		if #off > 0 then
+			G_RLF:LogDebug("[BISECT] switched off: " .. table.concat(off, ", "))
+		end
+	end
+	--@end-alpha@
+	if not G_RLF.IsBisected("launcher") then
+		if G_RLF.IsBisected("compartment") then
+			G_RLF.db.global.minimap.showInCompartment = false
+		end
+		G_RLF.DBIcon:Register(addonName, rlfLDB, G_RLF.db.global.minimap)
+		if not G_RLF.IsBisected("compartment") then
+			G_RLF.DBIcon:AddButtonToCompartment(addonName)
+		end
+	end
 	-- Post-hook so the options frame already exists in acd.OpenFrames when we look.
 	self:SecureHook(G_RLF.acd, "Open", "OnOptionsOpen")
 	self:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -198,6 +232,29 @@ function RLF:SlashCommand(msg, editBox)
 			-- Checks this build on this client with nobody playing, then reloads to save the results.
 			-- /rlf verify [all | list | noreload | <tag> ...]
 			TestMode:VerifyAll(msg:sub(7))
+		elseif msg == "bisect" or msg:match("^bisect ") then
+			-- Switch parts of the addon off for the next load, to find what a problem depends on.
+			local name = msg:match("^bisect (%S+)")
+			local bisect = G_RLF.db.global.bisect or {}
+			G_RLF.db.global.bisect = bisect
+			local known = { compartment = true, launcher = true, popups = true, overrides = true }
+			if name == "off" then
+				G_RLF.db.global.bisect = nil
+				local offMsg = "Bisect: all switches off. /reload to apply." -- nocheck
+				G_RLF:Print(offMsg)
+			elseif name and known[name] then
+				bisect[name] = not bisect[name] or nil
+				local switchFmt = "Bisect: %s is now %s. /reload to apply." -- nocheck
+				G_RLF:Print(string.format(switchFmt, name, bisect[name] and "OFF" or "on")) -- nocheck
+			else
+				local off = {}
+				for key in pairs(bisect) do
+					table.insert(off, key)
+				end
+				table.sort(off)
+				local listFmt = "Bisect: compartment launcher popups overrides off. Off now: %s" -- nocheck
+				G_RLF:Print(string.format(listFmt, #off > 0 and table.concat(off, ", ") or "none")) -- nocheck
+			end
 		elseif msg == "results" then
 			TestMode:ToggleResultsWindow()
 		elseif msg == "i" then

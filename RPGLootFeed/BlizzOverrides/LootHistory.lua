@@ -32,6 +32,9 @@ local function classicCVarAvailable()
 end
 
 function LootHistoryOverride:OnInitialize()
+	if G_RLF.IsBisected("overrides") then
+		return
+	end
 	self._autoShowSuppressed = false
 	self:RegisterEvent("PLAYER_ENTERING_WORLD", "ApplyAutoShowSetting")
 end

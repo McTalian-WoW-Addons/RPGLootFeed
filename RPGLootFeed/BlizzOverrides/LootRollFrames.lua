@@ -15,6 +15,9 @@ local LootRollFramesOverride = G_RLF.RLF:NewModule(G_RLF.BlizzModule.LootRollFra
 --- Blizzard still removes it on CANCEL_LOOT_ROLL through its own code path.
 
 function LootRollFramesOverride:OnInitialize()
+	if G_RLF.IsBisected("overrides") then
+		return
+	end
 	-- Mainline opens every roll (including queued ones) through
 	-- GroupLootContainer_OpenNewFrame; Classic flavors through
 	-- GroupLootFrame_OpenNewFrame.

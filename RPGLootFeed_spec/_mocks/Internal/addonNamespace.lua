@@ -57,6 +57,10 @@ addonNamespaceMocks.LoadSections = {
 function addonNamespaceMocks:unitLoadedAfter(loadSection)
 	---@class test_G_RLF: G_RLF
 	local ns = {}
+	-- Core.lua defines this; specs never run with a bisect switch off.
+	ns.IsBisected = function()
+		return false
+	end
 	if loadSection >= addonNamespaceMocks.LoadSections.Core then
 		ns.addonVersion = "v1.0.0"
 		ns.localeName = "RPGLootFeedLocale"
