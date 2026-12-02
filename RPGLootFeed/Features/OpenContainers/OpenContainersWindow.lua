@@ -39,19 +39,21 @@ local function afterChange()
 	G_RLF:NotifyChange(addonName)
 end
 
-StaticPopupDialogs["RLF_OPEN_CONTAINERS_RESTORE_DEFAULTS"] = {
-	text = G_RLF.L["RestoreDefaultsConfirm"],
-	button1 = G_RLF.L["Restore Defaults"],
-	button2 = CANCEL,
-	OnAccept = function()
-		module():Seed(true)
-		afterChange()
-	end,
-	timeout = 0,
-	whileDead = true,
-	hideOnEscape = true,
-	preferredIndex = 3,
-}
+if not G_RLF.IsBisected("popups") then
+	StaticPopupDialogs["RLF_OPEN_CONTAINERS_RESTORE_DEFAULTS"] = {
+		text = G_RLF.L["RestoreDefaultsConfirm"],
+		button1 = G_RLF.L["Restore Defaults"],
+		button2 = CANCEL,
+		OnAccept = function()
+			module():Seed(true)
+			afterChange()
+		end,
+		timeout = 0,
+		whileDead = true,
+		hideOnEscape = true,
+		preferredIndex = 3,
+	}
+end
 
 local function fillList(listKey)
 	local scroll = scrolls[listKey]

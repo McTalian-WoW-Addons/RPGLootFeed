@@ -9,6 +9,9 @@ local LootToastOverride =
 	G_RLF.RLF:NewModule(G_RLF.BlizzModule.LootToasts, "AceEvent-3.0", "AceHook-3.0", "AceTimer-3.0")
 
 function LootToastOverride:OnInitialize()
+	if G_RLF.IsBisected("overrides") then
+		return
+	end
 	self:RegisterEvent("PLAYER_ENTERING_WORLD", "LootToastHook")
 end
 

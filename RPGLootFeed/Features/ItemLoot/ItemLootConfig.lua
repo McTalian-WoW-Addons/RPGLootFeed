@@ -31,7 +31,7 @@ local function ahPriceModeLabel(mode)
 end
 
 local function registerAHConfirmDialog()
-	if not StaticPopupDialogs or StaticPopupDialogs[AH_CONFIRM_DIALOG] then
+	if G_RLF.IsBisected("popups") or not StaticPopupDialogs or StaticPopupDialogs[AH_CONFIRM_DIALOG] then
 		return
 	end
 	StaticPopupDialogs[AH_CONFIRM_DIALOG] = {
@@ -55,7 +55,7 @@ local function registerAHConfirmDialog()
 end
 
 local function registerPricesConfirmDialog()
-	if not StaticPopupDialogs or StaticPopupDialogs[PRICES_CONFIRM_DIALOG] then
+	if G_RLF.IsBisected("popups") or not StaticPopupDialogs or StaticPopupDialogs[PRICES_CONFIRM_DIALOG] then
 		return
 	end
 	StaticPopupDialogs[PRICES_CONFIRM_DIALOG] = {

@@ -3,6 +3,7 @@ local assert = require("luassert")
 local match = require("luassert.match")
 local busted = require("busted")
 local before_each = busted.before_each
+local after_each = busted.after_each
 local describe = busted.describe
 local it = busted.it
 local setup = busted.setup
@@ -42,6 +43,34 @@ describe("Core module", function()
 				ReleaseMoneyLootMute = function() end,
 			}
 			RLF = assert(loadfile("RPGLootFeed/Core.lua"))("TestAddon", ns)
+		end)
+
+		describe("IsBisected", function()
+			local realDb
+
+			before_each(function()
+				realDb = _G.RPGLootFeedDB
+			end)
+
+			after_each(function()
+				_G.RPGLootFeedDB = realDb
+			end)
+
+			it("is off when there are no saved variables yet", function()
+				_G.RPGLootFeedDB = nil
+				assert.is_false(ns.IsBisected("popups"))
+			end)
+
+			it("is off when nothing was switched off", function()
+				_G.RPGLootFeedDB = { global = {} }
+				assert.is_false(ns.IsBisected("popups"))
+			end)
+
+			it("is on only for the switch that was set", function()
+				_G.RPGLootFeedDB = { global = { bisect = { popups = true } } }
+				assert.is_true(ns.IsBisected("popups"))
+				assert.is_false(ns.IsBisected("compartment"))
+			end)
 		end)
 
 		describe("addon initialization", function()
