@@ -912,6 +912,17 @@ G_RLF.WoWAPI.Input = {
 		return "TAINTED by " .. tostring(taintedBy)
 	end,
 
+	--- The global's current value as text. For a function that is its address, which changes when
+	--- something replaces it, so two snapshots show whether it was swapped in between.
+	---@param name string
+	---@return string
+	DescribeGlobalValue = function(name)
+		local ok, text = pcall(function()
+			return tostring(_G[name])
+		end)
+		return ok and text or "unknown"
+	end,
+
 	--- How many frame names are in Blizzard's UISpecialFrames (Escape closes those windows).
 	---@return number
 	CountSpecialFrames = function()

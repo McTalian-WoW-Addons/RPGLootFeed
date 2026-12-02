@@ -63,6 +63,27 @@ describe("WoWAPI.Input security adapters", function()
 		end)
 	end)
 
+	describe("DescribeGlobalValue", function()
+		it("gives a function's address, so a swapped function shows as a different value", function()
+			_G.RLFTestGlobal = function() end
+			local before = api.DescribeGlobalValue("RLFTestGlobal")
+			assert.is_truthy(before:match("^function"))
+			_G.RLFTestGlobal = function() end
+			assert.not_equal(before, api.DescribeGlobalValue("RLFTestGlobal"))
+			_G.RLFTestGlobal = nil
+		end)
+
+		it("gives the same text while nothing changes it", function()
+			_G.RLFTestGlobal = function() end
+			assert.equal(api.DescribeGlobalValue("RLFTestGlobal"), api.DescribeGlobalValue("RLFTestGlobal"))
+			_G.RLFTestGlobal = nil
+		end)
+
+		it("says nil for a global that does not exist", function()
+			assert.equal("nil", api.DescribeGlobalValue("RLFNoSuchGlobal"))
+		end)
+	end)
+
 	describe("CountSpecialFrames", function()
 		it("counts the frame names in UISpecialFrames", function()
 			_G.UISpecialFrames = { "A", "B", "C" }
