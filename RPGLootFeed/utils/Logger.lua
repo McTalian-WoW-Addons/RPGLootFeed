@@ -73,6 +73,13 @@ end
 --- Rebuild displayed log text.  Overridden by LoggerUI when the frame exists.
 function Logger:UpdateContent() end
 
+--- Ask for a rebuild soon, for a log entry that arrived while the window is open. Several in a short
+--- time make one rebuild.  Overridden by LoggerUI.
+function Logger:QueueUpdate() end
+
+--- Show only the newest page of entries again, as when the window opens.  Overridden by LoggerUI.
+function Logger:ResetDisplayLimit() end
+
 --- Create the logger frame.  Overridden by LoggerUI to build AceGUI widgets.
 function Logger:InitializeFrame() end
 
@@ -125,7 +132,7 @@ function Logger:addLogEntry(level, message, source, type, id, content, amount, i
 	end
 	--@end-non-alpha@]===]
 	if self.frame and self.frame:IsShown() then
-		self:UpdateContent()
+		self:QueueUpdate()
 	end
 end
 
@@ -158,6 +165,7 @@ end
 
 function Logger:ClearLog()
 	logger = {}
+	self:ResetDisplayLimit()
 	if self.UpdateContent then
 		self:UpdateContent()
 	end
@@ -167,6 +175,7 @@ function Logger:Show()
 	if self.frame and self.frame:IsShown() then
 		self:Hide()
 	else
+		self:ResetDisplayLimit()
 		self:UpdateContent()
 		RunNextFrame(function()
 			if self.frame then

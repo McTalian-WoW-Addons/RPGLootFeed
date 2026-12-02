@@ -2,6 +2,7 @@ local nsMocks = require("RPGLootFeed_spec._mocks.Internal.addonNamespace")
 local assert = require("luassert")
 local busted = require("busted")
 local before_each = busted.before_each
+local after_each = busted.after_each
 local describe = busted.describe
 local it = busted.it
 
@@ -37,6 +38,19 @@ describe("LoggerUI module", function()
 				SetText = function(self, text)
 					self.text = text
 				end,
+				SetLabel = function(self, label)
+					self.label = label
+				end,
+			},
+			filterBar = {
+				moreButton = {
+					SetText = function(self, text)
+						self.text = text
+					end,
+					SetDisabled = function(self, disabled)
+						self.disabled = disabled
+					end,
+				},
 			},
 		}
 
@@ -140,6 +154,167 @@ describe("LoggerUI module", function()
 			assert.is_nil(shown.text:find("|c", 1, true))
 			assert.equal(ns.L["Copy Log"], shown.title)
 			assert.equal(ns.L["CopyLogInstructions"], shown.instructions)
+		end)
+	end)
+
+	describe("paging a long log", function()
+		local function addEntries(count)
+			for n = 1, count do
+				Logger:addLogEntry("INFO", "entry " .. n, "TestAddon", ns.FeatureModule.ItemLoot)
+			end
+		end
+
+		local function lineCount(text)
+			local _, lines = text:gsub("\n", "")
+			return lines
+		end
+
+		local realTimer
+
+		before_each(function()
+			Logger.frame.Show = function() end
+			Logger:ResetDisplayLimit()
+			-- The game holds live rebuilds back with a timer; here they never fire, so adding
+			-- hundreds of entries does not rebuild after each one.
+			realTimer = _G.C_Timer
+			_G.C_Timer = { After = function() end }
+			Logger.updateQueued = false
+		end)
+
+		after_each(function()
+			_G.C_Timer = realTimer
+		end)
+
+		it("shows only the newest page of entries and counts the older ones", function()
+			addEntries(1200)
+			Logger:UpdateContent()
+			assert.equal(500, lineCount(Logger.frame.contentBox.text))
+			assert.equal(500, Logger.shownCount)
+			assert.equal(700, Logger.hiddenCount)
+		end)
+
+		it("shows the newest entry first and leaves the oldest ones out", function()
+			addEntries(1200)
+			Logger:UpdateContent()
+			local text = Logger.frame.contentBox.text
+			assert.is_true(text:find("entry 1200", 1, true) < text:find("entry 1199", 1, true))
+			assert.is_nil(text:find("entry 700 ", 1, true) or text:find("entry 100\n", 1, true))
+			assert.is_true(text:find("entry 701", 1, true) ~= nil)
+		end)
+
+		it("only formats the page it shows, not the whole log", function()
+			addEntries(1200)
+			local formatted = 0
+			local real = Logger.FormatLogEntry
+			Logger.FormatLogEntry = function(...)
+				formatted = formatted + 1
+				return real(...)
+			end
+			Logger:UpdateContent()
+			Logger.FormatLogEntry = real
+			assert.equal(500, formatted)
+		end)
+
+		it("says how many entries are showing in the box's label", function()
+			addEntries(1200)
+			Logger:UpdateContent()
+			assert.equal(string.format(ns.L["LogsShowing"], 500, 1200), Logger.frame.contentBox.label)
+		end)
+
+		it("shows a short log in full, with Show More turned off", function()
+			addEntries(30)
+			Logger:UpdateContent()
+			assert.equal(0, Logger.hiddenCount)
+			assert.is_true(Logger.frame.filterBar.moreButton.disabled)
+		end)
+
+		it("offers Show More, with the count of older entries, when some are left out", function()
+			addEntries(1200)
+			Logger:UpdateContent()
+			local more = Logger.frame.filterBar.moreButton
+			assert.is_false(more.disabled)
+			assert.equal(string.format(ns.L["ShowMoreLogs"], 700), more.text)
+		end)
+
+		it("copies what the window shows, which is the page", function()
+			addEntries(1200)
+			Logger:UpdateContent()
+			assert.equal(500, lineCount(Logger.lastText))
+		end)
+
+		it("goes back to the newest page when a preset filter is chosen", function()
+			addEntries(1200)
+			Logger:UpdateContent()
+			Logger:ShowFiltered({ [ns.FeatureModule.ItemLoot] = true })
+			assert.equal(500, Logger.shownCount)
+		end)
+
+		it("goes back to the newest page when the window is opened again", function()
+			addEntries(1200)
+			Logger:UpdateContent()
+			Logger.frame.IsShown = function()
+				return false
+			end
+			Logger:Show()
+			assert.equal(500, Logger.shownCount)
+		end)
+
+		it("counts only entries that pass the filter as older entries", function()
+			addEntries(600)
+			for n = 1, 600 do
+				Logger:addLogEntry("INFO", "other " .. n, "TestAddon", ns.FeatureModule.Currency)
+			end
+			Logger:ShowFiltered({ [ns.FeatureModule.ItemLoot] = true })
+			assert.equal(100, Logger.hiddenCount)
+		end)
+	end)
+
+	describe("live updates while the window is open", function()
+		local realTimer, timers
+
+		before_each(function()
+			timers = {}
+			realTimer = _G.C_Timer
+			_G.C_Timer = {
+				After = function(seconds, fn)
+					table.insert(timers, { seconds = seconds, fn = fn })
+				end,
+			}
+			Logger.updateQueued = false
+		end)
+
+		after_each(function()
+			_G.C_Timer = realTimer
+		end)
+
+		it("makes one rebuild for a burst of new entries", function()
+			local rebuilds = 0
+			local real = Logger.UpdateContent
+			Logger.UpdateContent = function(self)
+				rebuilds = rebuilds + 1
+				return real(self)
+			end
+			for n = 1, 50 do
+				Logger:addLogEntry("INFO", "burst " .. n, "TestAddon", ns.FeatureModule.ItemLoot)
+			end
+			assert.equal(0, rebuilds)
+			assert.equal(1, #timers)
+			timers[1].fn()
+			Logger.UpdateContent = real
+			assert.equal(1, rebuilds)
+			assert.is_true(Logger.frame.contentBox.text:find("burst 50", 1, true) ~= nil)
+		end)
+
+		it("holds the rebuild back a short while", function()
+			Logger:addLogEntry("INFO", "x", "TestAddon", ns.FeatureModule.ItemLoot)
+			assert.equal(0.5, timers[1].seconds)
+		end)
+
+		it("can queue again once the rebuild has run", function()
+			Logger:addLogEntry("INFO", "a", "TestAddon", ns.FeatureModule.ItemLoot)
+			timers[1].fn()
+			Logger:addLogEntry("INFO", "b", "TestAddon", ns.FeatureModule.ItemLoot)
+			assert.equal(2, #timers)
 		end)
 	end)
 end)

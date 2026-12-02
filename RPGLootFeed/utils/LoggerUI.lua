@@ -43,20 +43,35 @@ for _, key in ipairs({
 	end
 end
 
+-- ── Paging ───────────────────────────────────────────────────────────────────
+
+--- The window shows the newest entries first, a page at a time. An alpha build keeps every entry,
+--- and release builds up to 5000, so building and setting all of it at once froze the game.
+--- Show More adds a page.
+local PAGE_SIZE = 500
+local displayLimit = PAGE_SIZE
+
+--- Live updates while the window is open are held back this long, so a burst of entries makes one
+--- rebuild instead of one each.
+local LIVE_UPDATE_SECONDS = 0.5
+
 -- ── Filter callbacks ─────────────────────────────────────────────────────────
 
 local function OnEventSourceChange(_, _, k, v)
 	eventSource[k] = v
+	displayLimit = PAGE_SIZE
 	Logger:UpdateContent()
 end
 
 local function OnEventLevelChange(_, _, k, v)
 	eventLevel[k] = v
+	displayLimit = PAGE_SIZE
 	Logger:UpdateContent()
 end
 
 local function OnEventTypeChange(_, _, k, v)
 	eventType[k] = v
+	displayLimit = PAGE_SIZE
 	Logger:UpdateContent()
 end
 
@@ -65,29 +80,82 @@ local function OnClearLog()
 	Logger:UpdateContent()
 end
 
+local function OnShowMore()
+	displayLimit = displayLimit + PAGE_SIZE
+	Logger:UpdateContent()
+end
+
 -- ── Content rebuild ──────────────────────────────────────────────────────────
 
+--- Does the filter let this entry through?
+---@param logEntry LogEntry
+---@return boolean
+local function passesFilter(logEntry)
+	return eventSource[logEntry.source]
+			and eventLevel[logEntry.level]
+			and (eventType[logEntry.type] or logEntry.type == "General")
+			and true
+		or false
+end
+
+--- Show the newest page of entries that pass the filter, newest first. Only those are formatted, so
+--- a long log costs a page of work, not all of it.
 function Logger:UpdateContent()
-	local text = ""
-	local function addText(logEntry)
-		text = self:FormatLogEntry(logEntry) .. text
-	end
-	for i, logEntry in ipairs(self:getLogger() or {}) do
-		if eventSource[logEntry.source] then
-			if eventLevel[logEntry.level] then
-				if eventType[logEntry.type] or logEntry.type == "General" then
-					addText(logEntry)
-				end
+	local entries = self:getLogger() or {}
+	local lines, shown, hidden = {}, 0, 0
+	for i = #entries, 1, -1 do
+		local logEntry = entries[i]
+		if passesFilter(logEntry) then
+			if shown < displayLimit then
+				shown = shown + 1
+				lines[shown] = self:FormatLogEntry(logEntry)
+			else
+				hidden = hidden + 1
 			end
 		end
 	end
+	local text = table.concat(lines)
 	--- What the window shows now, kept for the copy button.
 	self.lastText = text
+	self.shownCount, self.hiddenCount = shown, hidden
 	RunNextFrame(function()
-		if self.frame and self.frame.contentBox then
-			self.frame.contentBox:SetText(text)
+		local frame = self.frame
+		if not frame then
+			return
+		end
+		if frame.contentBox then
+			frame.contentBox:SetLabel(string.format(G_RLF.L["LogsShowing"], shown, shown + hidden))
+			frame.contentBox:SetText(text)
+		end
+		local moreButton = frame.filterBar and frame.filterBar.moreButton
+		if moreButton then
+			moreButton:SetText(string.format(G_RLF.L["ShowMoreLogs"], hidden))
+			moreButton:SetDisabled(hidden == 0)
 		end
 	end)
+end
+
+--- Rebuild soon, for an entry that arrived while the window is open. Entries that arrive within a
+--- short time share one rebuild.
+function Logger:QueueUpdate()
+	if self.updateQueued then
+		return
+	end
+	self.updateQueued = true
+	local function run()
+		self.updateQueued = false
+		self:UpdateContent()
+	end
+	if C_Timer and C_Timer.After then
+		C_Timer.After(LIVE_UPDATE_SECONDS, run)
+	else
+		RunNextFrame(run)
+	end
+end
+
+--- Back to the newest page, as when the window opens or the filter changes.
+function Logger:ResetDisplayLimit()
+	displayLimit = PAGE_SIZE
 end
 
 --- Make the filter dropdowns show the filter state, for after a preset changed it.
@@ -122,6 +190,7 @@ function Logger:ShowFiltered(feeds)
 	for key in pairs(eventType) do
 		eventType[key] = (feeds == nil or feeds[key]) and true or false
 	end
+	displayLimit = PAGE_SIZE
 	syncFilterWidgets()
 	self:UpdateContent()
 	RunNextFrame(function()
@@ -211,6 +280,16 @@ function createFilterBarComponents()
 		RunNextFrame(function()
 			fB.clearButton:SetText("Clear Current Log")
 			fB.clearButton:SetCallback("OnClick", OnClearLog)
+		end)
+	end
+
+	if not fB.moreButton then
+		fB.moreButton = gui:Create("Button")
+		fB:AddChild(fB.moreButton)
+		RunNextFrame(function()
+			fB.moreButton:SetText(string.format(G_RLF.L["ShowMoreLogs"], Logger.hiddenCount or 0))
+			fB.moreButton:SetDisabled((Logger.hiddenCount or 0) == 0)
+			fB.moreButton:SetCallback("OnClick", OnShowMore)
 		end)
 	end
 
