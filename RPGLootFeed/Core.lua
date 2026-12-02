@@ -102,6 +102,7 @@ function RLF:OnInitialize()
 		type = "launcher",
 		icon = "Interface\\AddOns\\RPGLootFeed\\Icons\\logo.blp",
 		OnClick = function(og_frame, button)
+			G_RLF:LogDebug("[UI] launcher click: " .. tostring(button))
 			G_RLF:OpenOptions(button)
 		end,
 		OnTooltipShow = function(tooltip)
