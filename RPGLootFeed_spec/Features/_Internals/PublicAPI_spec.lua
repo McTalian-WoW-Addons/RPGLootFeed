@@ -80,6 +80,7 @@ describe("PublicAPI", function()
 		assert.are.equal(API, ns.PublicAPI)
 		assert.is_nil(API.Publish)
 		assert.is_nil(API.SetCoreConsumer)
+		assert.is_nil(API.SetSubscribersChangedHandler)
 		assert.is_nil(_G.RPGLootFeedAPI)
 	end)
 
@@ -247,23 +248,118 @@ describe("PublicAPI", function()
 			assert.is_true(API.HasSubscribers("Currency"))
 		end)
 
-		it("is false again once the last subscriber leaves", function()
+		it("stays true until the last subscriber of a type leaves", function()
 			API.RegisterCallback("a", "Money", function() end)
-			API.UnregisterCallback("a", "Money")
+			API.RegisterCallback("b", "Money", function() end)
 
+			API.UnregisterCallback("a", "Money")
+			assert.is_true(API.HasSubscribers("Money"))
+
+			API.UnregisterCallback("b", "Money")
 			assert.is_false(API.HasSubscribers("Money"))
 		end)
 
-		it("counts a registration made during a dispatch", function()
-			local during
+		it("is false for every type once the ALL_TYPES subscriber leaves", function()
+			API.RegisterCallback("a", API.ALL_TYPES, function() end)
+			API.UnregisterAllCallbacks("a")
+
+			assert.is_false(API.HasSubscribers("Money"))
+			assert.is_false(API.HasSubscribers("Currency"))
+		end)
+
+		it("counts a registration made during a dispatch once it ends", function()
 			API.RegisterCallback("a", "Money", function()
 				API.RegisterCallback("b", "Currency", function() end)
-				during = API.HasSubscribers("Currency")
 			end)
 
 			PublicStream:Publish(moneyEvent())
 
-			assert.is_true(during)
+			assert.is_true(API.HasSubscribers("Currency"))
+		end)
+	end)
+
+	describe("subscribers-changed handler", function()
+		local changes
+
+		before_each(function()
+			changes = {}
+			PublicStream:SetSubscribersChangedHandler(function(eventType, inUse)
+				table.insert(changes, { eventType, inUse })
+			end)
+		end)
+
+		it("fires on a type's first subscriber and not on later ones", function()
+			API.RegisterCallback("a", "Money", function() end)
+			API.RegisterCallback("b", "Money", function() end)
+			API.RegisterCallback("a", "Money", function() end)
+
+			assert.are.same({ { "Money", true } }, changes)
+		end)
+
+		it("fires when the last subscriber leaves", function()
+			API.RegisterCallback("a", "Money", function() end)
+			API.RegisterCallback("b", "Money", function() end)
+			API.UnregisterCallback("a", "Money")
+			API.UnregisterCallback("b", "Money")
+			API.UnregisterCallback("b", "Money")
+
+			assert.are.same({ { "Money", true }, { "Money", false } }, changes)
+		end)
+
+		it("reports ALL_TYPES under its own name", function()
+			API.RegisterCallback("a", API.ALL_TYPES, function() end)
+			API.UnregisterAllCallbacks("a")
+
+			assert.are.same({ { "*", true }, { "*", false } }, changes)
+		end)
+
+		it("fires for a registration made during a dispatch", function()
+			API.RegisterCallback("a", "Money", function()
+				API.RegisterCallback("b", "Currency", function() end)
+			end)
+
+			PublicStream:Publish(moneyEvent())
+
+			assert.are.same({ { "Money", true }, { "Currency", true } }, changes)
+		end)
+
+		it("sees the new state from HasSubscribers", function()
+			local seen = {}
+			PublicStream:SetSubscribersChangedHandler(function(eventType)
+				table.insert(seen, API.HasSubscribers(eventType))
+			end)
+
+			API.RegisterCallback("a", "Money", function() end)
+			API.UnregisterCallback("a", "Money")
+
+			assert.are.same({ true, false }, seen)
+		end)
+
+		it("does not break subscribing when it errors", function()
+			PublicStream:SetSubscribersChangedHandler(function()
+				error("boom")
+			end)
+
+			assert.has_no.errors(function()
+				API.RegisterCallback("a", "Money", function() end)
+			end)
+
+			assert.is_true(API.HasSubscribers("Money"))
+			assert.are.equal(1, #errors)
+		end)
+
+		it("ignores Core's consumer", function()
+			PublicStream:SetCoreConsumer(function() end)
+
+			assert.are.same({}, changes)
+		end)
+
+		it("can be cleared", function()
+			PublicStream:SetSubscribersChangedHandler(nil)
+
+			API.RegisterCallback("a", "Money", function() end)
+
+			assert.are.same({}, changes)
 		end)
 	end)
 

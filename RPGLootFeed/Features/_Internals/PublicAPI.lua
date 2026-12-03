@@ -45,13 +45,32 @@ local callbacks = CallbackHandler:New(PublicAPI)
 --- the surface above.
 ---@class RLF_PublicStream
 ---@field _coreConsumer? fun(event: RLF_PublicLootEvent)
+---@field _subscribersChangedHandler? fun(eventType: string, inUse: boolean)
 local PublicStream = {
 	_publicApiAdapter = G_RLF.WoWAPI.PublicAPI,
 }
 
-local function hasHandlers(registrations, eventType)
-	local handlers = registrations and rawget(registrations, eventType)
-	return handlers ~= nil and next(handlers) ~= nil
+--- Subscription names, event types and ALL_TYPES, that have a public subscriber.
+---@type table<string, boolean>
+local namesInUse = {}
+
+local function setInUse(eventType, inUse)
+	namesInUse[eventType] = inUse or nil
+	local handler = PublicStream._subscribersChangedHandler
+	if handler then
+		-- Isolated: an error here must not reach whoever is subscribing.
+		securecallfunction(handler, eventType, inUse)
+	end
+end
+
+-- CallbackHandler calls these on a name's first registration and last
+-- unregistration. A registration made during a dispatch counts once it ends.
+callbacks.OnUsed = function(_, _, eventType)
+	setInUse(eventType, true)
+end
+
+callbacks.OnUnused = function(_, _, eventType)
+	setInUse(eventType, false)
 end
 
 --- Would any public subscriber receive an event of this type? Core's own
@@ -59,11 +78,7 @@ end
 ---@param eventType string
 ---@return boolean
 function PublicAPI.HasSubscribers(eventType)
-	-- insertQueue holds registrations made while an event is being dispatched.
-	return hasHandlers(callbacks.events, eventType)
-		or hasHandlers(callbacks.events, ALL_TYPES)
-		or hasHandlers(callbacks.insertQueue, eventType)
-		or hasHandlers(callbacks.insertQueue, ALL_TYPES)
+	return namesInUse[eventType] == true or namesInUse[ALL_TYPES] == true
 end
 
 --- The event types that exist on this client, whether or not the player has
@@ -152,6 +167,15 @@ end
 ---@param consumer? fun(event: RLF_PublicLootEvent)
 function PublicStream:SetCoreConsumer(consumer)
 	self._coreConsumer = consumer
+end
+
+--- Be told when a subscription name gains its first public subscriber or loses
+--- its last. The name is an event type or ALL_TYPES, which covers every type.
+--- Only changes are reported; HasSubscribers() answers for the current state.
+--- There is one slot; nil clears it.
+---@param handler? fun(eventType: string, inUse: boolean)
+function PublicStream:SetSubscribersChangedHandler(handler)
+	self._subscribersChangedHandler = handler
 end
 
 --- Send an event to Core, then to subscribers, synchronously. Modifies the table

@@ -460,9 +460,12 @@ yet, and it is **not a global**: #713 publishes `G_RLF.PublicAPI` as
 | `G_RLF.PublicAPI.GetAvailableTypes()`               | future public  | Types that exist on the running flavor                 |
 | `G_RLF.PublicStream:Publish(event)`                 | Core only      | Stamps, guards, validates and dispatches one event     |
 | `G_RLF.PublicStream:SetCoreConsumer(fn)`            | Core only      | Core's one consumer, called before any subscriber      |
+| `G_RLF.PublicStream:SetSubscribersChangedHandler(fn)` | Core only | `(type, inUse)` on a first subscriber or last unsubscribe |
 
 - The event type is `RLF_PublicLootEvent` (`_global_types.lua`); its design is in
   [public-api-payload-audit.md](./public-api-payload-audit.md).
+- Subscriber state comes from CallbackHandler's `OnUsed` / `OnUnused`; its
+  registry storage is private and not read.
 - Dispatch is **synchronous**, unlike `G_RLF:SendMessage`, which defers a frame:
   Core's consumer, then the type's subscribers, then `ALL_TYPES` subscribers.
   Order within a group is undefined.

@@ -1,67 +1,78 @@
 --- Stand-in for CallbackHandler-1.0 (minor 8), which is a packager external and
---- so absent from the source tree. Mirrors the parts the specs rely on: one
---- handler per (event, owner), the events/insertQueue registry fields, deferred
---- registration during a dispatch, and dispatch through securecallfunction.
-local function autoTable()
-	return setmetatable({}, {
-		__index = function(t, k)
-			t[k] = {}
-			return t[k]
-		end,
-	})
-end
-
+--- so absent from the source tree. Mirrors the documented behavior the specs rely
+--- on: one handler per (event, owner), deferred registration during a dispatch,
+--- dispatch through securecallfunction, and registry.OnUsed / registry.OnUnused
+--- on an event's first registration and last unregistration. The registry's
+--- storage is private here, so code under test cannot depend on it.
 local CallbackHandler = {}
 
 function CallbackHandler.New(_, target)
-	local events = autoTable()
-	local registry = { recurse = 0, events = events }
+	local events, queued = {}, {}
+	local depth = 0
+	local registry = {}
+
+	local function add(eventName, owner, fn)
+		events[eventName] = events[eventName] or {}
+		local first = not next(events[eventName])
+		events[eventName][owner] = fn
+		if first and registry.OnUsed then
+			registry.OnUsed(registry, target, eventName)
+		end
+	end
+
+	local function remove(eventName, owner)
+		if queued[eventName] then
+			queued[eventName][owner] = nil
+		end
+		local handlers = events[eventName]
+		if handlers and handlers[owner] then
+			handlers[owner] = nil
+			if not next(handlers) and registry.OnUnused then
+				registry.OnUnused(registry, target, eventName)
+			end
+		end
+	end
 
 	function registry:Fire(eventName, ...)
-		if not rawget(events, eventName) or not next(events[eventName]) then
+		if not events[eventName] or not next(events[eventName]) then
 			return
 		end
-		local oldRecurse = self.recurse
-		self.recurse = oldRecurse + 1
+		depth = depth + 1
 		for _, handler in pairs(events[eventName]) do
 			securecallfunction(handler, eventName, ...)
 		end
-		self.recurse = oldRecurse
-		if self.insertQueue and oldRecurse == 0 then
-			for event, handlers in pairs(self.insertQueue) do
-				for owner, handler in pairs(handlers) do
-					events[event][owner] = handler
+		depth = depth - 1
+		if depth == 0 then
+			local pending = queued
+			queued = {}
+			for event, handlers in pairs(pending) do
+				for owner, fn in pairs(handlers) do
+					add(event, owner, fn)
 				end
 			end
-			self.insertQueue = nil
 		end
 	end
 
 	target.RegisterCallback = function(owner, eventName, fn)
 		assert(type(fn) == "function", "RegisterCallback: function expected")
-		if rawget(events, eventName) and events[eventName][owner] or registry.recurse < 1 then
-			events[eventName][owner] = fn
+		if depth > 0 and not (events[eventName] and events[eventName][owner]) then
+			queued[eventName] = queued[eventName] or {}
+			queued[eventName][owner] = fn
 		else
-			registry.insertQueue = registry.insertQueue or autoTable()
-			registry.insertQueue[eventName][owner] = fn
+			add(eventName, owner, fn)
 		end
 	end
 
 	target.UnregisterCallback = function(owner, eventName)
-		if rawget(events, eventName) then
-			events[eventName][owner] = nil
-		end
-		if registry.insertQueue and rawget(registry.insertQueue, eventName) then
-			registry.insertQueue[eventName][owner] = nil
-		end
+		remove(eventName, owner)
 	end
 
 	target.UnregisterAllCallbacks = function(owner)
-		for _, handlers in pairs(events) do
-			handlers[owner] = nil
+		for eventName in pairs(queued) do
+			queued[eventName][owner] = nil
 		end
-		for _, handlers in pairs(registry.insertQueue or {}) do
-			handlers[owner] = nil
+		for eventName in pairs(events) do
+			remove(eventName, owner)
 		end
 	end
 
