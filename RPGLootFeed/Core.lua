@@ -254,6 +254,9 @@ function RLF:OnInitialize()
 	-- Post-hook so the options frame already exists in acd.OpenFrames when we look.
 	self:SecureHook(G_RLF.acd, "Open", "OnOptionsOpen")
 	self:RegisterEvent("PLAYER_ENTERING_WORLD")
+	--@alpha@
+	self:RegisterEvent("UI_INFO_MESSAGE", "LogInfoMessage")
+	--@end-alpha@
 	self:RegisterChatCommand("rlf", "SlashCommand")
 	self:RegisterChatCommand("RLF", "SlashCommand")
 	self:RegisterChatCommand("rpglootfeed", "SlashCommand")
@@ -446,6 +449,18 @@ function RLF:LogOptionsInputState()
 	end)
 	--@end-alpha@
 end
+
+--@alpha@
+--- Alpha-only research for showing quest objective updates in the feed: the top-middle text is
+--- Blizzard's UIErrorsFrame showing UI_INFO_MESSAGE, so log what that event carries to learn which
+--- message types are quest objectives. Nothing here touches Blizzard's frame.
+---@param _ string
+---@param messageType any
+---@param message any
+function RLF:LogInfoMessage(_, messageType, message)
+	G_RLF:LogDebug(string.format("[QOBJ] type=%s message=%s", tostring(messageType), tostring(message)))
+end
+--@end-alpha@
 
 function RLF:OnOptionsOpen(...)
 	local _, name, container, path = ...

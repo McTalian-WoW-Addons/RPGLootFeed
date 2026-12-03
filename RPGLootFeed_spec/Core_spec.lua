@@ -45,6 +45,24 @@ describe("Core module", function()
 			RLF = assert(loadfile("RPGLootFeed/Core.lua"))("TestAddon", ns)
 		end)
 
+		describe("LogInfoMessage (alpha quest objective research)", function()
+			it("logs the type and text of an info message", function()
+				local logged = {}
+				ns.LogDebug = function(_, message)
+					table.insert(logged, message)
+				end
+				RLF:LogInfoMessage("UI_INFO_MESSAGE", 306, "Boar Meat: 3/8")
+				assert.same({ "[QOBJ] type=306 message=Boar Meat: 3/8" }, logged)
+			end)
+
+			it("copes with a missing type or text", function()
+				ns.LogDebug = function() end
+				assert.has_no.errors(function()
+					RLF:LogInfoMessage("UI_INFO_MESSAGE")
+				end)
+			end)
+		end)
+
 		describe("LogSecureGlobals (alpha taint snapshot)", function()
 			local logged
 

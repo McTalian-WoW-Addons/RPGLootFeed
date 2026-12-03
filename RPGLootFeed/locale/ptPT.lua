@@ -26,7 +26,7 @@ end
 -- L["Crossed Swords"] = "Crossed Swords"
 -- L["Default Icon"] = "Default Icon"
 -- L["Exclamation Mark"] = "Exclamation Mark"
--- L["FrameLootHistoryDesc"] = "Choose how Loot History works on this frame: whether it keeps history, where its tab sits, and how scrolling opens it. Turn on the override to use these settings instead of the global Loot History settings in General."
+-- L["FrameLootHistoryDesc"] = "Choose how Loot History works on this frame: whether it keeps history, where its tab sits, and how scrolling opens it. Turn on the override to use these settings instead of the global ones in General. Frames other than Main show a tab only while they override."
 -- L["FrameLootHistoryGroupDesc"] = "Loot History settings for this frame."
 -- L["Gem"] = "Gem"
 -- L["Green Arrow"] = "Green Arrow"
