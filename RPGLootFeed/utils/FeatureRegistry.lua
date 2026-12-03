@@ -29,6 +29,7 @@ G_RLF.FeatureRegistry = {
 ---@field logAbbrev string Short abbreviation for Logger (e.g. "ITEM")
 ---@field config? table AceConfig options table
 ---@field sampleRows? fun(): table[] Sample row factory for options preview
+---@field publicEvents? boolean False keeps the feature's type off the public event API
 ---@field beta? boolean Feature still under active development: its options group is
 ---       labeled and carries a notice, and its default must be disabled
 

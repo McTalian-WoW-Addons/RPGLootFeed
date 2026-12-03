@@ -26,6 +26,12 @@ local function HasTravelersLog()
 	return TravelPoints.isRetail() and not TravelPoints.isForever()
 end
 
+--- Does this client have the Traveler's Log?
+---@return boolean
+function TravelPoints:IsSupported()
+	return HasTravelersLog()
+end
+
 --- Build a uniform payload for a travel points discovery event.
 ---@param quantity number The point amount earned
 ---@return RLF_ElementPayload

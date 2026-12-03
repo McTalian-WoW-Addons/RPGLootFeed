@@ -62,6 +62,7 @@ RPGLootFeed/
 │       ├── LootElementBase.lua   # Mixin factory for loot row data
 │       ├── LootDisplayProperties.lua  # ⚠️ DEPRECATED — use LootElementBase:fromPayload() instead
 │       ├── TextTemplateEngine.lua
+│       ├── PublicAPI.lua             # Public loot event registry and Core publish side
 │       ├── RLF_Notifications.lua
 │       └── RLF_Communications.lua
 ├── LootDisplay/             # UI display layer
@@ -445,6 +446,35 @@ All direct WoW API calls (`C_*`, `_G["STRING_KEY"]`) are consolidated in `utils/
 7. **Row Animation** fades in, displays, then fades out
 8. **Loot History** (optional) records the loot for later viewing
 
+## Public Event API
+
+`Features/_Internals/PublicAPI.lua` holds the registry other addons will
+subscribe through. It is pre-release (`API_VERSION = 0`), nothing publishes to it
+yet, and it is **not a global**: #713 publishes `G_RLF.PublicAPI` as
+`RPGLootFeedAPI` when version 1 ships.
+
+| Call                                                | Side           | Purpose                                                |
+| --------------------------------------------------- | -------------- | ------------------------------------------------------ |
+| `G_RLF.PublicAPI.RegisterCallback` / `Unregister*`  | future public  | CallbackHandler-1.0, per type or `ALL_TYPES`           |
+| `G_RLF.PublicAPI.HasSubscribers(type)`              | future public  | Counts public subscribers only                         |
+| `G_RLF.PublicAPI.GetAvailableTypes()`               | future public  | Types that exist on the running flavor                 |
+| `G_RLF.PublicStream:Publish(event)`                 | Core only      | Stamps, guards, validates and dispatches one event     |
+| `G_RLF.PublicStream:SetCoreConsumer(fn)`            | Core only      | Core's one consumer, called before any subscriber      |
+
+- The event type is `RLF_PublicLootEvent` (`_global_types.lua`); its design is in
+  [public-api-payload-audit.md](./public-api-payload-audit.md).
+- Dispatch is **synchronous**, unlike `G_RLF:SendMessage`, which defers a frame:
+  Core's consumer, then the type's subscribers, then `ALL_TYPES` subscribers.
+  Order within a group is undefined.
+- Core's consumer and CallbackHandler both dispatch through
+  `securecallfunction`, so one consumer's error does not stop the others.
+- Subscribers share one event table. Core's consumer copies what it needs and
+  never keeps a reference to it.
+- Publish removes secret `link`, `name` and `unit.*` identity fields, and drops an
+  event that is invalid or secret in `type`, `key` or `quantity`.
+- A feature is public by being registered in `FeatureRegistry`. Opt out with
+  `publicEvents = false`; gate it by flavor with a `Module:IsSupported()` method.
+
 ## Ace3 Framework Integration
 
 RPGLootFeed uses the Ace3 framework extensively:
@@ -470,7 +500,7 @@ The load order is defined in `RPGLootFeed.toc` and is critical:
 5. **Config base** (ConfigOptions)
 6. **Config modules** (General, Positioning, Sizing, Styling, Animations, Loot Feeds features, etc.)
 7. **BlizzOverrides**
-8. **Feature internals** (`_Internals/`: TextTemplateEngine → LootElementBase → FeatureBase → LootDisplayProperties → ...)
+8. **Feature internals** (`_Internals/`: PublicAPI → TextTemplateEngine → LootElementBase → FeatureBase → LootDisplayProperties → ...)
 9. **Feature implementations** (ItemLoot, Currency, Money, TravelPoints, etc.)
 10. **LootDisplay** (Frame mixins, display manager, history)
 11. **TestMode** (Test Mode module)

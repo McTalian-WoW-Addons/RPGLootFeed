@@ -823,6 +823,24 @@ G_RLF.WoWAPI.OpenContainers = {
 	end,
 }
 
+-- ── Public API Adapter ───────────────────────────────────────────────────────
+-- Wraps issecretvalue and GetTime for the public event registry.
+---@class RLF_WoWAPI_PublicAPI
+G_RLF.WoWAPI.PublicAPI = {
+	--- False on a client without secret values.
+	---@param value any
+	---@return boolean
+	IsSecretValue = function(value)
+		if not issecretvalue then
+			return false
+		end
+		return issecretvalue(value)
+	end,
+	GetTime = function()
+		return GetTime()
+	end,
+}
+
 -- ── Self-register in DI container ─────────────────────────────────────────────
 if G_RLF.DI then
 	for _, key in ipairs({
@@ -838,6 +856,7 @@ if G_RLF.DI then
 		"LootRolls",
 		"Summaries",
 		"OpenContainers",
+		"PublicAPI",
 	}) do
 		G_RLF.DI:Register("WoWAPI." .. key, G_RLF.WoWAPI[key])
 	end
