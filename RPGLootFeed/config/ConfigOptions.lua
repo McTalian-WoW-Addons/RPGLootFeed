@@ -336,6 +336,20 @@ G_RLF.defaults = {
 						textColor = { 1, 0.988, 0.498, 1 },
 						enableIcon = true,
 					},
+					--- Quest objective updates ("Boar Meat: 3/8") shown as rows. Beta, so off by default.
+					questObjectives = {
+						enabled = false,
+						backgroundOverride = {
+							enabled = false,
+							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
+							gradientEnd = { 0.1, 0.1, 0.1, 0 },
+							textureColor = { 0, 0, 0, 1 },
+						},
+						textColor = { 1, 0.82, 0, 1 },
+						enableIcon = true,
+						--- "Objective Complete." rows; Blizzard's text for it can be hidden without them.
+						showCompleted = false,
+					},
 					--- Summary rows: one row that sums up the inventory (junk to sell, bag space).
 					summaries = {
 						enabled = false,
@@ -671,6 +685,20 @@ G_RLF.defaults = {
 						},
 						textColor = { 1, 0.988, 0.498, 1 },
 						enableIcon = true,
+					},
+					--- Quest objective updates ("Boar Meat: 3/8") shown as rows. Beta, so off by default.
+					questObjectives = {
+						enabled = false,
+						backgroundOverride = {
+							enabled = false,
+							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
+							gradientEnd = { 0.1, 0.1, 0.1, 0 },
+							textureColor = { 0, 0, 0, 1 },
+						},
+						textColor = { 1, 0.82, 0, 1 },
+						enableIcon = true,
+						--- "Objective Complete." rows; Blizzard's text for it can be hidden without them.
+						showCompleted = false,
 					},
 					--- Summary rows: one row that sums up the inventory (junk to sell, bag space).
 					summaries = {

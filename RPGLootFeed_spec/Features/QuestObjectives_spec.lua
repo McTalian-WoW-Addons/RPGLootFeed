@@ -1,0 +1,189 @@
+local assert = require("luassert")
+local busted = require("busted")
+local before_each = busted.before_each
+local describe = busted.describe
+local it = busted.it
+
+describe("QuestObjectives module", function()
+	local QuestObjectives, ns, shown, config, enabled, disabled, registered, unregistered
+
+	before_each(function()
+		shown, enabled, disabled, registered, unregistered = {}, 0, 0, {}, {}
+		config = { enabled = true, enableIcon = true, textColor = { 1, 0.5, 0, 1 } }
+		ns = {
+			DefaultIcons = { QUEST_OBJECTIVE = 132048 },
+			ItemQualEnum = { Common = 1 },
+			FeatureModule = { QuestObjectives = "QuestObjectives" },
+			LogDebug = function() end,
+			LogInfo = function() end,
+			db = { global = { misc = { hideAllIcons = false } } },
+			DbAccessor = {
+				AnyFeatureConfig = function()
+					return config
+				end,
+				IsFeatureNeededByAnyFrame = function()
+					return config.enabled
+				end,
+			},
+		}
+		ns.LootElementBase = {
+			fromPayload = function(_, payload)
+				return {
+					Show = function()
+						table.insert(shown, payload)
+					end,
+				}
+			end,
+		}
+		ns.DI = {
+			registry = {
+				LootElementBase = ns.LootElementBase,
+				DefaultIcons = ns.DefaultIcons,
+				ItemQualEnum = ns.ItemQualEnum,
+			},
+			Resolve = function(self, name)
+				return self.registry[name]
+			end,
+		}
+		ns.FeatureBase = {
+			new = function(_, name, deps)
+				local module = {
+					moduleName = name,
+					Enable = function()
+						enabled = enabled + 1
+					end,
+					Disable = function()
+						disabled = disabled + 1
+					end,
+					RegisterEvent = function(_, event)
+						table.insert(registered, event)
+					end,
+					UnregisterEvent = function(_, event)
+						table.insert(unregistered, event)
+					end,
+					LogDebug = function() end,
+					LogInfo = function() end,
+				}
+				for field, dep in pairs(deps.di or {}) do
+					module[field] = ns.DI:Resolve(dep)
+				end
+				return module
+			end,
+		}
+		QuestObjectives = assert(loadfile("RPGLootFeed/Features/QuestObjectives/QuestObjectives.lua"))("TestAddon", ns)
+	end)
+
+	describe("IsObjectiveMessage", function()
+		it("accepts a kill objective message", function()
+			assert.is_true(QuestObjectives:IsObjectiveMessage(315, "Firegut Ogre Mage slain: 5/15"))
+		end)
+
+		it("accepts an objective complete message", function()
+			assert.is_true(QuestObjectives:IsObjectiveMessage(314, "Objective Complete."))
+		end)
+
+		it("accepts an item objective message", function()
+			assert.is_true(QuestObjectives:IsObjectiveMessage(317, "Silvery Claws: 1/11"))
+		end)
+
+		it("ignores a message type that is not an objective, such as a discovery", function()
+			assert.is_false(QuestObjectives:IsObjectiveMessage(412, "Discovered: The Pillar of Ash"))
+		end)
+
+		it("ignores an empty or missing message", function()
+			assert.is_false(QuestObjectives:IsObjectiveMessage(315, ""))
+			assert.is_false(QuestObjectives:IsObjectiveMessage(315, nil))
+			assert.is_false(QuestObjectives:IsObjectiveMessage(nil, "x"))
+		end)
+	end)
+
+	describe("RowKey", function()
+		it("keeps one row per objective as the progress changes", function()
+			assert.equal(
+				QuestObjectives:RowKey("Firegut Ogre Mage slain: 5/15"),
+				QuestObjectives:RowKey("Firegut Ogre Mage slain: 6/15")
+			)
+		end)
+
+		it("keeps different objectives apart", function()
+			assert.are_not.equal(
+				QuestObjectives:RowKey("Firegut Ogre Mage slain: 5/15"),
+				QuestObjectives:RowKey("Boar slain: 5/15")
+			)
+		end)
+
+		it("uses the whole text when there is no progress to strip", function()
+			assert.equal("QUESTOBJECTIVE_Objective Complete.", QuestObjectives:RowKey("Objective Complete."))
+		end)
+	end)
+
+	describe("BuildPayload", function()
+		it("shows the game's own text, in the configured color, with the quest icon", function()
+			local payload = QuestObjectives:BuildPayload("Boar Meat: 3/8")
+			assert.equal("QuestObjectives", payload.type)
+			assert.equal("Boar Meat: 3/8", payload.textFn())
+			assert.same({ 1, 0.5, 0, 1 }, { payload.r, payload.g, payload.b, payload.a })
+			assert.equal(132048, payload.icon)
+			assert.equal(QuestObjectives, payload.moduleRef)
+		end)
+
+		it("carries the kind of objective message, for per-frame filtering", function()
+			assert.equal(
+				"complete",
+				QuestObjectives:BuildPayload("Objective Complete.", "complete").filterObjectiveKind
+			)
+			assert.is_nil(QuestObjectives:BuildPayload("Boar Meat: 3/8").filterObjectiveKind)
+		end)
+
+		it("leaves out the icon when the frame turns it off", function()
+			config.enableIcon = false
+			assert.is_nil(QuestObjectives:BuildPayload("Boar Meat: 3/8").icon)
+		end)
+
+		it("leaves out the icon when all icons are hidden", function()
+			ns.db.global.misc.hideAllIcons = true
+			assert.is_nil(QuestObjectives:BuildPayload("Boar Meat: 3/8").icon)
+		end)
+	end)
+
+	describe("UI_INFO_MESSAGE", function()
+		it("shows a row for an objective update", function()
+			QuestObjectives:UI_INFO_MESSAGE("UI_INFO_MESSAGE", 315, "Firegut Ogre Mage slain: 5/15")
+			assert.equal(1, #shown)
+			assert.equal("Firegut Ogre Mage slain: 5/15", shown[1].textFn())
+		end)
+
+		it("tags each row with its kind", function()
+			QuestObjectives:UI_INFO_MESSAGE("UI_INFO_MESSAGE", 314, "Objective Complete.")
+			QuestObjectives:UI_INFO_MESSAGE("UI_INFO_MESSAGE", 317, "Silvery Claws: 1/11")
+			assert.equal("complete", shown[1].filterObjectiveKind)
+			assert.equal("item", shown[2].filterObjectiveKind)
+		end)
+
+		it("shows nothing for other info messages", function()
+			QuestObjectives:UI_INFO_MESSAGE("UI_INFO_MESSAGE", 412, "Discovered: The Pillar of Ash")
+			assert.equal(0, #shown)
+		end)
+	end)
+
+	describe("lifecycle", function()
+		it("enables itself when a frame needs it, and listens for info messages", function()
+			QuestObjectives:OnInitialize()
+			assert.equal(1, enabled)
+			QuestObjectives:OnEnable()
+			assert.same({ "UI_INFO_MESSAGE" }, registered)
+		end)
+
+		it("stays off when no frame needs it", function()
+			config.enabled = false
+			QuestObjectives:OnInitialize()
+			assert.equal(1, disabled)
+			assert.equal(0, enabled)
+		end)
+
+		it("stops listening when disabled", function()
+			QuestObjectives:OnDisable()
+			assert.same({ "UI_INFO_MESSAGE" }, unregistered)
+		end)
+	end)
+end)

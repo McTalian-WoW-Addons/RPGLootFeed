@@ -547,6 +547,22 @@ G_RLF.WoWAPI.LootHistory = {
 	end,
 }
 
+--- Blizzard's UIErrorsFrame, which draws the info and error text at the top of the screen.
+---@class RLF_WoWAPI_UIErrors
+G_RLF.WoWAPI.UIErrors = {
+	--- Can this client hide one message type? Retail and Forever can; the Classic clients keep their
+	--- blacklist in a local table, with no setter.
+	---@return boolean
+	CanHideMessageType = function()
+		return UIErrorsFrame ~= nil and type(UIErrorsFrame.SetMessageTypeEnabled) == "function"
+	end,
+	---@param messageType number
+	---@param enabled boolean
+	SetMessageTypeEnabled = function(messageType, enabled)
+		UIErrorsFrame:SetMessageTypeEnabled(messageType, enabled)
+	end,
+}
+
 G_RLF.WoWAPI.LootRolls = {
 	--- Does this client have the named event? CANCEL_ALL_LOOT_ROLLS and MAIN_SPEC_NEED_ROLL
 	--- exist only on Retail and Forever; registering one the client lacks throws.

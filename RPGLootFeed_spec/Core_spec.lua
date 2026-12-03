@@ -52,7 +52,7 @@ describe("Core module", function()
 					table.insert(logged, message)
 				end
 				RLF:LogInfoMessage("UI_INFO_MESSAGE", 306, "Boar Meat: 3/8")
-				assert.same({ "[QOBJ] type=306 message=Boar Meat: 3/8" }, logged)
+				assert.same({ "[INFO_MSG] type=306 message=Boar Meat: 3/8" }, logged)
 			end)
 
 			it("copes with a missing type or text", function()

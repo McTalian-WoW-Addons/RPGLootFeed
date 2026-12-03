@@ -96,6 +96,7 @@ G_RLF.mainFeatureOrder = {
 	Transmog = 9,
 	LootRolls = 10,
 	Summaries = 11,
+	QuestObjectives = 12,
 }
 
 return Features
