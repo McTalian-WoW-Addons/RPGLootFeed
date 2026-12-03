@@ -5,6 +5,7 @@ local nsMocks = require("RPGLootFeed_spec._mocks.Internal.addonNamespace")
 local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
 local assert = require("luassert")
 local busted = require("busted")
+local after_each = busted.after_each
 local before_each = busted.before_each
 local describe = busted.describe
 local it = busted.it
@@ -12,7 +13,9 @@ local it = busted.it
 local MODULES = {
 	{ dir = "Currency", key = "currency" },
 	{ dir = "Experience", key = "experience" },
+	{ dir = "ItemLoot", key = "itemLoot" },
 	{ dir = "Money", key = "money" },
+	{ dir = "PartyLoot", key = "partyLoot" },
 	{ dir = "Professions", key = "profession" },
 	{ dir = "Transmog", key = "transmog" },
 	{ dir = "TravelPoints", key = "travelPoints" },
@@ -20,8 +23,20 @@ local MODULES = {
 
 describe("sample rows", function()
 	local ns, features, payload
+	local originalItemApi
+
+	after_each(function()
+		_G.C_Item = originalItemApi
+	end)
 
 	before_each(function()
+		-- The item samples ask the client for an icon directly.
+		originalItemApi = _G.C_Item
+		_G.C_Item = {
+			GetItemIconByID = function()
+				return 134400
+			end,
+		}
 		ns = nsMocks:unitLoadedAfter(nsMocks.LoadSections.ConfigFeaturePartyLoot)
 		assert(loadfile("RPGLootFeed/config/DbAccessors.lua"))("TestAddon", ns)
 		ns.RGBAToHexFormat = function()
@@ -71,6 +86,10 @@ describe("sample rows", function()
 				ns[entry.dir] = module
 				local path = "RPGLootFeed/Features/" .. entry.dir .. "/" .. entry.dir .. "Sample.lua"
 				assert(loadfile(path))("TestAddon", ns)
+			end)
+
+			before_each(function()
+				features[entry.key].enabled = true
 			end)
 
 			it("builds a row whose display functions run", function()

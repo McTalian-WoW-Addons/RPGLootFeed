@@ -16,9 +16,9 @@ function G_RLF.PartyLoot:GetSampleRows(frame, features)
 	if not self:IsEnabled() then
 		return
 	end
-	local partyDb = G_RLF.DbAccessor:Feature(frame, "partyLoot") or {}
+	local partyDb = self._settings:Frame(frame) or {}
 	local sampleIcon = nil
-	if partyDb.enableIcon ~= false and not G_RLF.db.global.misc.hideAllIcons then
+	if partyDb.enableIcon ~= false and not self._settings:CoreOption("hideAllIcons") then
 		local ok, icon = pcall(C_Item.GetItemIconByID, 14344)
 		sampleIcon = ok and icon or nil
 	end
@@ -37,7 +37,7 @@ function G_RLF.PartyLoot:GetSampleRows(frame, features)
 			end,
 			amountTextFn = function(existingQuantity)
 				local effectiveQuantity = (existingQuantity or 0) + 2
-				if effectiveQuantity == 1 and not G_RLF.db.global.misc.showOneQuantity then
+				if effectiveQuantity == 1 and not self._settings:CoreOption("showOneQuantity") then
 					return ""
 				end
 				return "x" .. effectiveQuantity

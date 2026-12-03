@@ -205,11 +205,19 @@ function Handle:AllInteractionDisabled(frameId)
 	return G_RLF.DbAccessor:AllInteractionDisabled(frameId)
 end
 
+--- A copy of a frame's styling, for options that preview something at the
+--- frame's own sizes.
+---@param frameId integer
+---@return RLF_ConfigStyling
+function Handle:FrameStyling(frameId)
+	return copy(G_RLF.DbAccessor:Styling(frameId))
+end
+
 --- A copy of the Main frame's styling, for payloads that still size or color
 --- themselves. Transitional: #725 (per-frame rendering config) removes it.
 ---@return RLF_ConfigStyling
 function Handle:MainStyling()
-	return copy(G_RLF.DbAccessor:Styling(G_RLF.Frames.MAIN))
+	return self:FrameStyling(G_RLF.Frames.MAIN)
 end
 
 --- Declare what a module owns and add its defaults to the database defaults.

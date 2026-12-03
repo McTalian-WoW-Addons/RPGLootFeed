@@ -19,6 +19,8 @@ end
 ---@field public Init fun(self: AuctionIntegrations): nil
 ---@field public GetAHPrice fun(self: AuctionIntegrations, itemLink: string): number|nil
 local AuctionIntegrations = {}
+-- Part of Item Loot: the AH source is one of its per-frame settings.
+AuctionIntegrations._settings = G_RLF.ModuleSettings:Get("itemLoot")
 
 ---@class RLF_AH_Integ
 ---@field public Init fun(self: RLF_AH_Integ): boolean
@@ -53,7 +55,7 @@ function AuctionIntegrations:Init()
 
 	LogDebug("Active AH integrations: " .. self.numActiveIntegrations)
 
-	local ahSource = (G_RLF.DbAccessor:AnyFeatureConfig("itemLoot") or {}).auctionHouseSource
+	local ahSource = (self._settings:Active() or {}).auctionHouseSource
 
 	if self.numActiveIntegrations == 1 then
 		for _, integration in pairs(self.activeIntegrations) do
@@ -80,12 +82,10 @@ function AuctionIntegrations:Init()
 		-- TODO: AuctionIntegrations is a singleton with one activeIntegration.
 		-- When multi-frame per-frame AH source selection is needed, this module
 		-- should become frame-aware (pass frameId into GetAHPrice, etc.).
-		local frames = G_RLF.db.global.frames
-		if frames then
-			for k, frameConfig in pairs(frames) do
-				if type(k) == "number" and frameConfig.features and frameConfig.features.itemLoot then
-					frameConfig.features.itemLoot.auctionHouseSource = self.activeIntegration:ToString()
-				end
+		for _, frameId in ipairs(self._settings:FrameIds()) do
+			local config = self._settings:Frame(frameId)
+			if config then
+				config.auctionHouseSource = self.activeIntegration:ToString()
 			end
 		end
 	end

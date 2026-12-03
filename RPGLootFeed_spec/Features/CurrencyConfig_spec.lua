@@ -6,7 +6,7 @@ local it = busted.it
 local setup = busted.setup
 
 -- Feature defaults (ns.defaults.global.frames["**"].features.currency) are
--- already covered end-to-end by RPGLootFeed_spec/config/ConfigOptions_spec.lua.
+-- already covered end-to-end by RPGLootFeed_spec/config/DefaultsSnapshot_spec.lua.
 -- This spec covers what that one can't: that Currency.BuildConfigArgs (the
 -- options-panel builder, moved from a standalone G_RLF.BuildCurrencyArgs
 -- function to a method on the Currency module during the Features/ co-location

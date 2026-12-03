@@ -11,6 +11,18 @@ local before_each = busted.before_each
 local describe = busted.describe
 local it = busted.it
 
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
+--- AuctionIntegrations reads and writes Item Loot's per-frame settings.
+local function useItemLootSettings(ns)
+	useModuleSettings(ns, "ItemLoot", "itemLoot")
+	ns.DbAccessor = ns.DbAccessor or {}
+	ns.DbAccessor.Feature = function(_, frameId, featureKey)
+		local frame = ns.db.global.frames[frameId]
+		return frame and frame.features and frame.features[featureKey]
+	end
+end
+
 describe("AuctionIntegrations module", function()
 	local _ = match._
 	---@type AuctionIntegrations, test_G_RLF
@@ -19,6 +31,7 @@ describe("AuctionIntegrations module", function()
 	describe("load order", function()
 		it("loads the file successfully", function()
 			ns = nsMocks:unitLoadedAfter(nsMocks.LoadSections.FeatureInternals)
+			useItemLootSettings(ns)
 			local auctionIntegrationsModule =
 				assert(loadfile("RPGLootFeed/Features/ItemLoot/AuctionIntegrations.lua"))("TestAddon", ns)
 			assert.is_not_nil(auctionIntegrationsModule)
@@ -42,6 +55,7 @@ describe("AuctionIntegrations module", function()
 			_G.TSM_API = nil
 
 			-- Load the auction integrations module
+			useItemLootSettings(ns)
 			AuctionIntegrations =
 				assert(loadfile("RPGLootFeed/Features/ItemLoot/AuctionIntegrations.lua"))("TestAddon", ns)
 		end)
@@ -112,6 +126,7 @@ describe("AuctionIntegrations module", function()
 			_G.TSM_API = nil
 
 			-- Load the auction integrations module
+			useItemLootSettings(ns)
 			AuctionIntegrations =
 				assert(loadfile("RPGLootFeed/Features/ItemLoot/AuctionIntegrations.lua"))("TestAddon", ns)
 		end)
@@ -152,6 +167,7 @@ describe("AuctionIntegrations module", function()
 			_G.Auctionator = nil
 
 			-- Load the auction integrations module
+			useItemLootSettings(ns)
 			AuctionIntegrations =
 				assert(loadfile("RPGLootFeed/Features/ItemLoot/AuctionIntegrations.lua"))("TestAddon", ns)
 		end)
@@ -213,6 +229,7 @@ describe("AuctionIntegrations module", function()
 			ns.db.global.item.auctionHouseSource = nil
 
 			-- Load the auction integrations module
+			useItemLootSettings(ns)
 			AuctionIntegrations =
 				assert(loadfile("RPGLootFeed/Features/ItemLoot/AuctionIntegrations.lua"))("TestAddon", ns)
 		end)
