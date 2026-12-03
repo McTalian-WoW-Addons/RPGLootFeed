@@ -34,6 +34,7 @@
 - Load the module with `loadfile("RPGLootFeed/<path>")("TestAddon", ns)` and capture the return value.
 - Inject fakes by overriding `Module._someAdapter` after `loadfile`.
 - Run tests only through `make test*` targets; `busted` is not on `$PATH`.
+- After changing the `Makefile`, `.busted` or `.luacov`, run `make test_tooling`; per-addon-folder rules are in `.github/docs/testing.md`.
 
 ## Packaging
 

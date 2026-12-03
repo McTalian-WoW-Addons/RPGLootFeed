@@ -1,0 +1,59 @@
+# Tests the Makefile and .luacov against a temporary two-addon repo
+# (`make test_tooling`). The shared PR checks only cover the one real addon.
+name: Tooling Tests
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - Makefile
+      - .scripts/**
+      - .busted
+      - .luacov
+      - luacov/**
+      - rpglootfeed-1-1.rockspec
+      - .github/workflows/tooling-tests.yml
+
+permissions: {}
+
+concurrency:
+  group: tooling-tests-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  tooling-tests:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Checkout wow-build-tools (binary and i18n scripts)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: McTalian-WoW-Addons/wow-build-tools
+          ref: v1
+          path: .wbt
+
+      - uses: McTalian-WoW-Addons/gh-actions-lua@ff6eeef8bc502bfe3dbdd3d87dc0a4766f8c9fb0 # v1.0.2
+        with:
+          luaVersion: 5.4.4
+
+      - uses: leafo/gh-actions-luarocks@1c4a92caecc8f6850f673cbadfd57b3e555417ce # v6.1.1
+        with:
+          luaRocksVersion: 3.11.1
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+
+      - name: Install luarock dependencies
+        run: luarocks make --local rpglootfeed-1-1.rockspec
+
+      - name: Run tooling tests
+        run: |
+          export PATH="$GITHUB_WORKSPACE/.wbt/dist:$PATH"
+          make test_tooling WBT_DIR=.wbt
