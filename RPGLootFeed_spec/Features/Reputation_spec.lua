@@ -8,6 +8,8 @@ local it = busted.it
 local spy = busted.spy
 local stub = busted.stub
 
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("Reputation Module", function()
 	local _ = match._
 	---@type RLF_Reputation, table
@@ -293,6 +295,7 @@ describe("Reputation Module", function()
 			end,
 		}
 
+		useModuleSettings(n, "Reputation", "reputation")
 		local mod = assert(loadfile("RPGLootFeed/Features/Reputation/Reputation.lua"))("TestAddon", n)
 		assert(loadfile("RPGLootFeed/Features/Reputation/ReputationDelversJourney.lua"))("TestAddon", n)
 		return mod

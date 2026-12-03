@@ -18,6 +18,7 @@ local Rep = G_RLF.FeatureBase:new("Reputation", {
 	},
 	logging = true,
 }, "AceEvent-3.0", "AceTimer-3.0", "AceBucket-3.0")
+Rep._settings = G_RLF.ModuleSettings:Get("reputation")
 
 -- ── Faction data helpers ──────────────────────────────────────────────────────
 
@@ -111,12 +112,12 @@ function Rep:BuildPayload(unifiedFactionData)
 	if unifiedFactionData.color and unifiedFactionData.color.GetRGBA then
 		r, g, b, a = unifiedFactionData.color:GetRGBA()
 	else
-		local repConfig = G_RLF.DbAccessor:AnyFeatureConfig("reputation") or {}
+		local repConfig = Rep._settings:Active() or {}
 		r, g, b = unpack(repConfig.defaultRepColor or { 0.5, 0.5, 1 })
 		a = 1
 	end
 
-	local repCfg = G_RLF.DbAccessor:AnyFeatureConfig("reputation") or {}
+	local repCfg = Rep._settings:Active() or {}
 	local secondaryAlpha = repCfg.secondaryTextAlpha or 0.7
 	local primaryColor = { r, g, b, a }
 	local secondaryColor = { r, g, b, secondaryAlpha }
@@ -145,10 +146,7 @@ function Rep:BuildPayload(unifiedFactionData)
 	local payload = {
 		key = "REP_" .. factionId,
 		type = G_RLF.FeatureModule.Reputation,
-		icon = (G_RLF.DbAccessor:AnyFeatureConfig("reputation") or {}).enableIcon
-				and not G_RLF.db.global.misc.hideAllIcons
-				and unifiedFactionData.icon
-			or nil,
+		icon = self._settings:ShowsIcon(self._settings:Active() or {}) and unifiedFactionData.icon or nil,
 		quality = unifiedFactionData.quality,
 		quantity = delta,
 
@@ -157,7 +155,7 @@ function Rep:BuildPayload(unifiedFactionData)
 		end,
 
 		itemCountFn = function()
-			local repCfg = G_RLF.DbAccessor:AnyFeatureConfig("reputation") or {}
+			local repCfg = Rep._settings:Active() or {}
 			if not repCfg.enableRepLevel then
 				return nil
 			end
@@ -206,7 +204,7 @@ function Rep:OnInitialize()
 		G_RLF.LegacyRepParsing.InitializeLegacyReputationChatParsing()
 	end
 
-	if G_RLF.DbAccessor:IsFeatureNeededByAnyFrame("reputation") then
+	if self._settings:IsNeeded() then
 		self:Enable()
 	else
 		self:Disable()

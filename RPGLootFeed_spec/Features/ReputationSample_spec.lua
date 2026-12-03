@@ -9,6 +9,8 @@ local before_each = busted.before_each
 -- 2285e18). The sample row used to reimplement "override or flavor default"
 -- inline instead of calling G_RLF.RepUtils.ResolveRepIcon, the same function
 -- RepUtils.GetFactionData uses, and the two could silently disagree.
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("ReputationSample", function()
 	---@type table Payloads captured from LootElementBase:fromPayload.
 	local capturedPayloads
@@ -88,6 +90,7 @@ describe("ReputationSample", function()
 		ns.FeatureBase:new("Reputation")
 
 		-- Real RepUtils: ResolveRepIcon is the behavior under test.
+		ns.Reputation._settings = useModuleSettings(ns, "Reputation", "reputation")
 		assert(loadfile("RPGLootFeed/utils/ReputationHelpers.lua"))("TestAddon", ns)
 		assert(loadfile("RPGLootFeed/Features/Reputation/ReputationSample.lua"))("TestAddon", ns)
 	end)

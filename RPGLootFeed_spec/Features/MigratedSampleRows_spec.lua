@@ -17,6 +17,7 @@ local MODULES = {
 	{ dir = "Money", key = "money" },
 	{ dir = "PartyLoot", key = "partyLoot" },
 	{ dir = "Professions", key = "profession" },
+	{ dir = "Reputation", key = "reputation" },
 	{ dir = "Transmog", key = "transmog" },
 	{ dir = "TravelPoints", key = "travelPoints" },
 }
@@ -84,6 +85,11 @@ describe("sample rows", function()
 				}
 				module._settings = useModuleSettings(ns, entry.dir, entry.key)
 				ns[entry.dir] = module
+				ns.RepUtils = {
+					ResolveRepIcon = function()
+						return 134400
+					end,
+				}
 				local path = "RPGLootFeed/Features/" .. entry.dir .. "/" .. entry.dir .. "Sample.lua"
 				assert(loadfile(path))("TestAddon", ns)
 			end)

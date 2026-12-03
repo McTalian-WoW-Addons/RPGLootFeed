@@ -451,8 +451,15 @@ storage layout are in [multi-frame-design.md](./multi-frame-design.md#module-set
 - `Register()` must run before `AceDB:New`.
 
 `Experience/` is the reference. `Currency/`, `Discoveries/`, `ItemLoot/`,
-`Money/`, `PartyLoot/`, `Professions/`, `QuestObjectives/`, `Transmog/` and
-`TravelPoints/` follow it; the rest move in later phases of #710.
+`Money/`, `PartyLoot/`, `Professions/`, `QuestObjectives/`, `Reputation/`,
+`Transmog/`, `TravelPoints/` and `OpenContainers/` follow it; the rest move in
+later phases of #710.
+
+A module with account-wide settings registers `global`, reads them with
+`:Global()` and adds its own options page with `:AddOptions()`. Caches and other
+player data are registered as `state` and reached with `:State(scope, name)`,
+which returns the live table. `utils/ReputationHelpers.lua` loads before the
+registration and looks Reputation's handle up on first use.
 
 ### WoW API Abstraction Adapter Pattern
 

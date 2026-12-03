@@ -13,8 +13,9 @@ local ReputationConfig = {}
 ---@param order number
 ---@return table
 function G_RLF.Reputation:BuildConfigArgs(frameId, order)
+	local settings = self._settings
 	local function fc()
-		return G_RLF.db.global.frames[frameId].features.reputation
+		return settings:Frame(frameId)
 	end
 	return {
 		type = "group",
@@ -31,8 +32,7 @@ function G_RLF.Reputation:BuildConfigArgs(frameId, order)
 					return fc().enabled
 				end,
 				set = function(_, value)
-					fc().enabled = value
-					G_RLF.DbAccessor:UpdateFeatureModuleState("reputation")
+					settings:SetEnabled(frameId, value)
 					G_RLF.LootDisplay:RefreshSampleRowsIfShown()
 				end,
 				order = 1,
@@ -60,7 +60,7 @@ function G_RLF.Reputation:BuildConfigArgs(frameId, order)
 						desc = G_RLF.L["ShowRepIconDesc"],
 						width = "double",
 						disabled = function()
-							return not fc().enabled or G_RLF.db.global.misc.hideAllIcons
+							return not fc().enabled or settings:CoreOption("hideAllIcons")
 						end,
 						get = function()
 							return fc().enableIcon
@@ -82,7 +82,7 @@ function G_RLF.Reputation:BuildConfigArgs(frameId, order)
 						desc = G_RLF.L["RepIconTextureDesc"],
 						width = "double",
 						disabled = function()
-							return not fc().enabled or G_RLF.db.global.misc.hideAllIcons or not fc().enableIcon
+							return not fc().enabled or settings:CoreOption("hideAllIcons") or not fc().enableIcon
 						end,
 						get = function()
 							return fc().repIconTexture
@@ -107,8 +107,7 @@ function G_RLF.Reputation:BuildConfigArgs(frameId, order)
 						name = CreateAtlasMarkup("common-icon-undo", 16, 16),
 						desc = G_RLF.L["RevertRepIconToDefaultDesc"],
 						func = function()
-							fc().repIconTexture =
-								G_RLF.db.defaults.global.frames["**"].features.reputation.repIconTexture
+							fc().repIconTexture = settings:FrameDefaults().repIconTexture
 							G_RLF.LootDisplay:RefreshSampleRowsIfShown()
 						end,
 						width = 0.35,
@@ -206,7 +205,7 @@ end
 --- The reputation icon is applied via SetItemButtonTexture (FileDataID or texture path), never an
 --- Atlas, so this cannot reuse ItemConfig:TestIcon's CreateAtlasMarkup preview.
 function ReputationConfig:TestIcon(frameId, icon)
-	local styleDb = G_RLF.DbAccessor:Styling(frameId)
+	local styleDb = G_RLF.Reputation._settings:FrameStyling(frameId)
 	local secondaryFontSize = styleDb.secondaryFontSize
 	local resolvedIcon = (icon ~= nil and icon ~= "") and icon or G_RLF.DefaultIcons.REPUTATION
 	local markup = string.format("|T%s:%d:%d|t", resolvedIcon, secondaryFontSize, secondaryFontSize)

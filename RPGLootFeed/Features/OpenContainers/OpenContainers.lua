@@ -20,6 +20,7 @@ local OpenContainers = G_RLF.FeatureBase:new(G_RLF.SupportModule.OpenContainers,
 	},
 	logging = true,
 }, "AceEvent-3.0")
+OpenContainers._settings = G_RLF.ModuleSettings:Get("openContainers")
 
 -- ── Tunables ────────────────────────────────────────────────
 local SCAN_DEBOUNCE = 0.5
@@ -64,7 +65,7 @@ local refusedItems = {}
 
 ---@return RLF_ConfigOpenContainers
 local function config()
-	return G_RLF.db.global.openContainers
+	return OpenContainers._settings:Global()
 end
 
 -- ── Flavor data ─────────────────────────────────────────────
@@ -493,7 +494,7 @@ function OpenContainers:ScheduleScan()
 end
 
 function OpenContainers:RunScan()
-	if not G_RLF.db or not config().enabled then
+	if not self._settings:IsReady() or not config().enabled then
 		return
 	end
 	if self.api.IsInCombat() then
@@ -509,10 +510,10 @@ end
 
 --- Apply the saved enabled setting. Called on init and when the option toggles.
 function OpenContainers:Refresh()
-	if G_RLF.db and self:IsSupported() then
+	if self._settings:IsReady() and self:IsSupported() then
 		self:Seed()
 	end
-	if G_RLF.db and config().enabled and self:IsSupported() then
+	if self._settings:IsReady() and config().enabled and self:IsSupported() then
 		if not self:IsEnabled() then
 			self:Enable()
 		end
@@ -522,13 +523,13 @@ function OpenContainers:Refresh()
 end
 
 function OpenContainers:OnInitialize()
-	if G_RLF.db and self:IsSupported() then
+	if self._settings:IsReady() and self:IsSupported() then
 		self:Seed()
 		self:ValidateNameCache()
 		self:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 		self:RequestItemNames()
 	end
-	if G_RLF.db and config().enabled and self:IsSupported() then
+	if self._settings:IsReady() and config().enabled and self:IsSupported() then
 		self:Enable()
 	else
 		self:Disable()

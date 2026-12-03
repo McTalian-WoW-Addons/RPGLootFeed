@@ -4,6 +4,8 @@ local before_each = busted.before_each
 local describe = busted.describe
 local it = busted.it
 
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("OpenContainers module", function()
 	local ns, OC, api, timers, used, bags, state, requested, names, notified
 	local registered, castEnd, castStarts, castStops
@@ -174,6 +176,7 @@ describe("OpenContainers module", function()
 		}
 
 		assert(loadfile("RPGLootFeed/Features/OpenContainers/OpenContainersData.lua"))("TestAddon", ns)
+		useModuleSettings(ns, "OpenContainers", "openContainers")
 		OC = assert(loadfile("RPGLootFeed/Features/OpenContainers/OpenContainers.lua"))("TestAddon", ns)
 		OC:ResetState()
 	end)

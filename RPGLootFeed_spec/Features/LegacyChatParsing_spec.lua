@@ -56,6 +56,8 @@ end
 
 -- ── Test suite ────────────────────────────────────────────────────────────────
 
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("LegacyChatParsingImpl", function()
 	---@type LegacyRepParsing, table
 	local LegacyRepParsing, ns
@@ -89,6 +91,7 @@ describe("LegacyChatParsingImpl", function()
 			},
 		}
 
+		useModuleSettings(ns, "Reputation", "reputation")
 		LegacyRepParsing =
 			assert(loadfile("RPGLootFeed/Features/Reputation/LegacyChatParsingImpl.lua"))("TestAddon", ns)
 

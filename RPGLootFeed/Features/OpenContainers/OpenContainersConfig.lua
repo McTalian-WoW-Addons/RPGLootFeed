@@ -6,40 +6,18 @@ local G_RLF = ns
 
 local OpenContainersConfig = {}
 
----@class RLF_ConfigOpenContainers
----@field enabled boolean
----@field minFreeSlots number
----@field allowList table<number, boolean>
----@field blockList table<number, boolean>
----@field seeded boolean
----@field itemNames table<number, string>
----@field itemNamesLocale string?
----@class RLF_DBGlobal
-G_RLF.defaults.global = G_RLF.defaults.global or {}
-
---- Opt-in: disabled until the player turns it on.
-G_RLF.defaults.global.openContainers = {
-	enabled = false,
-	minFreeSlots = 4,
-	allowList = {},
-	blockList = {},
-	-- Lists are seeded from the base data once, on first load (not via AceDB defaults,
-	-- which would resurrect entries the player removes).
-	seeded = false,
-	-- Item name cache (per locale) so the options page never shows bare IDs once seen.
-	itemNames = {},
-	itemNamesLocale = nil,
-}
+local settings = G_RLF.ModuleSettings:Get("openContainers")
 
 local function module()
 	return G_RLF.RLF:GetModule(G_RLF.SupportModule.OpenContainers) --[[@as RLF_OpenContainers]]
 end
 
+---@return RLF_ConfigOpenContainers
 local function cfg()
-	return G_RLF.db.global.openContainers
+	return settings:Global()
 end
 
-G_RLF.options.args.openContainers = {
+settings:AddOptions({
 	type = "group",
 	handler = OpenContainersConfig,
 	name = G_RLF.L["Open Containers"],
@@ -122,7 +100,7 @@ G_RLF.options.args.openContainers = {
 			},
 		},
 	},
-}
+})
 
 G_RLF.OpenContainersConfig = OpenContainersConfig
 

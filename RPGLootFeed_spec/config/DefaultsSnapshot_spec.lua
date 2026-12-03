@@ -35,7 +35,6 @@ describe("database defaults", function()
 			"config/ConfigOptions.lua",
 			"config/Features/Features.lua",
 			"config/ModuleSettings.lua",
-			"Features/OpenContainers/OpenContainersConfig.lua",
 		}) do
 			assert(loadfile("RPGLootFeed/" .. file))("TestAddon", ns)
 		end

@@ -168,7 +168,24 @@ function Handle:Global()
 	return G_RLF.db.global[declared.key]
 end
 
---- A persistent cache or data table this module registered. The live table.
+--- Has Core opened the database? False until Core's OnInitialize.
+---@return boolean
+function Handle:IsReady()
+	return G_RLF.db ~= nil
+end
+
+--- Add this module's own page to the root of the options, for settings that are
+--- not per frame. Per-frame options go through FeatureRegistry.
+---@param group table AceConfig group
+function Handle:AddOptions(group)
+	if G_RLF.options.args[self.key] then
+		error("ModuleSettings: options." .. self.key .. " is taken", 2)
+	end
+	G_RLF.options.args[self.key] = group
+end
+
+--- A persistent cache or data table this module registered. Always the live
+--- table, never a copy: modules update it in place.
 ---@param scope "global"|"char"|"locale"
 ---@param name string
 ---@return table

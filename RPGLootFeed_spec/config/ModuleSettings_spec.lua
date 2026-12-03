@@ -184,6 +184,24 @@ describe("ModuleSettings", function()
 			assert.equal(ns.db.locale.widgetNames, handle:State("locale", "widgetNames"))
 		end)
 
+		it("says whether Core has opened the database", function()
+			assert.is_true(handle:IsReady())
+			ns.db = nil
+			assert.is_false(handle:IsReady())
+		end)
+
+		it("adds the module's page to the options, once", function()
+			ns.options = { args = {} }
+			local group = { type = "group" }
+
+			handle:AddOptions(group)
+
+			assert.equal(group, ns.options.args.widgets)
+			assert.has_error(function()
+				handle:AddOptions(group)
+			end)
+		end)
+
 		it("refuses state the module did not register", function()
 			assert.has_error(function()
 				handle:State("global", "warbandFactions")
