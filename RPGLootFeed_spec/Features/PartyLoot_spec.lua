@@ -8,6 +8,8 @@ local it = busted.it
 local spy = busted.spy
 local stub = busted.stub
 
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("PartyLoot Module", function()
 	local _ = match._
 	---@type RLF_PartyLoot, table
@@ -157,6 +159,7 @@ describe("PartyLoot Module", function()
 		}
 
 		-- Load PartyLoot – FeatureBase resolves deps from ns.DI at load time.
+		useModuleSettings(ns, "PartyLoot", "partyLoot")
 		PartyLoot = assert(loadfile("RPGLootFeed/Features/PartyLoot/PartyLoot.lua"))("TestAddon", ns)
 
 		-- Inject a fresh mock adapter per-test so WoW API calls are controlled

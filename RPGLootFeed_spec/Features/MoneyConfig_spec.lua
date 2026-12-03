@@ -7,7 +7,7 @@ local setup = busted.setup
 local before_each = busted.before_each
 
 -- Feature defaults (ns.defaults.global.frames["**"].features.money) are
--- already covered end-to-end by RPGLootFeed_spec/config/ConfigOptions_spec.lua.
+-- already covered end-to-end by RPGLootFeed_spec/config/DefaultsSnapshot_spec.lua.
 -- This spec covers what that one can't: that Money.BuildConfigArgs (the
 -- options-panel builder, moved from a standalone G_RLF.BuildMoneyArgs
 -- function to a method on the Money module during the Features/ co-location

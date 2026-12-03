@@ -115,41 +115,13 @@ describe("ConfigOptions module", function()
 			it("has every feature key it still declares", function()
 				local f = wildcard.features
 				assert.is_not_nil(f)
-				assert.is_not_nil(f.itemLoot)
-				assert.is_not_nil(f.partyLoot)
 				assert.is_not_nil(f.reputation)
 				assert.is_not_nil(f.summaries)
 			end)
 
 			it("defaults all features to disabled (Q13)", function()
 				local f = wildcard.features
-				assert.are.equal(false, f.itemLoot.enabled)
-				assert.are.equal(false, f.partyLoot.enabled)
 				assert.are.equal(false, f.reputation.enabled)
-			end)
-
-			it("itemLoot has all sub-settings", function()
-				local il = wildcard.features.itemLoot
-				assert.are.equal(true, il.itemCountTextEnabled)
-				assert.are.equal(2, il.itemCountTextWrapChar)
-				assert.is_not_nil(il.itemQualitySettings)
-				assert.is_not_nil(il.itemHighlights)
-				assert.are.equal("None", il.auctionHouseSource)
-				assert.are.equal("vendor", il.pricesForSellableItems)
-				assert.is_not_nil(il.sounds)
-				assert.is_not_nil(il.textStyleOverrides)
-				assert.are.equal(true, il.enableIcon)
-			end)
-
-			it("partyLoot has all sub-settings", function()
-				local pl = wildcard.features.partyLoot
-				assert.are.equal(0, pl.minQuality)
-				assert.same({ enabled = true, minQuality = 4 }, pl.raidOverride)
-				assert.same({ enabled = true, minQuality = 4 }, pl.instanceOverride)
-				assert.is_nil(pl.itemQualityFilter)
-				assert.are.equal(false, pl.hideServerNames)
-				assert.are.equal(true, pl.enableIcon)
-				assert.are.equal(true, pl.enablePartyAvatar)
 			end)
 
 			it("reputation has all sub-settings", function()
@@ -158,11 +130,6 @@ describe("ConfigOptions module", function()
 				assert.are.equal(true, r.enableRepLevel)
 				assert.are.equal(5, r.repLevelTextWrapChar)
 				assert.are.equal(true, r.enableIcon)
-			end)
-
-			it("itemLoot has the junk coin off by default, in the bottom right corner", function()
-				local il = wildcard.features.itemLoot
-				assert.same({ enabled = false, corner = "BOTTOMRIGHT" }, il.junkIndicator)
 			end)
 
 			it("keeps rows only until they fade by default, for every feature that can keep them", function()

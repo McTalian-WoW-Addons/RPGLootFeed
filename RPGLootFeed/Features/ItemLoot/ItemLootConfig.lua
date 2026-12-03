@@ -46,8 +46,9 @@ local function confirmChange(text, applyChange)
 	})
 end
 
-local function testIcon(frameId, icon)
-	local styleDb = G_RLF.DbAccessor:Styling(frameId)
+---@param settings RLF_ModuleSettingsHandle
+local function testIcon(settings, frameId, icon)
+	local styleDb = settings:FrameStyling(frameId)
 	local secondaryFontSize = styleDb.secondaryFontSize
 	local sizeCoeff = G_RLF.AtlasIconCoefficients[icon] or 1
 	local atlasIconSize = secondaryFontSize * sizeCoeff
@@ -156,8 +157,9 @@ end
 ---@param order number
 ---@return table
 function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
+	local settings = self._settings
 	local function fc()
-		return G_RLF.db.global.frames[frameId].features.itemLoot
+		return settings:Frame(frameId)
 	end
 	return liftSectionsIntoTree({
 		type = "group",
@@ -169,7 +171,7 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 				name = "|cFFFFAA00" .. G_RLF.L["DisableAllInteractionFeatureWarning"] .. "|r", -- nocheck
 				order = 0.9,
 				hidden = function()
-					return not G_RLF.DbAccessor:AllInteractionDisabled(frameId)
+					return not settings:AllInteractionDisabled(frameId)
 				end,
 			},
 			enableItemLoot = {
@@ -181,8 +183,7 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 					return fc().enabled
 				end,
 				set = function(_, value)
-					fc().enabled = value
-					G_RLF.DbAccessor:UpdateFeatureModuleState("itemLoot")
+					settings:SetEnabled(frameId, value)
 					G_RLF.LootDisplay:RefreshSampleRowsIfShown()
 				end,
 				order = 1,
@@ -210,7 +211,7 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 						desc = G_RLF.L["ShowItemIconDesc"],
 						width = "double",
 						disabled = function()
-							return not fc().enabled or G_RLF.db.global.misc.hideAllIcons
+							return not fc().enabled or settings:CoreOption("hideAllIcons")
 						end,
 						get = function()
 							return fc().enableIcon
@@ -227,7 +228,7 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 						desc = G_RLF.L["JunkIndicatorDesc"],
 						width = "double",
 						disabled = function()
-							return not fc().enabled or G_RLF.db.global.misc.hideAllIcons
+							return not fc().enabled or settings:CoreOption("hideAllIcons")
 						end,
 						get = function()
 							return fc().junkIndicator.enabled
@@ -248,7 +249,7 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 						disabled = function()
 							return not fc().enabled
 								or not fc().junkIndicator.enabled
-								or G_RLF.db.global.misc.hideAllIcons
+								or settings:CoreOption("hideAllIcons")
 						end,
 						get = function()
 							return fc().junkIndicator.corner
@@ -515,7 +516,7 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 								type = "description",
 								name = function()
 									local icon = fc().vendorIconTexture
-									return testIcon(frameId, icon)
+									return testIcon(settings, frameId, icon)
 								end,
 								width = "normal",
 								order = 3.1,
@@ -525,8 +526,7 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 								name = CreateAtlasMarkup("common-icon-undo", 16, 16),
 								desc = G_RLF.L["RevertVendorIconToDefaultDesc"],
 								func = function()
-									fc().vendorIconTexture =
-										G_RLF.db.defaults.global.frames["**"].features.itemLoot.vendorIconTexture
+									fc().vendorIconTexture = settings:FrameDefaults().vendorIconTexture
 								end,
 								width = 0.35,
 								order = 3.2,
@@ -549,7 +549,7 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 								type = "description",
 								name = function()
 									local icon = fc().auctionHouseIconTexture
-									return testIcon(frameId, icon)
+									return testIcon(settings, frameId, icon)
 								end,
 								width = "normal",
 								order = 4.1,
@@ -559,8 +559,7 @@ function G_RLF.ItemLoot:BuildConfigArgs(frameId, order)
 								name = CreateAtlasMarkup("common-icon-undo", 16, 16),
 								desc = G_RLF.L["RevertAuctionHouseIconToDefaultDesc"],
 								func = function()
-									fc().auctionHouseIconTexture =
-										G_RLF.db.defaults.global.frames["**"].features.itemLoot.auctionHouseIconTexture
+									fc().auctionHouseIconTexture = settings:FrameDefaults().auctionHouseIconTexture
 								end,
 								width = 0.35,
 								order = 4.2,

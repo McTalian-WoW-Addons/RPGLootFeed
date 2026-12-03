@@ -8,6 +8,8 @@ local it = busted.it
 local spy = busted.spy
 local stub = busted.stub
 
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("ItemLoot Module", function()
 	local _ = match._
 	---@type RLF_ItemLoot, table
@@ -370,6 +372,7 @@ describe("ItemLoot Module", function()
 
 		-- Load ItemLoot – all external dependency locals are captured from ns
 		-- at load time via DI.
+		useModuleSettings(ns, "ItemLoot", "itemLoot")
 		ItemLoot = assert(loadfile("RPGLootFeed/Features/ItemLoot/ItemLoot.lua"))("TestAddon", ns)
 
 		-- Per-test adapter overrides: reset to defaults each test.

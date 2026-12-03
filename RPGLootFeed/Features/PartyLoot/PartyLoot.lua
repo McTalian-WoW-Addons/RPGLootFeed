@@ -14,6 +14,7 @@ local PartyLoot = G_RLF.FeatureBase:new("PartyLoot", {
 	},
 	logging = true,
 }, "AceEvent-3.0")
+PartyLoot._settings = G_RLF.ModuleSettings:Get("partyLoot")
 
 --- Is this a crafting material (issue #431)? Counts the game's crafting reagent flag
 --- and the trade goods item class, since older materials such as Frozen Orb and Chaos
@@ -50,8 +51,8 @@ function PartyLoot:BuildPayload(info, amount, unit)
 	payload.filterIsCraftingMaterial = isCraftingMaterial(info)
 
 	payload.icon = info.itemTexture
-	local partyConfig = G_RLF.DbAccessor:AnyFeatureConfig("partyLoot") or {}
-	if not partyConfig.enableIcon or G_RLF.db.global.misc.hideAllIcons then
+	local partyConfig = PartyLoot._settings:Active() or {}
+	if not self._settings:ShowsIcon(partyConfig) then
 		payload.icon = nil
 	end
 
@@ -70,7 +71,7 @@ function PartyLoot:BuildPayload(info, amount, unit)
 	payload.quantity = amount
 	payload.amountTextFn = function(existingQuantity)
 		local effectiveQuantity = (existingQuantity or 0) + amount
-		if effectiveQuantity == 1 and not G_RLF.db.global.misc.showOneQuantity then
+		if effectiveQuantity == 1 and not PartyLoot._settings:CoreOption("showOneQuantity") then
 			return ""
 		end
 		return "x" .. effectiveQuantity
@@ -84,7 +85,7 @@ function PartyLoot:BuildPayload(info, amount, unit)
 		server = nil
 	end
 	if name then
-		local pConfig = G_RLF.DbAccessor:AnyFeatureConfig("partyLoot") or {}
+		local pConfig = PartyLoot._settings:Active() or {}
 		if server and pConfig.hideServerNames == false then
 			payload.secondaryText = "    " .. name .. "-" .. server
 		else
@@ -122,7 +123,7 @@ function PartyLoot:OnInitialize()
 	self.pendingPartyRequests = {}
 	self.nameUnitMap = {}
 	self.guidUnitMap = {}
-	if G_RLF.DbAccessor:IsFeatureNeededByAnyFrame("partyLoot") then
+	if self._settings:IsNeeded() then
 		self:Enable()
 	else
 		self:Disable()
@@ -218,7 +219,7 @@ local function extractItemLinks(message)
 end
 
 function PartyLoot:CHAT_MSG_LOOT(eventName, ...)
-	if not G_RLF.DbAccessor:IsFeatureNeededByAnyFrame("partyLoot") then
+	if not self._settings:IsNeeded() then
 		return
 	end
 

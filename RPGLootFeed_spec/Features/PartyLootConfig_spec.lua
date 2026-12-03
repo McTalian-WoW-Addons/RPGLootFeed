@@ -7,13 +7,15 @@ local setup = busted.setup
 local before_each = busted.before_each
 
 -- Feature defaults (ns.defaults.global.frames["**"].features.partyLoot) are
--- already covered end-to-end by RPGLootFeed_spec/config/ConfigOptions_spec.lua.
+-- already covered end-to-end by RPGLootFeed_spec/config/DefaultsSnapshot_spec.lua.
 -- This spec covers what that one can't: that PartyLoot.BuildConfigArgs (the
 -- options-panel builder, moved from a standalone G_RLF.BuildPartyLootArgs
 -- function to a method on the PartyLoot module during the Features/
 -- co-location refactor) still returns a valid AceConfig options group when
 -- invoked the way FeatureRegistry actually calls it:
 -- featureModule:BuildConfigArgs(frameId, order).
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("PartyLootConfig module", function()
 	local ns
 
@@ -28,6 +30,8 @@ describe("PartyLootConfig module", function()
 		-- just that hand-off here so the config file loads exactly as it does
 		-- in-game, without dragging in all of PartyLoot.lua's runtime DI.
 		ns.PartyLoot = { moduleName = "PartyLoot" }
+		assert(loadfile("RPGLootFeed/config/DbAccessors.lua"))("TestAddon", ns)
+		ns.PartyLoot._settings = useModuleSettings(ns, "PartyLoot", "partyLoot")
 		assert(loadfile("RPGLootFeed/Features/PartyLoot/PartyLootConfig.lua"))("TestAddon", ns)
 	end)
 

@@ -25,6 +25,7 @@ local ItemLoot = G_RLF.FeatureBase:new("ItemLoot", {
 	},
 	logging = true,
 }, "AceEvent-3.0", "AceBucket-3.0")
+ItemLoot._settings = G_RLF.ModuleSettings:Get("itemLoot")
 
 --- Decompose a copper price amount into denomination parts.
 --- Returns gold, silver, copper, plus the resolved atlas icon and its size.
@@ -107,7 +108,7 @@ local function createItemLootContextProvider()
 			return
 		end
 
-		local stylingDb = G_RLF.DbAccessor:Styling(G_RLF.Frames.MAIN)
+		local stylingDb = ItemLoot._settings:MainStyling()
 		local secondaryFontSize = stylingDb.secondaryFontSize
 
 		if fromLink and fromLink ~= "" and fromInfo then
@@ -131,7 +132,7 @@ local function createItemLootContextProvider()
 
 		-- Non-equippable: price display
 		local effectiveQuantity = context.total
-		local itemCfg = G_RLF.DbAccessor:AnyFeatureConfig("itemLoot") or {}
+		local itemCfg = ItemLoot._settings:Active() or {}
 		local vendorIcon = itemCfg.vendorIconTexture
 		local auctionIcon = itemCfg.auctionHouseIconTexture
 		local vendorPrice, auctionPrice = 0, 0
@@ -341,7 +342,7 @@ end
 function ItemLoot:BuildPayload(info, quantity, fromLink)
 	-- Quality filter and deny list have moved to LootDisplayFrame:PassesPerFrameFilters
 	-- so they are evaluated per-frame rather than against a single "any" config.
-	local itemConfig = G_RLF.DbAccessor:AnyFeatureConfig("itemLoot") or {}
+	local itemConfig = ItemLoot._settings:Active() or {}
 	-- Quality duration overrides are resolved per-frame in LootDisplayRow:BootstrapFromElement
 	-- using the frame's own itemQualitySettings, not a single shared config.
 
@@ -357,7 +358,7 @@ function ItemLoot:BuildPayload(info, quantity, fromLink)
 	end
 
 	local icon = info.itemTexture
-	if not itemConfig.enableIcon or G_RLF.db.global.misc.hideAllIcons then
+	if not self._settings:ShowsIcon(itemConfig) then
 		icon = nil
 	end
 
@@ -503,7 +504,7 @@ function ItemLoot:BuildPayload(info, quantity, fromLink)
 
 	payload.amountTextFn = function(existingQuantity)
 		local effectiveQuantity = (existingQuantity or 0) + quantity
-		if effectiveQuantity == 1 and not G_RLF.db.global.misc.showOneQuantity then
+		if effectiveQuantity == 1 and not ItemLoot._settings:CoreOption("showOneQuantity") then
 			return ""
 		end
 		return "x" .. effectiveQuantity
@@ -540,7 +541,7 @@ function ItemLoot:BuildPayload(info, quantity, fromLink)
 		if effectiveQuantity <= 0 then
 			effectiveQuantity = quantity
 		end
-		local itemCfg = G_RLF.DbAccessor:AnyFeatureConfig("itemLoot") or {}
+		local itemCfg = ItemLoot._settings:Active() or {}
 		if itemCfg.plainTextPrices then
 			return nil
 		end
@@ -551,7 +552,7 @@ function ItemLoot:BuildPayload(info, quantity, fromLink)
 		if marketPrice and marketPrice > 0 then
 			auctionPrice = marketPrice
 		end
-		local stylingDb = G_RLF.DbAccessor:Styling(G_RLF.Frames.MAIN)
+		local stylingDb = ItemLoot._settings:MainStyling()
 		local secondaryFontSize = stylingDb.secondaryFontSize
 		if pricesForSellableItems == G_RLF.PricesEnum.Vendor and vendorPrice > 0 then
 			local g, s, c, atl, sz =
@@ -577,7 +578,7 @@ function ItemLoot:BuildPayload(info, quantity, fromLink)
 
 	-- itemCountFn: replaces the ItemLoot branch in RowTextMixin:UpdateItemCount
 	payload.itemCountFn = function()
-		local itemDb = G_RLF.DbAccessor:AnyFeatureConfig("itemLoot") or {}
+		local itemDb = ItemLoot._settings:Active() or {}
 		if not itemDb.itemCountTextEnabled then
 			return nil
 		end
@@ -588,7 +589,7 @@ function ItemLoot:BuildPayload(info, quantity, fromLink)
 			return nil
 		end
 		local itemCount = ItemLoot.itemLootApi.GetItemCount(itemLink, true, false, true, true)
-		if itemCount > 1 and G_RLF.db.global.misc.showBagBankCounts then
+		if itemCount > 1 and ItemLoot._settings:CoreOption("showBagBankCounts") then
 			-- Same visibility rule as the plain total (only shown above 1), but split by
 			-- where the items are. A nil breakdown (nothing to split) keeps the total.
 			itemCount = ItemLoot:FormatBagBankCounts(itemLink, itemCount) or itemCount
@@ -618,7 +619,7 @@ function ItemLoot:FormatBagBankCounts(itemLink, total)
 	local bank = math.max(withBank - bags, 0)
 	local warband = math.max(total - withBank, 0)
 
-	local fontSize = (G_RLF.DbAccessor:Styling(G_RLF.Frames.MAIN) or {}).fontSize or 10
+	local fontSize = (ItemLoot._settings:MainStyling() or {}).fontSize or 10
 	local size = fontSize + 4
 	local hasWarbandIcon = api.HasAtlas(WARBAND_ICON_ATLAS)
 	if warband > 0 and not hasWarbandIcon then
@@ -638,7 +639,7 @@ end
 
 function ItemLoot:OnInitialize()
 	self.pendingItemRequests = {}
-	if G_RLF.DbAccessor:IsFeatureNeededByAnyFrame("itemLoot") then
+	if self._settings:IsNeeded() then
 		self:Enable()
 	else
 		self:Disable()

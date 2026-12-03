@@ -211,6 +211,14 @@ describe("ModuleSettings", function()
 			assert.stub(disabled).was.called_with(ns.DbAccessor, 2)
 		end)
 
+		it("hands out a copy of a frame's own styling", function()
+			ns.db.global.frames[2] = { styling = { fontSize = 14 } }
+
+			handle:FrameStyling(2).fontSize = 99
+
+			assert.equal(14, handle:FrameStyling(2).fontSize)
+		end)
+
 		it("hands out a copy of the Main frame's styling", function()
 			local styling = handle:MainStyling()
 			styling.fontSize = 99

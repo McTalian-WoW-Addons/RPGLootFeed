@@ -7,13 +7,15 @@ local setup = busted.setup
 local before_each = busted.before_each
 
 -- Feature defaults (ns.defaults.global.frames["**"].features.itemLoot) are
--- already covered end-to-end by RPGLootFeed_spec/config/ConfigOptions_spec.lua.
+-- already covered end-to-end by RPGLootFeed_spec/config/DefaultsSnapshot_spec.lua.
 -- This spec covers what that one can't: that ItemLoot.BuildConfigArgs (the
 -- options-panel builder, moved from a standalone G_RLF.BuildItemLootArgs
 -- function, defined in the old config/Features/ItemConfig.lua, to a method
 -- on the ItemLoot module during the Features/ co-location refactor) still
 -- returns a valid AceConfig options group when invoked the way
 -- FeatureRegistry actually calls it: featureModule:BuildConfigArgs(frameId, order).
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("ItemLootConfig module", function()
 	local ns
 
@@ -47,6 +49,8 @@ describe("ItemLootConfig module", function()
 		-- just that hand-off here so the config file loads exactly as it does
 		-- in-game, without dragging in all of ItemLoot.lua's runtime DI.
 		ns.ItemLoot = { moduleName = "ItemLoot" }
+		assert(loadfile("RPGLootFeed/config/DbAccessors.lua"))("TestAddon", ns)
+		ns.ItemLoot._settings = useModuleSettings(ns, "ItemLoot", "itemLoot")
 		assert(loadfile("RPGLootFeed/Features/ItemLoot/ItemLootConfig.lua"))("TestAddon", ns)
 	end)
 

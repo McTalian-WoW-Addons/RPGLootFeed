@@ -450,9 +450,9 @@ storage layout are in [multi-frame-design.md](./multi-frame-design.md#module-set
   `RPGLootFeed_spec/_mocks/Internal/moduleSettings.lua`.
 - `Register()` must run before `AceDB:New`.
 
-`Experience/` is the reference. `Currency/`, `Discoveries/`, `Money/`,
-`Professions/`, `QuestObjectives/`, `Transmog/` and `TravelPoints/` follow it; the
-rest move in later phases of #710.
+`Experience/` is the reference. `Currency/`, `Discoveries/`, `ItemLoot/`,
+`Money/`, `PartyLoot/`, `Professions/`, `QuestObjectives/`, `Transmog/` and
+`TravelPoints/` follow it; the rest move in later phases of #710.
 
 ### WoW API Abstraction Adapter Pattern
 

@@ -7,7 +7,21 @@
 ---@return RLF_ModuleSettingsHandle
 return function(ns, moduleDir, key)
 	ns.Frames = ns.Frames or { MAIN = 1 }
-	ns.defaults = ns.defaults or { global = { frames = { [1] = { features = {} }, ["**"] = { features = {} } } } }
+	-- Item Loot's registration builds some defaults from utils/Enums.lua helpers.
+	ns.HighlightCorner = ns.HighlightCorner or { BOTTOMRIGHT = "BOTTOMRIGHT" }
+	for _, name in ipairs({
+		"DefaultItemTypeSettings",
+		"DefaultItemHighlightColors",
+		"DefaultItemHighlightStyles",
+		"DefaultItemHighlightCorners",
+		"DefaultItemHighlightIcons",
+	}) do
+		ns[name] = ns[name] or function()
+			return {}
+		end
+	end
+	ns.defaults = ns.defaults
+		or { global = { frames = { [ns.Frames.MAIN] = { features = {} }, ["**"] = { features = {} } } } }
 	if not ns.ModuleSettings then
 		assert(loadfile("RPGLootFeed/config/ModuleSettings.lua"))("TestAddon", ns)
 	end
