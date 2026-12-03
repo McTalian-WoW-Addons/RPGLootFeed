@@ -17,6 +17,7 @@
     <Script file="BlizzardUI.lua"/>
     <Script file="DbMigrations.lua"/>
     <Script file="DbAccessors.lua"/>
+    <Script file="ModuleSettings.lua"/>
     <Include file="Migrations/migrations.xml"/>
     <Script file="Support.lua"/>
     <Script file="About.lua"/>

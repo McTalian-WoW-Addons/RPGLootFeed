@@ -112,14 +112,13 @@ describe("ConfigOptions module", function()
 		end)
 
 		describe("feature defaults", function()
-			it("has all 9 feature keys", function()
+			it("has every feature key it still declares", function()
 				local f = wildcard.features
 				assert.is_not_nil(f)
 				assert.is_not_nil(f.itemLoot)
 				assert.is_not_nil(f.partyLoot)
 				assert.is_not_nil(f.currency)
 				assert.is_not_nil(f.money)
-				assert.is_not_nil(f.experience)
 				assert.is_not_nil(f.reputation)
 				assert.is_not_nil(f.profession)
 				assert.is_not_nil(f.travelPoints)
@@ -133,7 +132,6 @@ describe("ConfigOptions module", function()
 				assert.are.equal(false, f.partyLoot.enabled)
 				assert.are.equal(false, f.currency.enabled)
 				assert.are.equal(false, f.money.enabled)
-				assert.are.equal(false, f.experience.enabled)
 				assert.are.equal(false, f.reputation.enabled)
 				assert.are.equal(false, f.profession.enabled)
 				assert.are.equal(false, f.travelPoints.enabled)
@@ -183,13 +181,6 @@ describe("ConfigOptions module", function()
 				assert.are.equal(true, m.enableIcon)
 			end)
 
-			it("experience has all sub-settings", function()
-				local x = wildcard.features.experience
-				assert.are.equal(true, x.showCurrentLevel)
-				assert.are.equal(5, x.currentLevelTextWrapChar)
-				assert.are.equal(true, x.enableIcon)
-			end)
-
 			it("reputation has all sub-settings", function()
 				local r = wildcard.features.reputation
 				assert.are.equal(0.7, r.secondaryTextAlpha)
@@ -211,7 +202,7 @@ describe("ConfigOptions module", function()
 			end)
 
 			it("keeps rows only until they fade by default, for every feature that can keep them", function()
-				for _, key in ipairs({ "currency", "experience", "reputation", "money", "profession" }) do
+				for _, key in ipairs({ "currency", "reputation", "money", "profession" }) do
 					assert.are.equal(false, wildcard.features[key].keepUntilDismissed, key)
 				end
 			end)

@@ -11,6 +11,7 @@
 - Size text with `SetWidth` + `SetWordWrap(false)`, not manual width math.
 - `self:fn(...)` is deprecated; call directly with a guard clause.
 - `LootDisplayProperties.lua` is deprecated; use `LootElementBase:fromPayload()`.
+- Register a module's saved settings in `<Name>Settings.lua` and read them through `Module._settings`; no new `G_RLF.db` or `DbAccessor` use under `Features/`.
 
 ## WoW API
 

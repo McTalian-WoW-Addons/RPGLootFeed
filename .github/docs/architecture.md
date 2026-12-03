@@ -16,6 +16,7 @@ RPGLootFeed/
 │   ├── ConfigOptions.lua    # Base options structure, root options group, AceDB defaults (frames["**"] wildcard)
 │   ├── FramesConfig.lua     # Per-frame config groups, frame management (new/rename/delete)
 │   ├── DbAccessors.lua      # DbAccessor module — per-frame DB read helpers
+│   ├── ModuleSettings.lua   # Settings registration and per-module handles
 │   ├── DbMigrations.lua     # Migration runner (dispatches to versioned scripts)
 │   ├── General.lua          # Global tab: quick actions, misc, minimap, tooltips, loot history
 │   ├── About.lua            # About panel (under Global tab)
@@ -159,6 +160,9 @@ RPGLootFeed/
   "Manage Frames" root-level groups
 - `DbAccessors.lua` — `DbAccessor` module with per-frame helpers
   (`Positioning(id)`, `Sizing(id)`, `Feature(id, key)`, etc.)
+- `ModuleSettings.lua` — `G_RLF.ModuleSettings`: modules register their defaults
+  and state here and read them through a handle (see
+  [Module Settings](#module-settings))
 - Top-level files (`Positioning.lua`, `Sizing.lua`, `Styling.lua`,
   `Animations.lua`) export `Build*Args(frameId, order)` functions
 - `Features/` contains per-feature builders (`Build*Args(frameId, order)`)
@@ -430,6 +434,22 @@ Tests inject mocks by:
 
 - Providing a minimal `ns` table to `loadfile("MyFeature.lua")("TestAddon", ns)`
 - Overriding `TravelPointsModule._someApiAdapter = { ... }` after load
+
+### Module Settings
+
+Modules reach their settings and persistent state through
+`G_RLF.ModuleSettings`, not `G_RLF.db` or `G_RLF.DbAccessor`, so they can become
+separate addons (#716). Settings stay in `RPGLootFeedDB`; the decision and the
+storage layout are in [multi-frame-design.md](./multi-frame-design.md#module-settings).
+
+- `<Name>Settings.lua` calls `ModuleSettings:Register({ key, frameDefaults, ... })`
+  and loads first in the module's XML.
+- `<Name>.lua` takes `Module._settings = G_RLF.ModuleSettings:Get(key)`; config
+  builders and sample rows read through it.
+- Specs inject a fake handle through `ns.ModuleSettings.Get`.
+- `Register()` must run before `AceDB:New`.
+
+`Experience/` is the reference. The other modules move in later phases of #710.
 
 ### WoW API Abstraction Adapter Pattern
 
