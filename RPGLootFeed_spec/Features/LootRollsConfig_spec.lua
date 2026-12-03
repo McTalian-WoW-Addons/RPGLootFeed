@@ -5,6 +5,8 @@ local it = busted.it
 local before_each = busted.before_each
 local spy = busted.spy
 
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("LootRollsConfig module", function()
 	local ns, refreshed, group
 
@@ -48,6 +50,9 @@ describe("LootRollsConfig module", function()
 					return false
 				end,
 				UpdateFeatureModuleState = spy.new(function() end),
+				Feature = function(_, frameId, featureKey)
+					return ns.db.global.frames[frameId].features[featureKey]
+				end,
 			},
 			LootDisplay = {
 				RefreshSampleRowsIfShown = function()
@@ -57,6 +62,7 @@ describe("LootRollsConfig module", function()
 			db = { global = { frames = { [1] = { features = { lootRolls = lootRollsDefaults() } } } } },
 		}
 		ns.LootRolls = {}
+		ns.LootRolls._settings = useModuleSettings(ns, "LootRolls", "lootRolls")
 		assert(loadfile("RPGLootFeed/Features/LootRolls/LootRollsConfig.lua"))("TestAddon", ns)
 		group = ns.LootRolls:BuildConfigArgs(1, 10)
 	end)

@@ -243,6 +243,7 @@ end
 ---@field key string Feature key: frames[id].features[key]
 ---@field frameDefaults? table Per-frame settings the module owns; omit for a module with none
 ---@field mainFrameEnabled? boolean Enabled on the Main frame by default; new frames never are
+---@field mainFrameInherits? boolean Declare no Main frame entry, so it takes the new-frame defaults
 ---@field keepUntilDismissed? boolean The feature offers Core's keep-until-dismissed toggle
 ---@field global? { key: string, defaults: table } Account-wide settings at db.global[key]
 ---@field state? table<"global"|"char"|"locale", table<string, table>> Caches and data at db[scope][name]
@@ -254,8 +255,10 @@ function ModuleSettings:Register(spec)
 
 	local global = G_RLF.defaults.global
 	if spec.frameDefaults then
-		local mainFeatures = global.frames[G_RLF.Frames.MAIN].features
-		mainFeatures[spec.key] = frameFeatureDefaults(spec, spec.mainFrameEnabled == true)
+		if not spec.mainFrameInherits then
+			local mainFeatures = global.frames[G_RLF.Frames.MAIN].features
+			mainFeatures[spec.key] = frameFeatureDefaults(spec, spec.mainFrameEnabled == true)
+		end
 		global.frames["**"].features[spec.key] = frameFeatureDefaults(spec, false)
 	end
 	if spec.global then

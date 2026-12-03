@@ -110,26 +110,5 @@ describe("ConfigOptions module", function()
 				assert.are.equal(false, a.update.loop)
 			end)
 		end)
-
-		describe("feature defaults", function()
-			it("has every feature key it still declares", function()
-				local f = wildcard.features
-				assert.is_not_nil(f)
-				assert.is_not_nil(f.summaries)
-			end)
-
-			it("defaults all features to disabled (Q13)", function()
-				local f = wildcard.features
-			end)
-
-			it("summaries is off by default, with its junk and bag space settings", function()
-				local s = wildcard.features.summaries
-				assert.are.equal(false, s.enabled)
-				assert.are.equal(true, s.enableIcon)
-				assert.are.equal(10, s.duration)
-				assert.same({ enabled = true, showItemCount = true, useVendor = true }, s.junk)
-				assert.same({ enabled = true, percentWarn = 80, percentUrgent = 90, freeSlotsBelow = 5 }, s.bagSpace)
-			end)
-		end)
 	end)
 end)

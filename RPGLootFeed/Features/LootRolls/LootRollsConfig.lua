@@ -10,8 +10,9 @@ local G_RLF = ns
 ---@param order number
 ---@return table
 function G_RLF.LootRolls:BuildConfigArgs(frameId, order)
+	local settings = self._settings
 	local function fc()
-		return G_RLF.db.global.frames[frameId].features.lootRolls
+		return settings:Frame(frameId)
 	end
 	local function refresh()
 		G_RLF.LootDisplay:RefreshSampleRowsIfShown()
@@ -53,7 +54,7 @@ function G_RLF.LootRolls:BuildConfigArgs(frameId, order)
 				name = "|cFFFFAA00" .. G_RLF.L["DisableAllInteractionFeatureWarning"] .. "|r", -- nocheck
 				order = 0.9,
 				hidden = function()
-					return not G_RLF.DbAccessor:AllInteractionDisabled(frameId)
+					return not settings:AllInteractionDisabled(frameId)
 				end,
 			},
 			enableLootRolls = {
@@ -65,8 +66,7 @@ function G_RLF.LootRolls:BuildConfigArgs(frameId, order)
 					return fc().enabled
 				end,
 				set = function(_, value)
-					fc().enabled = value
-					G_RLF.DbAccessor:UpdateFeatureModuleState("lootRolls")
+					settings:SetEnabled(frameId, value)
 					refresh()
 				end,
 				order = 1,

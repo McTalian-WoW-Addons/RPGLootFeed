@@ -14,6 +14,7 @@ local MODULES = {
 	{ dir = "Currency", key = "currency" },
 	{ dir = "Experience", key = "experience" },
 	{ dir = "ItemLoot", key = "itemLoot" },
+	{ dir = "LootRolls", key = "lootRolls" },
 	{ dir = "Money", key = "money" },
 	{ dir = "PartyLoot", key = "partyLoot" },
 	{ dir = "Professions", key = "profession" },
@@ -95,6 +96,8 @@ describe("sample rows", function()
 			end)
 
 			before_each(function()
+				-- Loot Rolls declares no Main frame entry; a live frame inherits "**".
+				features[entry.key] = features[entry.key] or ns.defaults.global.frames["**"].features[entry.key]
 				features[entry.key].enabled = true
 			end)
 

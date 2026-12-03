@@ -9,21 +9,6 @@ RLF_RowBackdropMixin = {}
 
 local FALLBACK_BACKGROUND_TEXTURE = "Interface/Buttons/WHITE8X8"
 
-local featureKeyForType = {
-	[G_RLF.FeatureModule.ItemLoot] = "itemLoot",
-	[G_RLF.FeatureModule.PartyLoot] = "partyLoot",
-	[G_RLF.FeatureModule.Currency] = "currency",
-	[G_RLF.FeatureModule.Money] = "money",
-	[G_RLF.FeatureModule.Experience] = "experience",
-	[G_RLF.FeatureModule.Reputation] = "reputation",
-	[G_RLF.FeatureModule.Profession] = "profession",
-	[G_RLF.FeatureModule.TravelPoints] = "travelPoints",
-	[G_RLF.FeatureModule.Transmog] = "transmog",
-	[G_RLF.FeatureModule.Summaries] = "summaries",
-	[G_RLF.FeatureModule.QuestObjectives] = "questObjectives",
-	[G_RLF.FeatureModule.Discoveries] = "discoveries",
-}
-
 --- Resolve the row's effective background colors.
 --- Uses frame styling as the baseline, then applies per-feature override
 --- colors when enabled for the row's feature type.
@@ -38,7 +23,7 @@ local function resolveBackgroundColors(row, stylingDb)
 	local gradientEnd = stylingDb.rowBackgroundGradientEnd
 	local textureColor = stylingDb.rowBackgroundTextureColor
 
-	local featureKey = featureKeyForType[row.type]
+	local featureKey = G_RLF.FeatureKeyForType[row.type]
 	if not featureKey then
 		return gradientStart, gradientEnd, textureColor, nil
 	end

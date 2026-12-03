@@ -5,6 +5,8 @@ local before_each = busted.before_each
 local describe = busted.describe
 local it = busted.it
 
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("Summaries module", function()
 	local Summaries, ns, sendMessageSpy, summariesCfg, bags, registeredEvents, registeredMessages
 	local vendorInstalled, vendorActions, timers
@@ -131,6 +133,7 @@ describe("Summaries module", function()
 			end,
 		}
 
+		useModuleSettings(ns, "Summaries", "summaries")
 		Summaries = assert(loadfile("RPGLootFeed/Features/Summaries/Summaries.lua"))("TestAddon", ns)
 
 		-- The bag adapter reads from the `bags` table each test fills in; bags are indexed from 0.
@@ -603,10 +606,7 @@ describe("Summaries module", function()
 			before_each(function()
 				rows = {}
 				itemConfig = { junkIndicator = { enabled = true, corner = "TOPRIGHT" } }
-				ns.db.global.frames = { [1] = {} }
-				ns.DbAccessor.Feature = function()
-					return itemConfig
-				end
+				ns.db.global.frames = { [1] = { features = { itemLoot = itemConfig } } }
 				ns.LootDisplay = {
 					GetFrame = function()
 						return {
@@ -802,6 +802,30 @@ describe("Summaries module", function()
 			-- Still full on the next bag update: nothing new to say.
 			Summaries:CheckBagSpace()
 			assert.equal(0, #shownRows())
+		end)
+	end)
+
+	describe("options preview rows", function()
+		it("shows one row for each summary the frame has on", function()
+			local shown = {}
+			ns.Summaries = Summaries
+			ns.DbAccessor.Feature = function()
+				return { enabled = true, junk = { enabled = true }, bagSpace = { enabled = false } }
+			end
+			ns.LootElementBase = {
+				fromPayload = function(_, payload)
+					shown[#shown + 1] = payload.key
+					return { Show = function() end }
+				end,
+			}
+			Summaries.IsEnabled = function()
+				return true
+			end
+			assert(loadfile("RPGLootFeed/Features/Summaries/SummariesSample.lua"))("TestAddon", ns)
+
+			Summaries:GetSampleRows(1, { summaries = { enabled = true } })
+
+			assert.same({ "sample_summary_junk" }, shown)
 		end)
 	end)
 end)

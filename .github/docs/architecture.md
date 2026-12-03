@@ -450,10 +450,16 @@ storage layout are in [multi-frame-design.md](./multi-frame-design.md#module-set
   `RPGLootFeed_spec/_mocks/Internal/moduleSettings.lua`.
 - `Register()` must run before `AceDB:New`.
 
-`Experience/` is the reference. `Currency/`, `Discoveries/`, `ItemLoot/`,
-`Money/`, `PartyLoot/`, `Professions/`, `QuestObjectives/`, `Reputation/`,
-`Transmog/`, `TravelPoints/` and `OpenContainers/` follow it; the rest move in
-later phases of #710.
+`Experience/` is the reference; every feature module and `OpenContainers/` follow
+it. `RPGLootFeed_spec/Features/ModuleBoundary_spec.lua` fails on `G_RLF.db` or
+`DbAccessor` in any of them (`_Internals/` is Core). Summaries reads Item Loot's
+junk coin setting through `ModuleSettings:Peek()` until #708.
+
+A module with account-wide settings registers `global`, reads them with
+`:Global()` and adds its own options page with `:AddOptions()`. Caches and other
+player data are registered as `state` and reached with `:State(scope, name)`,
+which returns the live table. `utils/ReputationHelpers.lua` loads before the
+registration and looks Reputation's handle up on first use.
 
 A module with account-wide settings registers `global`, reads them with
 `:Global()` and adds its own options page with `:AddOptions()`. Caches and other

@@ -16,9 +16,9 @@ function G_RLF.LootRolls:GetSampleRows(frame, features)
 	if not self:IsEnabled() then
 		return
 	end
-	local lootDb = G_RLF.DbAccessor:Feature(frame, "lootRolls") or {}
+	local lootDb = self._settings:Frame(frame) or {}
 	local sampleIcon = nil
-	if lootDb.enableIcon ~= false and not G_RLF.db.global.misc.hideAllIcons then
+	if lootDb.enableIcon ~= false and not self._settings:CoreOption("hideAllIcons") then
 		local ok, icon = pcall(C_Item.GetItemIconByID, 14344)
 		sampleIcon = ok and icon or nil
 	end

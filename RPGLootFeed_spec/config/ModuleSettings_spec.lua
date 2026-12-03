@@ -71,6 +71,16 @@ describe("ModuleSettings", function()
 			assert.is_false(ns.defaults.global.frames[ns.Frames.MAIN].features.widgets.enabled)
 		end)
 
+		it("adds no Main frame entry when the Main frame inherits", function()
+			local s = spec()
+			s.mainFrameEnabled = nil
+			s.mainFrameInherits = true
+			ModuleSettings:Register(s)
+
+			assert.is_nil(ns.defaults.global.frames[ns.Frames.MAIN].features.widgets)
+			assert.is_false(ns.defaults.global.frames["**"].features.widgets.enabled)
+		end)
+
 		it("adds account settings and state at the declared keys", function()
 			ModuleSettings:Register(spec())
 

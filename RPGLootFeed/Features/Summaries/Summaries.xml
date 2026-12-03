@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Ui xsi:schemaLocation="http://www.blizzard.com/wow/ui/ ..\..\FrameXML\UI.xsd">
+    <Script file="SummariesSettings.lua"/>
     <Script file="Summaries.lua"/>
     <Script file="SummariesConfig.lua"/>
     <Script file="SummariesSample.lua"/>

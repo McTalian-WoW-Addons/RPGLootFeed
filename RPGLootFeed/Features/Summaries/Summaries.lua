@@ -19,6 +19,7 @@ local Summaries = G_RLF.FeatureBase:new("Summaries", {
 	},
 	logging = true,
 }, "AceEvent-3.0")
+Summaries._settings = G_RLF.ModuleSettings:Get("summaries")
 
 --- How full the bags are, from the least to the most serious.
 ---@enum RLF_BagLevel
@@ -59,7 +60,7 @@ local RECHECK_INTERVAL_SECONDS = 0.5
 --- The first frame's summaries settings that has the feature on, or frame 1's.
 ---@return table
 function Summaries:Config()
-	return G_RLF.DbAccessor:AnyFeatureConfig("summaries") or {}
+	return self._settings:Active() or {}
 end
 
 --- How long a summary row stays, from the setting. Nil (the feed's normal show time) when it is 0.
@@ -75,7 +76,7 @@ end
 
 local function iconFor(self, icon)
 	local config = self:Config()
-	if not config.enableIcon or G_RLF.db.global.misc.hideAllIcons then
+	if not self._settings:ShowsIcon(config) then
 		return nil
 	end
 	return icon
@@ -242,8 +243,9 @@ function Summaries:MarkVendorRow(rowKey, attempt)
 	end
 	attempt = attempt or 1
 	local waiting = false
-	for frameId in pairs(G_RLF.db.global.frames) do
-		local itemConfig = G_RLF.DbAccessor:Feature(frameId, "itemLoot") or {}
+	for _, frameId in ipairs(self._settings:FrameIds()) do
+		-- Transitional read of Item Loot's settings until Summaries is an event consumer (#708).
+		local itemConfig = G_RLF.ModuleSettings:Peek("itemLoot", frameId) or {}
 		local junkConfig = itemConfig.junkIndicator
 		if junkConfig and junkConfig.enabled then
 			local frame = G_RLF.LootDisplay:GetFrame(frameId)
@@ -496,7 +498,7 @@ function Summaries:OnInitialize()
 	self.pendingVendorItems = {}
 	self.vendorAttempts = {}
 	self.recheckScheduled = false
-	if G_RLF.DbAccessor:IsFeatureNeededByAnyFrame("summaries") then
+	if self._settings:IsNeeded() then
 		self:Enable()
 	else
 		self:Disable()

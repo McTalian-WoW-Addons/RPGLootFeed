@@ -145,8 +145,9 @@ per-frame table, and keeps owning frames, those keys and the frame filters.
 | `global`         | `db.global[global.key]` (account settings)    |
 | `state`          | `db.global`, `db.char` or `db.locale`, by name |
 
-Migration to this API is per module (#710). Modules not yet moved still declare
-their defaults in `config/ConfigOptions.lua`.
+A module with no Main frame defaults of its own registers `mainFrameInherits`.
+`FeatureRegistry:Register()` maps each element type to its settings key
+(`G_RLF.FeatureKeyForType`).
 
 ### Decision: module settings stay in `RPGLootFeedDB` (#710)
 
@@ -209,7 +210,8 @@ central routing authority.
 A feature module is **enabled** when at least one frame has it enabled, and
 **disabled** when no frame does. Checked at startup (`OnInitialize`), when a
 feature toggle changes, and when a frame is created or deleted. Implemented
-via `DbAccessor:IsFeatureNeededByAnyFrame(featureKey)`.
+via `DbAccessor:IsFeatureNeededByAnyFrame(featureKey)`, which modules reach as
+`handle:IsNeeded()`.
 
 ---
 

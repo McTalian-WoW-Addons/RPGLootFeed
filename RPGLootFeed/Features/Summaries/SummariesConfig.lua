@@ -10,8 +10,9 @@ local G_RLF = ns
 ---@param order number
 ---@return table
 function G_RLF.Summaries:BuildConfigArgs(frameId, order)
+	local settings = self._settings
 	local function fc()
-		return G_RLF.db.global.frames[frameId].features.summaries
+		return settings:Frame(frameId)
 	end
 	local function off()
 		return not fc().enabled
@@ -26,7 +27,7 @@ function G_RLF.Summaries:BuildConfigArgs(frameId, order)
 				name = "|cFFFFAA00" .. G_RLF.L["DisableAllInteractionFeatureWarning"] .. "|r", -- nocheck
 				order = 0.9,
 				hidden = function()
-					return not G_RLF.DbAccessor:AllInteractionDisabled(frameId)
+					return not settings:AllInteractionDisabled(frameId)
 				end,
 			},
 			enableSummaries = {
@@ -38,8 +39,7 @@ function G_RLF.Summaries:BuildConfigArgs(frameId, order)
 					return fc().enabled
 				end,
 				set = function(_, value)
-					fc().enabled = value
-					G_RLF.DbAccessor:UpdateFeatureModuleState("summaries")
+					settings:SetEnabled(frameId, value)
 					G_RLF.LootDisplay:RefreshSampleRowsIfShown()
 				end,
 				order = 1,
@@ -65,7 +65,7 @@ function G_RLF.Summaries:BuildConfigArgs(frameId, order)
 						desc = G_RLF.L["ShowItemIconDesc"],
 						width = "double",
 						disabled = function()
-							return off() or G_RLF.db.global.misc.hideAllIcons
+							return off() or settings:CoreOption("hideAllIcons")
 						end,
 						get = function()
 							return fc().enableIcon
