@@ -12,6 +12,7 @@ local G_RLF = ns
 
 ---@class RLF_LootRolls: RLF_Module, AceEvent-3.0, AceBucket-3.0
 local LootRolls = G_RLF.FeatureBase:new("LootRolls", { logging = true }, "AceEvent-3.0", "AceBucket-3.0")
+LootRolls._settings = G_RLF.ModuleSettings:Get("lootRolls")
 
 LootRolls._adapter = G_RLF.WoWAPI.LootRolls
 
@@ -674,7 +675,7 @@ end
 
 function LootRolls:OnInitialize()
 	self:LogDebug("LootRolls:OnInitialize()", addonName, self.moduleName)
-	if G_RLF.DbAccessor:IsFeatureNeededByAnyFrame("lootRolls") then
+	if self._settings:IsNeeded() then
 		self:Enable()
 	else
 		self:Disable()

@@ -161,23 +161,6 @@ function DbAccessor:AnyFeatureConfig(featureKey)
 	return nil
 end
 
---- Maps feature DB keys to their FeatureModule enum values.
-local featureKeyToModule = {
-	itemLoot = "ItemLoot",
-	partyLoot = "PartyLoot",
-	currency = "Currency",
-	money = "Money",
-	experience = "Experience",
-	reputation = "Reputation",
-	profession = "Professions",
-	travelPoints = "TravelPoints",
-	transmog = "Transmog",
-	lootRolls = "LootRolls",
-	summaries = "Summaries",
-	questObjectives = "QuestObjectives",
-	discoveries = "Discoveries",
-}
-
 --- Check whether at least one frame has the given feature enabled.
 --- @param featureKey string  One of: itemLoot, partyLoot, currency, money, experience, reputation, profession, travelPoints, transmog, lootRolls
 --- @return boolean
@@ -198,10 +181,11 @@ end
 --- Call this from config enable toggles after changing a per-frame feature flag.
 --- @param featureKey string  One of: itemLoot, partyLoot, currency, money, experience, reputation, profession, travelPoints, transmog, lootRolls
 function DbAccessor:UpdateFeatureModuleState(featureKey)
-	local moduleName = featureKeyToModule[featureKey]
-	if not moduleName then
+	local registration = G_RLF.FeatureRegistry.features[featureKey]
+	if not registration then
 		return
 	end
+	local moduleName = registration.module.moduleName
 	if self:IsFeatureNeededByAnyFrame(featureKey) then
 		G_RLF.RLF:EnableModule(moduleName)
 	else

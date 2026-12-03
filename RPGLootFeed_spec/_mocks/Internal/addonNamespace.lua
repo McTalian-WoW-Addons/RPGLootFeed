@@ -3,6 +3,8 @@ local stub = busted.stub
 local embedLibs = require("RPGLootFeed_spec._mocks.Libs.embedLibUtil")
 local addonNamespaceMocks = {}
 
+local featureRegistrations = require("RPGLootFeed_spec._mocks.Internal.featureRegistrations")
+
 --- @enum addonNamespaceMocks.LoadSections
 addonNamespaceMocks.LoadSections = {
 	None = 0,
@@ -189,6 +191,7 @@ function addonNamespaceMocks:unitLoadedAfter(loadSection)
 	end
 	if loadSection >= addonNamespaceMocks.LoadSections.UtilsEnums then
 		assert(loadfile("RPGLootFeed/utils/Enums.lua"))("TestAddon", ns)
+		ns.FeatureKeyForType = featureRegistrations().FeatureKeyForType
 	end
 	if loadSection >= addonNamespaceMocks.LoadSections.UtilsGameVersionHelpers then
 		ns.ClassicToRetail = {}

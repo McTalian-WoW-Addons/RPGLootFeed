@@ -14,7 +14,7 @@ function G_RLF.Summaries:GetSampleRows(frame, features)
 	if not self:IsEnabled() then
 		return
 	end
-	local summariesDb = G_RLF.DbAccessor:Feature(frame, "summaries") or {}
+	local summariesDb = self._settings:Frame(frame) or {}
 	local junk = summariesDb.junk or {}
 	local bags = summariesDb.bagSpace or {}
 	if junk.enabled then

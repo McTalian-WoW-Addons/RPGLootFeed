@@ -6,6 +6,8 @@ local describe = busted.describe
 local it = busted.it
 local setup = busted.setup
 
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("SummariesConfig module", function()
 	local ns, cfg, updated
 
@@ -15,6 +17,7 @@ describe("SummariesConfig module", function()
 		-- In production Summaries.lua runs first and FeatureBase:new() sets G_RLF.Summaries;
 		-- the config file then attaches BuildConfigArgs to that same table.
 		ns.Summaries = { moduleName = "Summaries" }
+		ns.Summaries._settings = useModuleSettings(ns, "Summaries", "summaries")
 		assert(loadfile("RPGLootFeed/Features/Summaries/SummariesConfig.lua"))("TestAddon", ns)
 	end)
 
@@ -33,6 +36,9 @@ describe("SummariesConfig module", function()
 		ns.db = { global = { misc = { hideAllIcons = false }, frames = { [1] = { features = { summaries = cfg } } } } }
 		updated = {}
 		ns.DbAccessor = ns.DbAccessor or {}
+		ns.DbAccessor.Feature = function(_, frameId, featureKey)
+			return ns.db.global.frames[frameId].features[featureKey]
+		end
 		ns.DbAccessor.UpdateFeatureModuleState = function(_, key)
 			table.insert(updated, key)
 		end

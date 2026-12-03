@@ -14,6 +14,10 @@ local G_RLF = ns
 ---
 ---@class RLF_FeatureRegistry
 G_RLF.FeatureLogMetadata = {}
+--- Maps a loot element's .type (a feature module's name) to the key of its settings
+--- in db.global.frames[id].features. Filled by Register().
+---@type table<string, string>
+G_RLF.FeatureKeyForType = {}
 G_RLF.mainFeatureOrder = G_RLF.mainFeatureOrder or {}
 
 G_RLF.FeatureRegistry = {
@@ -81,6 +85,7 @@ function G_RLF.FeatureRegistry:Register(opts)
 
 	-- ── FeatureModule enum ─────────────────────────────────────────────────
 	G_RLF.FeatureModule[name] = name
+	G_RLF.FeatureKeyForType[name] = opts.key
 
 	-- ── mainFeatureOrder ───────────────────────────────────────────────────
 	if opts.order then

@@ -187,4 +187,39 @@ describe("DbAccessors module", function()
 			assert.is_true(result.mockFramePartyAnimations)
 		end)
 	end)
+
+	describe("UpdateFeatureModuleState", function()
+		local enabled, disabled
+
+		before_each(function()
+			ns.FeatureRegistry = { features = { profession = { module = { moduleName = "Professions" } } } }
+			enabled, disabled = {}, {}
+			ns.RLF = {
+				EnableModule = function(_, name)
+					enabled[#enabled + 1] = name
+				end,
+				DisableModule = function(_, name)
+					disabled[#disabled + 1] = name
+				end,
+			}
+			ns.db = { global = { frames = { [1] = { features = { profession = { enabled = true } } } } } }
+		end)
+
+		it("enables the module registered for the key while a frame needs it", function()
+			DbAccessor:UpdateFeatureModuleState("profession")
+			assert.same({ "Professions" }, enabled)
+		end)
+
+		it("disables it once no frame does", function()
+			ns.db.global.frames[1].features.profession.enabled = false
+			DbAccessor:UpdateFeatureModuleState("profession")
+			assert.same({ "Professions" }, disabled)
+		end)
+
+		it("ignores a key nothing registered", function()
+			DbAccessor:UpdateFeatureModuleState("nothing")
+			assert.same({}, enabled)
+			assert.same({}, disabled)
+		end)
+	end)
 end)

@@ -9,6 +9,8 @@ local it = busted.it
 local spy = busted.spy
 local stub = busted.stub
 
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("LootRolls Module", function()
 	local _ = match._
 	---@type RLF_LootRolls, table
@@ -150,6 +152,7 @@ describe("LootRolls Module", function()
 			end,
 		}
 
+		useModuleSettings(ns, "LootRolls", "lootRolls")
 		LootRolls = assert(loadfile("RPGLootFeed/Features/LootRolls/LootRolls.lua"))("TestAddon", ns)
 
 		-- Per-test adapter overrides: reset to defaults each test, mirroring

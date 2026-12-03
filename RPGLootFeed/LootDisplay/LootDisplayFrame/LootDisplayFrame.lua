@@ -17,30 +17,12 @@ local G_RLF = ns
 ---@field hasPinnedRow boolean
 LootDisplayFrameMixin = {}
 
--- Maps a loot element's .type field (G_RLF.FeatureModule value) to the
--- matching key in db.global.frames[id].features.
-local featureKeyForType = {
-	[G_RLF.FeatureModule.ItemLoot] = "itemLoot",
-	[G_RLF.FeatureModule.PartyLoot] = "partyLoot",
-	[G_RLF.FeatureModule.Currency] = "currency",
-	[G_RLF.FeatureModule.Money] = "money",
-	[G_RLF.FeatureModule.Experience] = "experience",
-	[G_RLF.FeatureModule.Reputation] = "reputation",
-	[G_RLF.FeatureModule.Profession] = "profession",
-	[G_RLF.FeatureModule.TravelPoints] = "travelPoints",
-	[G_RLF.FeatureModule.Transmog] = "transmog",
-	[G_RLF.FeatureModule.LootRolls] = "lootRolls",
-	[G_RLF.FeatureModule.Summaries] = "summaries",
-	[G_RLF.FeatureModule.QuestObjectives] = "questObjectives",
-	[G_RLF.FeatureModule.Discoveries] = "discoveries",
-}
-
 --- Check whether this frame should display the given loot element based on
 --- the frame's per-feature configuration.
 --- @param element RLF_BaseLootElement
 --- @return boolean
 function LootDisplayFrameMixin:IsFeatureEnabled(element)
-	local featureKey = featureKeyForType[element.type]
+	local featureKey = G_RLF.FeatureKeyForType[element.type]
 	if not featureKey then
 		-- Non-feature elements (e.g. Notifications) fall back to their own
 		-- module-level IsEnabled gate and only show on the main frame.
@@ -77,7 +59,7 @@ end
 --- @param element RLF_BaseLootElement
 --- @return boolean
 function LootDisplayFrameMixin:PassesPerFrameFilters(element)
-	local featureKey = featureKeyForType[element.type]
+	local featureKey = G_RLF.FeatureKeyForType[element.type]
 	if not featureKey then
 		-- Non-feature elements carry no filter metadata.
 		return true

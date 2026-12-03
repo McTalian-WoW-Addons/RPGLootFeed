@@ -1,4 +1,5 @@
 local nsMocks = require("RPGLootFeed_spec._mocks.Internal.addonNamespace")
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
 local assert = require("luassert")
 local busted = require("busted")
 local before_each = busted.before_each
@@ -91,6 +92,7 @@ describe("beta features ship disabled", function()
 	before_each(function()
 		local ns = nsMocks:unitLoadedAfter(nsMocks.LoadSections.Utils)
 		assert(loadfile("RPGLootFeed/config/ConfigOptions.lua"))("TestAddon", ns)
+		useModuleSettings(ns, "LootRolls", "lootRolls")
 		defaults = ns.defaults.global.frames["**"].features
 	end)
 
