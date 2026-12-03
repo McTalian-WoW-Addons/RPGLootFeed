@@ -458,7 +458,7 @@ end
 ---@param messageType any
 ---@param message any
 function RLF:LogInfoMessage(_, messageType, message)
-	G_RLF:LogDebug(string.format("[QOBJ] type=%s message=%s", tostring(messageType), tostring(message)))
+	G_RLF:LogDebug(string.format("[INFO_MSG] type=%s message=%s", tostring(messageType), tostring(message)))
 end
 --@end-alpha@
 

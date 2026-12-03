@@ -154,7 +154,7 @@ describe("Support options (issue #650)", function()
 					assert.equal("execute", option.type)
 				end
 			end
-			assert.equal(11, count)
+			assert.equal(12, count)
 		end)
 	end)
 end)

@@ -812,6 +812,31 @@ describe("LootDisplayFrameMixin", function()
 			end)
 		end)
 
+		describe("quest objective complete", function()
+			local function filterWith(showCompleted, kind)
+				ns.db.global.frames[ns.Frames.MAIN] = {
+					features = { questObjectives = { enabled = true, showCompleted = showCompleted } },
+				}
+				return frame:PassesPerFrameFilters({
+					type = ns.FeatureModule.QuestObjectives,
+					filterObjectiveKind = kind,
+				})
+			end
+
+			it("is dropped on a frame that does not show it", function()
+				assert.is_false(filterWith(false, "complete"))
+			end)
+
+			it("is kept on a frame that shows it", function()
+				assert.is_true(filterWith(true, "complete"))
+			end)
+
+			it("never affects progress rows", function()
+				assert.is_true(filterWith(false, "kill"))
+				assert.is_true(filterWith(false, "item"))
+			end)
+		end)
+
 		it("frame 1 and frame 2 can have independent quality settings", function()
 			ns.db.global.frames[ns.Frames.MAIN] = {
 				features = {

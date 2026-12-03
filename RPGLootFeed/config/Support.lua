@@ -44,6 +44,7 @@ local function feedLogButtons()
 		{ type = FeatureModule.Transmog, label = G_RLF.L["Transmog"] },
 		{ type = FeatureModule.LootRolls, label = G_RLF.L["Loot Rolls"] },
 		{ type = FeatureModule.Summaries, label = G_RLF.L["Summaries"] },
+		{ type = FeatureModule.QuestObjectives, label = G_RLF.L["Quest Objectives"] },
 	}
 end
 

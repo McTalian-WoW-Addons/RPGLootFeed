@@ -17,6 +17,7 @@ G_RLF.defaults.global.blizzOverrides = {
 	bossBannerConfig = G_RLF.DisableBossBanner.ENABLED,
 	disableBlizzLootHistoryAutoShow = false,
 	hideBlizzLootRollFrames = false,
+	hideBlizzQuestObjectiveText = false,
 }
 
 G_RLF.options.args.blizz = {
@@ -78,6 +79,24 @@ G_RLF.options.args.blizz = {
 						G_RLF.RLF:GetModule(G_RLF.BlizzModule.MoneyAlerts):ApplyHookSetting()
 					end,
 					order = 4,
+				},
+				hideQuestObjectiveText = {
+					type = "toggle",
+					name = G_RLF.L["Hide Blizzard Quest Objective Text"],
+					desc = G_RLF.L["HideBlizzQuestObjectiveTextDesc"],
+					width = "full",
+					disabled = function()
+						local override = G_RLF.RLF:GetModule(G_RLF.BlizzModule.QuestObjectiveText, true)
+						return not override or not override:IsSupported()
+					end,
+					get = function()
+						return G_RLF.db.global.blizzOverrides.hideBlizzQuestObjectiveText
+					end,
+					set = function(_, value)
+						G_RLF.db.global.blizzOverrides.hideBlizzQuestObjectiveText = value
+						G_RLF.RLF:GetModule(G_RLF.BlizzModule.QuestObjectiveText):ApplySetting()
+					end,
+					order = 4.5,
 				},
 				bossBanner = {
 					type = "select",

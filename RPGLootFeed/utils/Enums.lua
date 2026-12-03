@@ -105,6 +105,7 @@ G_RLF.FeatureModule = {
 	Transmog = "Transmog",
 	LootRolls = "LootRolls",
 	Summaries = "Summaries",
+	QuestObjectives = "QuestObjectives",
 }
 
 --- Maps a loot element's .type (a FeatureModule value) to the key of its settings in
@@ -122,6 +123,7 @@ G_RLF.FeatureKeyForType = {
 	[G_RLF.FeatureModule.Transmog] = "transmog",
 	[G_RLF.FeatureModule.LootRolls] = "lootRolls",
 	[G_RLF.FeatureModule.Summaries] = "summaries",
+	[G_RLF.FeatureModule.QuestObjectives] = "questObjectives",
 }
 
 --- Item classes that can have their own display duration, in the order they are
@@ -286,6 +288,7 @@ G_RLF.BlizzModule = {
 	MoneyAlerts = "MoneyAlerts",
 	LootHistory = "LootHistory",
 	LootRollFrames = "LootRollFrames",
+	QuestObjectiveText = "QuestObjectiveText",
 }
 
 ---@enum G_RLF.SupportModule
@@ -373,6 +376,8 @@ G_RLF.DefaultIcons = {
 	TRANSMOG = 3889767,
 	-- INV_Misc_Bag_08; present on every shipped flavor.
 	BAG_SPACE = 133633,
+	-- Interface\GossipFrame\ActiveQuestIcon, the "?" of a quest in progress.
+	QUEST_OBJECTIVE = 132048,
 }
 
 G_RLF.RowBackground = {

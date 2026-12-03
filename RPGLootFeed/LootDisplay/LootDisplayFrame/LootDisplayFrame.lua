@@ -31,6 +31,7 @@ local featureKeyForType = {
 	[G_RLF.FeatureModule.Transmog] = "transmog",
 	[G_RLF.FeatureModule.LootRolls] = "lootRolls",
 	[G_RLF.FeatureModule.Summaries] = "summaries",
+	[G_RLF.FeatureModule.QuestObjectives] = "questObjectives",
 }
 
 --- Check whether this frame should display the given loot element based on
@@ -130,6 +131,11 @@ function LootDisplayFrameMixin:PassesPerFrameFilters(element)
 				return false
 			end
 		end
+	end
+
+	-- ── Objective complete (QuestObjectives) ──────────────────────────────────
+	if element.filterObjectiveKind == "complete" and not featureCfg.showCompleted then
+		return false
 	end
 
 	return true

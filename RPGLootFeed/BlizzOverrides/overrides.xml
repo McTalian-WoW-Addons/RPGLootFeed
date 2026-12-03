@@ -8,4 +8,5 @@
     <Script file="MoneyAlerts.lua"/>
     <Script file="LootHistory.lua"/>
     <Script file="LootRollFrames.lua"/>
+    <Script file="QuestObjectiveText.lua"/>
 </Ui>
