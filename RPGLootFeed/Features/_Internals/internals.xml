@@ -5,6 +5,8 @@
     <Script file="PublicAPI.lua"/>
     <Script file="TextTemplateEngine.lua"/>
     <Script file="LootElementBase.lua"/>
+    <Script file="PublicRenderers.lua"/>
+    <Script file="PublicEventRows.lua"/>
     <Script file="FeatureBase.lua"/>
     <Script file="RLF_Notifications.lua"/>
     <Script file="RLF_Communications.lua"/>

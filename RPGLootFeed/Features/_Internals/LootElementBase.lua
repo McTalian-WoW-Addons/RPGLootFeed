@@ -45,6 +45,14 @@ function G_RLF.LootElementBase:new()
 	element.itemCount = nil
 	element.unit = nil
 
+	-- Set only on elements built from public events (PublicEventRows).
+	---@type boolean? A merged event's quantity replaces the row's total
+	element.replacesTotal = nil
+	---@type string? Row key prefix for a unit row, instead of the unit token
+	element.unitKey = nil
+	---@type fun()? Called once per event if any frame accepts it
+	element.onAccepted = nil
+
 	-- ── Text providers ─────────────────────────────────────────────────────────
 	element.textFn = nil
 	element.secondaryTextFn = nil

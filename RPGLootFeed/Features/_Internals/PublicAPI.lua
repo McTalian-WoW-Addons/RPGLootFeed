@@ -33,6 +33,7 @@ local ALL_TYPES = "*"
 ---@field RegisterCallback fun(owner: table|string, eventType: string, fn: function|string, arg?: any)
 ---@field UnregisterCallback fun(owner: table|string, eventType: string)
 ---@field UnregisterAllCallbacks fun(...: table|string)
+---@field RegisterRenderer fun(eventType: string, renderer: RLF_Renderer): boolean Defined in PublicRenderers.lua
 local PublicAPI = {
 	API_VERSION = 0,
 	ALL_TYPES = ALL_TYPES,
