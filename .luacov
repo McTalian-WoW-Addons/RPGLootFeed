@@ -6,7 +6,25 @@ html = {
 	outputDirectory = "luacov-html",
 	projectName = "RPGLootFeed",
 }
-exclude = { "RPGLootFeed/locale", "RPGLootFeed/GameTesting", "RPGLootFeed/config/Migrations" }
-include = {
-    "^RPGLootFeed%/.+$",
-}
+
+-- Addon folders are discovered with the Makefile's rule: any top-level <Name>/
+-- holding <Name>/<Name>.toc. Spec folders have no toc, so they stay out.
+local lfs = require("lfs")
+local addons = {}
+for name in lfs.dir(".") do
+	if name:sub(1, 1) ~= "." and lfs.attributes(name .. "/" .. name .. ".toc", "mode") == "file" then
+		addons[#addons + 1] = name
+	end
+end
+table.sort(addons)
+
+include = {}
+exclude = {}
+for _, name in ipairs(addons) do
+	-- Escape the folder name: it is literal text inside these Lua patterns.
+	local dir = name:gsub("%p", "%%%0")
+	include[#include + 1] = "^" .. dir .. "%/.+$"
+	for _, skipped in ipairs({ "locale", "GameTesting", "config/Migrations" }) do
+		exclude[#exclude + 1] = dir .. "/" .. skipped
+	end
+end

@@ -12,6 +12,21 @@ RPGLootFeed has a **hybrid testing strategy** combining automated unit tests wit
 
 Mirrors the main addon structure with `_spec.lua` files for each module.
 
+### Multiple addon folders
+
+The make targets and `.luacov` discover addon folders: any top-level `<Name>/` holding `<Name>/<Name>.toc`, with `RPGLootFeed` first as the core. `make <target> ADDONS="A B"` narrows the list; it is read from the command line only, never from the shell environment.
+
+| Per addon         | Rule                                                                              |
+| ----------------- | --------------------------------------------------------------------------------- |
+| Specs             | `<Name>_spec/`, mirroring `<Name>/`; every spec dir runs in one busted run        |
+| Mocks             | Shared: `require("RPGLootFeed_spec._mocks...")`; the suite helper is the core's   |
+| Loading a file    | `loadfile("<Name>/<path>.lua")("TestAddon", ns)`                                  |
+| Locale            | `<Name>/locale/enUS.lua`, checked against that folder's own source only           |
+| Packaging         | `<Name>/.pkgmeta` is required; `make dev` builds into `./.release/<Name>/`        |
+| Not covered       | `boot_sim` simulates the core only; `watch` takes one folder (`ADDON=<Name>`)     |
+
+`make test_tooling` checks this against a temporary two-addon repo. Run it after changing the `Makefile`, `.busted` or `.luacov`.
+
 ### Test Framework
 
 **Busted**: Lua testing framework (https://olivinelabs.com/busted/)
