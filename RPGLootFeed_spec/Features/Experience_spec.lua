@@ -53,16 +53,24 @@ describe("Experience module", function()
 					misc = { hideAllIcons = false, showOneQuantity = false },
 				},
 			},
+			-- Experience takes its settings handle at load time.
+			ModuleSettings = {
+				Get = function(_, key)
+					assert(key == "experience")
+					return {
+						Active = function()
+							return ns.db.global.xp
+						end,
+						IsNeeded = function()
+							return true
+						end,
+						ShowsIcon = function(_, config)
+							return config.enableIcon and not ns.db.global.misc.hideAllIcons
+						end,
+					}
+				end,
+			},
 			DbAccessor = {
-				IsFeatureNeededByAnyFrame = function()
-					return true
-				end,
-				AnyFeatureConfig = function(_, featureKey)
-					if featureKey == "experience" then
-						return ns.db.global.xp
-					end
-					return nil
-				end,
 				Animations = function(_, frameId)
 					return ns.db.global.animations
 				end,

@@ -18,6 +18,7 @@ local Xp = G_RLF.FeatureBase:new("Experience", {
 	},
 	logging = true,
 }, "AceEvent-3.0")
+Xp._settings = G_RLF.ModuleSettings:Get("experience")
 local currentXP, currentMaxXP, currentLevel
 
 -- Context provider function to be registered when module is enabled
@@ -54,7 +55,7 @@ function Xp:BuildPayload(quantity)
 	-- Generate text elements using the data-driven approach
 	local textElements = self:GenerateTextElements(quantity)
 
-	local xpConfig = G_RLF.DbAccessor:AnyFeatureConfig("experience") or {}
+	local xpConfig = self._settings:Active() or {}
 
 	---@type RLF_LootElementData
 	local elementData = {
@@ -62,7 +63,7 @@ function Xp:BuildPayload(quantity)
 		type = G_RLF.FeatureModule.Experience,
 		textElements = textElements,
 		quantity = quantity,
-		icon = (xpConfig.enableIcon and not G_RLF.db.global.misc.hideAllIcons) and self.defaultIcons.XP or nil,
+		icon = self._settings:ShowsIcon(xpConfig) and self.defaultIcons.XP or nil,
 		quality = self.itemQualEnum.Epic,
 	}
 
@@ -89,7 +90,7 @@ function Xp:BuildPayload(quantity)
 
 		-- Item count display (current level)
 		itemCountFn = function()
-			local xpCfg = G_RLF.DbAccessor:AnyFeatureConfig("experience") or {}
+			local xpCfg = Xp._settings:Active() or {}
 			if not xpCfg.showCurrentLevel then
 				return nil
 			end
@@ -113,7 +114,7 @@ end
 function Xp:GenerateTextElements(quantity)
 	local elements = {}
 
-	local xpTextColor = (G_RLF.DbAccessor:AnyFeatureConfig("experience") or {}).experienceTextColor or { 1, 0, 1, 0.8 }
+	local xpTextColor = (self._settings:Active() or {}).experienceTextColor or { 1, 0, 1, 0.8 }
 
 	-- Row 1: Primary experience display
 	elements[1] = {}
@@ -149,7 +150,7 @@ local function initXpValues()
 end
 
 function Xp:OnInitialize()
-	if G_RLF.DbAccessor:IsFeatureNeededByAnyFrame("experience") then
+	if self._settings:IsNeeded() then
 		self:Enable()
 	else
 		self:Disable()

@@ -14,7 +14,7 @@ function G_RLF.Experience:GetSampleRows(frame, features)
 	if not self:IsEnabled() then
 		return
 	end
-	local xpDb = G_RLF.DbAccessor:Feature(frame, "experience") or {}
+	local xpDb = self._settings:Frame(frame) or {}
 	local quantity = 1500
 	local xpTextElements = self:GenerateTextElements(quantity)
 	local xpElementData = {
@@ -22,7 +22,7 @@ function G_RLF.Experience:GetSampleRows(frame, features)
 		type = "Experience",
 		textElements = xpTextElements,
 		quantity = quantity,
-		icon = (xpDb.enableIcon and not G_RLF.db.global.misc.hideAllIcons) and G_RLF.DefaultIcons.XP or nil,
+		icon = self._settings:ShowsIcon(xpDb) and G_RLF.DefaultIcons.XP or nil,
 		quality = G_RLF.ItemQualEnum.Epic,
 	}
 	G_RLF.LootElementBase

@@ -131,6 +131,40 @@ automatically track code-side default changes — no migration needed.
 Migrations are only required when changing defaults for data that was
 **explicitly written** to SavedVariables (e.g. by migration v8).
 
+### Module settings
+
+Modules do not read or write `G_RLF.db`. A module declares what it owns in
+`Features/<Name>/<Name>Settings.lua` with `G_RLF.ModuleSettings:Register()` and
+reads it through the handle (`config/ModuleSettings.lua`). Core adds `enabled`,
+`backgroundOverride` and, on request, `keepUntilDismissed` to each feature's
+per-frame table, and keeps owning frames, those keys and the frame filters.
+
+| Registered       | Stored at                                     |
+| ---------------- | --------------------------------------------- |
+| `frameDefaults`  | `db.global.frames[id].features[key]`          |
+| `global`         | `db.global[global.key]` (account settings)    |
+| `state`          | `db.global`, `db.char` or `db.locale`, by name |
+
+Migration to this API is per module (#710). Modules not yet moved still declare
+their defaults in `config/ConfigOptions.lua`.
+
+### Decision: module settings stay in `RPGLootFeedDB` (#710)
+
+All settings and state stay in Core's SavedVariables at their existing paths.
+No data migration, AceDB namespaces or per-addon SavedVariables.
+
+|                    | `RPGLootFeedDB`, Core-owned (chosen)    | Per-addon SavedVariables                                           |
+| ------------------ | --------------------------------------- | ------------------------------------------------------------------ |
+| Profiles (#687)    | One profile system                      | Core mirrors every profile operation; unloaded modules diverge    |
+| Import/export (#689) | One tree, includes disabled modules   | Only loaded modules export                                         |
+| Per-frame settings | Stay inside the frame                   | Split across files by frame ID                                     |
+| Migration          | None                                    | Every setting moves, lazily per module; downgrades lose edits     |
+| Disabled/removed   | Data stays untouched                    | Data stays in WTF                                                  |
+| Cost               | Core's file keeps removed modules' data | Isolated per module                                                |
+
+`RPGLootFeed_spec/config/DefaultsSnapshot_spec.lua` holds the assembled
+defaults to their pre-registration snapshot.
+
 ### Migration v8
 
 Migration v8 copies pre-multi-frame settings into `frames[1].*`:

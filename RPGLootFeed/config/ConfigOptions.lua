@@ -276,22 +276,6 @@ G_RLF.defaults = {
 						plainTextMoney = false,
 						plainTextMoneyColored = false,
 					},
-					experience = {
-						enabled = true,
-						--- Keep this feature's rows in the feed until the player right-clicks them away.
-						keepUntilDismissed = false,
-						backgroundOverride = {
-							enabled = false,
-							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
-							gradientEnd = { 0.1, 0.1, 0.1, 0 },
-							textureColor = { 0, 0, 0, 1 },
-						},
-						experienceTextColor = { 1, 0, 1, 0.8 },
-						showCurrentLevel = true,
-						currentLevelColor = { 0.749, 0.737, 0.012, 1 },
-						currentLevelTextWrapChar = 5, -- ANGLE
-						enableIcon = true,
-					},
 					reputation = {
 						enabled = true,
 						--- Keep this feature's rows in the feed until the player right-clicks them away.
@@ -637,22 +621,6 @@ G_RLF.defaults = {
 						enableIcon = true,
 						plainTextMoney = false,
 						plainTextMoneyColored = false,
-					},
-					experience = {
-						enabled = false,
-						--- Keep this feature's rows in the feed until the player right-clicks them away.
-						keepUntilDismissed = false,
-						backgroundOverride = {
-							enabled = false,
-							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
-							gradientEnd = { 0.1, 0.1, 0.1, 0 },
-							textureColor = { 0, 0, 0, 1 },
-						},
-						experienceTextColor = { 1, 0, 1, 0.8 },
-						showCurrentLevel = true,
-						currentLevelColor = { 0.749, 0.737, 0.012, 1 },
-						currentLevelTextWrapChar = 5, -- ANGLE
-						enableIcon = true,
 					},
 					reputation = {
 						enabled = false,

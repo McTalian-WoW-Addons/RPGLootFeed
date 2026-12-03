@@ -20,6 +20,7 @@ argument-hint: <Name>
 3. Add `<Name> = "<Name>",` to `G_RLF.FeatureModule` in `RPGLootFeed/utils/Enums.lua`. Create `RPGLootFeed/Features/<Name>.lua`: header (`local addonName, ns = ...` / `local G_RLF = ns`), dependency locals, `local <Name> = FeatureBase:new(FeatureModule.<Name>, "AceEvent-3.0", ...)`, capture the adapter as `<Name>._<x>Adapter`, a `BuildPayload` method returning `RLF_ElementPayload`, `LootElementBase:fromPayload(payload):Show()` on the trigger event, `G_RLF.<Name> = <Name>` and `return <Name>`.
 4. Register `<Script file="<Name>.lua"/>` in `RPGLootFeed/Features/features.xml`, after the `_Internals/internals.xml` include that loads `FeatureBase`.
 5. When the feature has per-frame options, add `RPGLootFeed/config/Features/<Name>Config.lua` with `G_RLF.Build<Name>Args(frameId, order)`, following `TravelPointsConfig.lua`.
+   Declare its saved settings in `<Name>Settings.lua` with `G_RLF.ModuleSettings:Register`, following `Features/Experience/`.
 6. Add any user-facing string as a key: `/wow-dev:add-locale-key`.
 7. Add `RPGLootFeed_spec/Features/<Name>_spec.lua` mirroring `TravelPoints_spec.lua`.
 8. `git add` every new file — untracked files are skipped silently at build.
