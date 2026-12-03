@@ -209,6 +209,18 @@ function LootDisplayFrameMixin:ConfigureTestArea()
 	self:CreateArrowsTestArea()
 end
 
+--- Whether this frame shows a history tab and listens for the scroll wheel. The Main frame always
+--- has them while history is on, as it always has. Another frame only has them when it overrides
+--- the global loot history settings, so a frame nobody configured looks the same as before.
+---@return boolean
+function LootDisplayFrameMixin:HasHistoryControls()
+	if self.frameType == G_RLF.Frames.MAIN then
+		return true
+	end
+	local frame = G_RLF.db.global.frames[self.frameType]
+	return frame ~= nil and frame.lootHistory ~= nil and frame.lootHistory.override == true
+end
+
 -- Create the tab frame and anchor it to the loot frame
 function LootDisplayFrameMixin:CreateTab()
 	self.tab = CreateFrame("Button", nil, UIParent, "UIPanelButtonTemplate") --[[@as Button]]
@@ -247,7 +259,7 @@ function LootDisplayFrameMixin:UpdateTabAppearance()
 		return
 	end
 
-	local historyDb = G_RLF.db.global.lootHistory
+	local historyDb = G_RLF.DbAccessor:LootHistory(self.frameType)
 	local tabSize = math.max(historyDb.tabSize or 14, 1)
 	local xOffset = historyDb.tabXOffset or 0
 	local yOffset = historyDb.tabYOffset or 0
@@ -287,13 +299,14 @@ function LootDisplayFrameMixin:UpdateTabVisibility()
 		return
 	end
 
-	local isEnabled = G_RLF.db.global.lootHistory.enabled
+	local historyDb = G_RLF.DbAccessor:LootHistory(self.frameType)
+	local isEnabled = historyDb.enabled and self:HasHistoryControls()
 	if not isEnabled then
 		self.tab:Hide()
 		return
 	end
 
-	local hideTab = G_RLF.db.global.lootHistory.hideTab
+	local hideTab = historyDb.hideTab
 	if hideTab then
 		self.tab:Hide()
 		return
@@ -473,8 +486,7 @@ function LootDisplayFrameMixin:ReleasePin(row)
 	end
 end
 
---- Create a single scroll-wheel capture frame for the MAIN loot frame.
---- Only called on the MAIN frame (one target for the whole addon).
+--- Create the scroll-wheel capture frame for this loot frame.
 --- history activation (issue #399).  The target covers the same area as the
 --- loot frame by default; size/anchor/offset are user-configurable.
 function LootDisplayFrameMixin:CreateScrollWheelTarget()
@@ -546,7 +558,7 @@ function LootDisplayFrameMixin:CreateScrollWheelTarget()
 	-- OnEnter/OnLeave need mouse *motion* only.  EnableMouse() would also turn on
 	-- click handling, which swallows right-clicks and blocks camera drag.
 	self.scrollWheelTarget:SetScript("OnEnter", function()
-		local historyDb = G_RLF.db.global.lootHistory
+		local historyDb = G_RLF.DbAccessor:LootHistory(selfRef.frameType)
 		if historyDb and historyDb.showScrollTargetBorderOnHover then
 			selfRef:SetScrollTargetBorderVisible(true)
 		end
@@ -559,9 +571,9 @@ function LootDisplayFrameMixin:CreateScrollWheelTarget()
 	end)
 
 	self.scrollWheelTarget:SetScript("OnMouseWheel", function(_, delta)
-		local historyDb = G_RLF.db.global.lootHistory
+		local historyDb = G_RLF.DbAccessor:LootHistory(selfRef.frameType)
 		-- Feature guard: must be enabled and history feature enabled
-		if not historyDb.enableScrollWheelActivation or not historyDb.enabled then
+		if not historyDb.enableScrollWheelActivation or not historyDb.enabled or not selfRef:HasHistoryControls() then
 			return
 		end
 
@@ -687,14 +699,14 @@ function LootDisplayFrameMixin:SetScrollTargetBorderVisible(visible)
 end
 
 --- Reposition and resize the scroll wheel target.  Applies user overrides from
---- db.global.lootHistory (width, height, anchor, xOffset, yOffset).
+--- the frame's loot history settings (width, height, anchor, xOffset, yOffset).
 --- 0 for width/height means auto-size to match the loot frame.
 function LootDisplayFrameMixin:UpdateScrollWheelTarget()
 	if not self.scrollWheelTarget then
 		return
 	end
 	local frameW, frameH = self:GetSize()
-	local historyDb = G_RLF.db.global.lootHistory
+	local historyDb = G_RLF.DbAccessor:LootHistory(self.frameType)
 	local overrideW = historyDb and historyDb.scrollWheelTargetWidth or 0
 	local overrideH = historyDb and historyDb.scrollWheelTargetHeight or 0
 	local w = (overrideW and overrideW > 0) and overrideW or frameW
@@ -716,8 +728,8 @@ function LootDisplayFrameMixin:UpdateScrollWheelTargetMouse()
 	if not self.scrollWheelTarget then
 		return
 	end
-	local historyDb = G_RLF.db and G_RLF.db.global.lootHistory
-	local historyEnabled = historyDb and historyDb.enabled or false
+	local historyDb = G_RLF.db and G_RLF.DbAccessor:LootHistory(self.frameType)
+	local historyEnabled = historyDb and historyDb.enabled and self:HasHistoryControls() or false
 	local activationOn = historyEnabled and historyDb.enableScrollWheelActivation or false
 	-- While history is open the target drives its scrolling, so keep the wheel
 	-- even if activation was turned off after the tab opened it.
@@ -767,13 +779,10 @@ function LootDisplayFrameMixin:Load(frame)
 
 	self:InitQueueLabel()
 	self:ConfigureTestArea()
-	if self.frameType == G_RLF.Frames.MAIN then
-		self:CreateTab()
-		-- Scroll-wheel history activation: single shared target on the main frame only.
-		self:CreateScrollWheelTarget()
-	else
-		self.tab = nil -- No tab for party frame
-	end
+	-- Every frame can show a history tab and a scroll wheel target; HasHistoryControls decides
+	-- which of them are on screen.
+	self:CreateTab()
+	self:CreateScrollWheelTarget()
 
 	self:UpdateOverlayFrameDepth()
 end
@@ -1079,7 +1088,8 @@ function LootDisplayFrameMixin:RestoreRowChain()
 end
 
 function LootDisplayFrameMixin:StoreRowHistory(row)
-	if not G_RLF.db.global.lootHistory.enabled then
+	local historyDb = G_RLF.DbAccessor:LootHistory(self.frameType)
+	if not historyDb.enabled then
 		return
 	end
 
@@ -1104,7 +1114,7 @@ function LootDisplayFrameMixin:StoreRowHistory(row)
 	table.insert(self.rowHistory, 1, rowData)
 
 	-- Trim the history to the configured limit
-	if #self.rowHistory > G_RLF.db.global.lootHistory.historyLimit then
+	if #self.rowHistory > historyDb.historyLimit then
 		table.remove(self.rowHistory) -- Remove the oldest entry to maintain the limit
 	end
 end

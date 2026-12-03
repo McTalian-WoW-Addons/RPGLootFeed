@@ -84,6 +84,7 @@ local function buildFrameGroup(id)
 				},
 			},
 			interactions = G_RLF.BuildInteractionsArgs(id, 3),
+			lootHistory = G_RLF.BuildLootHistoryFrameArgs(id, 3.5),
 			lootFeeds = {
 				type = "group",
 				name = G_RLF.L["Loot Feeds"],

@@ -47,6 +47,39 @@ describe("DbAccessors module", function()
 		DbAccessor = ns.DbAccessor
 	end)
 
+	describe("LootHistory", function()
+		before_each(function()
+			mockDb.global.lootHistory = { enabled = true, hideTab = false, tabSize = 14 }
+			mockDb.global.frames[1].lootHistory = { override = false, enabled = false, tabSize = 30 }
+			mockDb.global.frames[2].lootHistory = { override = true, enabled = false, tabSize = 20 }
+		end)
+
+		it("a frame that does not override uses the global settings", function()
+			assert.equal(mockDb.global.lootHistory, DbAccessor:LootHistory(1))
+			assert.is_true(DbAccessor:LootHistoryEnabled(1))
+		end)
+
+		it("a frame that overrides uses its own settings, even past the global ones", function()
+			assert.equal(mockDb.global.frames[2].lootHistory, DbAccessor:LootHistory(2))
+			assert.is_false(DbAccessor:LootHistoryEnabled(2))
+			assert.equal(20, DbAccessor:LootHistory(2).tabSize)
+		end)
+
+		it("a frame without a settings table uses the global ones", function()
+			mockDb.global.frames[1].lootHistory = nil
+			assert.equal(mockDb.global.lootHistory, DbAccessor:LootHistory(1))
+		end)
+
+		it("reports whether any frame keeps history", function()
+			assert.is_true(DbAccessor:AnyLootHistoryEnabled())
+			-- Off globally and on the one overriding frame: nothing keeps history.
+			mockDb.global.lootHistory.enabled = false
+			assert.is_false(DbAccessor:AnyLootHistoryEnabled())
+			mockDb.global.frames[2].lootHistory.enabled = true
+			assert.is_true(DbAccessor:AnyLootHistoryEnabled())
+		end)
+	end)
+
 	describe("Interactions", function()
 		before_each(function()
 			mockDb.global.interactions = {

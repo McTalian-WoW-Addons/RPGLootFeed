@@ -287,6 +287,29 @@ function addonNamespaceMocks:unitLoadedAfter(loadSection)
 		addonNamespaceMocks.DbAccessor.AllInteractionDisabled.returns(false)
 		addonNamespaceMocks.DbAccessor.GlobalInteractionAllowed = stub(ns.DbAccessor, "GlobalInteractionAllowed")
 		addonNamespaceMocks.DbAccessor.GlobalInteractionAllowed.returns(true)
+		-- Loot history reads the global table unless a spec gives a frame its own.
+		ns.DbAccessor.LootHistory = function(_, frameId)
+			local frame = ns.db.global.frames and ns.db.global.frames[frameId]
+			local own = frame and frame.lootHistory
+			if own and own.override then
+				return own
+			end
+			return ns.db.global.lootHistory
+		end
+		ns.DbAccessor.LootHistoryEnabled = function(self, frameId)
+			return self:LootHistory(frameId).enabled and true or false
+		end
+		ns.DbAccessor.AnyLootHistoryEnabled = function(self)
+			if ns.db.global.lootHistory.enabled then
+				return true
+			end
+			for frameId in pairs(ns.db.global.frames or {}) do
+				if self:LootHistoryEnabled(frameId) then
+					return true
+				end
+			end
+			return false
+		end
 		addonNamespaceMocks.DbAccessor.Feature = stub(ns.DbAccessor, "Feature")
 		addonNamespaceMocks.DbAccessor.AnyFeatureConfig = stub(ns.DbAccessor, "AnyFeatureConfig")
 		addonNamespaceMocks.DbAccessor.IsFeatureNeededByAnyFrame = stub(ns.DbAccessor, "IsFeatureNeededByAnyFrame")

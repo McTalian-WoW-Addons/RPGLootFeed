@@ -39,6 +39,19 @@ G_RLF.defaults.global.lootHistory = {
 	-- Show a cyan border around the scroll-wheel detection area on hover (useful for positioning)
 	showScrollTargetBorderOnHover = false,
 }
+
+--- Every frame can override the loot history settings above. A frame that does not override
+--- (`override = false`) follows the global ones; one that does uses its own copy of the same
+--- keys. Read them through `G_RLF.DbAccessor:LootHistory(frameId)`.
+---@class RLF_ConfigFrameLootHistory: RLF_ConfigLootHistory
+---@field override boolean
+do
+	local perFrame = { override = false }
+	for key, value in pairs(G_RLF.defaults.global.lootHistory) do
+		perFrame[key] = value
+	end
+	G_RLF.defaults.global.frames["**"].lootHistory = perFrame
+end
 ---@class RLF_ConfigTooltips
 G_RLF.defaults.global.tooltips = {
 	hover = {
