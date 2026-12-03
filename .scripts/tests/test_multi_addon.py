@@ -17,8 +17,9 @@ Module folders will be named with a separator (RPGLootFeed_Currency). The fixtur
 module is not yet, because wow-build-tools reads "_" and "-" as a flavor suffix,
 finds no addon name for any other suffix, and rejects the folder
 (internal/toc/general.go, DetermineProjectName). UnderscoreFolderName covers the
-targets that do not go through wow-build-tools' name detection. Once that is
-fixed there, give MODULE the separator and drop the extra class.
+targets that do not go through wow-build-tools' name detection. Once the fix
+ships, give MODULE the separator and drop the extra class:
+https://github.com/McTalian-WoW-Addons/wow-build-tools/issues/322
 """
 
 import os
