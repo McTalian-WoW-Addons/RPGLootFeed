@@ -4,6 +4,7 @@ local assert = require("luassert")
 local busted = require("busted")
 local match = require("luassert.match")
 local before_each = busted.before_each
+local after_each = busted.after_each
 local describe = busted.describe
 local it = busted.it
 local stub = busted.stub
@@ -138,6 +139,52 @@ describe("LootDisplayRowMixin", function()
 	-- ── UpdateQuantity ─────────────────────────────────────────────────────
 
 	describe("UpdateQuantity", function()
+		describe("public event elements", function()
+			local originalSecureCall
+
+			before_each(function()
+				originalSecureCall = _G.securecallfunction
+				_G.securecallfunction = function(fn, ...)
+					return fn(...)
+				end
+			end)
+
+			after_each(function()
+				_G.securecallfunction = originalSecureCall
+			end)
+
+			it("shows the same white on a new and a merged row when the renderer gives no color", function()
+				local r, captures = buildRow()
+				ns.WoWAPI = { ItemLoot = {} }
+				ns.PublicAPI = { ALL_TYPES = "*" }
+				ns.PublicStream = { SetCoreConsumer = function() end }
+				for _, file in ipairs({ "LootElementBase", "PublicRenderers", "PublicEventRows" }) do
+					assert(loadfile("RPGLootFeed/Features/_Internals/" .. file .. ".lua"))("TestAddon", ns)
+				end
+				ns.PublicAPI.RegisterRenderer("Other:Thing", {
+					Render = function()
+						return { text = "thing" }
+					end,
+				})
+				local function element()
+					return ns.PublicEventRows:BuildElement({ type = "Other:Thing", key = "thing", quantity = 1 })
+				end
+				local function shownColor()
+					local c = captures.showText
+					return { c.r, c.g, c.b, c.a }
+				end
+
+				r:BootstrapFromElement(element())
+				local bootstrapped = shownColor()
+				captures.showText = {}
+				r:UpdateQuantity(element())
+
+				assert.equal(2, r.amount)
+				assert.same({ 1, 1, 1, 1 }, bootstrapped)
+				assert.same(bootstrapped, shownColor())
+			end)
+		end)
+
 		describe("replacing elements", function()
 			local function merge(fields)
 				local r, captures = buildRow()
