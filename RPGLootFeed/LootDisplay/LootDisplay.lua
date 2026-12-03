@@ -285,6 +285,30 @@ function LootDisplay:UpdateTabAppearance(frame)
 	end
 end
 
+--- Re-apply the loot history settings to one frame, or to every frame when none is given: its tab,
+--- and the scroll wheel target.
+--- @param frame? G_RLF.Frames
+function LootDisplay:RefreshLootHistory(frame)
+	local function refresh(f)
+		f:UpdateTabAppearance()
+		f:UpdateTabVisibility()
+		f:UpdateScrollWheelTarget()
+		f:UpdateScrollWheelTargetMouse()
+	end
+	if frame then
+		local f = self:GetFrame(frame)
+		if f then
+			refresh(f)
+		end
+		return
+	end
+	for _, f in pairs(lootFrames) do
+		if f then
+			refresh(f)
+		end
+	end
+end
+
 --- Update the size of the frame
 --- @param frame? G_RLF.Frames
 function LootDisplay:UpdateSize(frame)

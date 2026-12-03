@@ -11,7 +11,8 @@ G_RLF.HistoryService = {
 }
 
 function G_RLF.HistoryService:ToggleHistoryFrame()
-	if not G_RLF.db.global.lootHistory.enabled then
+	local accessor = G_RLF.DbAccessor
+	if not accessor:AnyLootHistoryEnabled() then
 		return
 	end
 
@@ -19,12 +20,13 @@ function G_RLF.HistoryService:ToggleHistoryFrame()
 	self.historyShown = show
 
 	local LootDisplay = G_RLF.LootDisplay
-	for _, frame in LootDisplay:GetAllFrames() do
+	for frameId, frame in LootDisplay:GetAllFrames() do
 		if frame then
-			if show then
-				frame:ShowHistoryFrame()
-			else
+			if not show then
 				frame:HideHistoryFrame()
+			elseif accessor:LootHistoryEnabled(frameId) then
+				-- Frames that keep no history have nothing to show.
+				frame:ShowHistoryFrame()
 			end
 		end
 	end

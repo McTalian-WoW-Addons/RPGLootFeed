@@ -12,6 +12,7 @@
     <Script file="Styling.lua"/>
     <Script file="Animations.lua"/>
     <Script file="Interactions.lua"/>
+    <Script file="LootHistory.lua"/>
     <Script file="FramesConfig.lua"/>
     <Script file="BlizzardUI.lua"/>
     <Script file="DbMigrations.lua"/>

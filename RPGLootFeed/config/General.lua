@@ -142,299 +142,187 @@ G_RLF.options.args.feedOptions = {
 	},
 }
 
-G_RLF.options.args.lootHistory = {
-	type = "group",
-	handler = General,
-	name = G_RLF.L["Loot History"],
-	order = 1.2,
-	args = {
+--- Build the loot history option args. The global Loot History page and each frame's Loot History
+--- group share them: both edit a table of the same shape.
+---@param opts table
+---  history: function returning the table being edited (the one the controls read and write);
+---  refresh: function run after a setting that changes what is on screen;
+---  locked: optional function; true makes every control read-only (a frame that does not override)
+---@return table args
+function G_RLF.BuildLootHistoryArgs(opts)
+	local L = G_RLF.L
+	local history, refresh = opts.history, opts.refresh
+	local function locked()
+		return opts.locked ~= nil and opts.locked() or false
+	end
+	local function off()
+		return locked() or not history().enabled
+	end
+	local function tabOff()
+		return off() or history().hideTab
+	end
+	local function wheelOff()
+		return off() or not history().enableScrollWheelActivation
+	end
+	local function doubleOff()
+		return wheelOff() or not history().scrollWheelDoubleScrollMode
+	end
+	local function set(key, after)
+		return function(_, value)
+			history()[key] = value
+			if after then
+				after()
+			end
+		end
+	end
+	local function get(key)
+		return function()
+			return history()[key]
+		end
+	end
+	local function toggle(key, name, desc, order, disabled, after)
+		return {
+			type = "toggle",
+			name = L[name],
+			desc = L[desc],
+			width = "double",
+			disabled = disabled,
+			get = get(key),
+			set = set(key, after),
+			order = order,
+		}
+	end
+	local function range(key, name, desc, order, min, max, disabled, after)
+		return {
+			type = "range",
+			name = L[name],
+			desc = L[desc],
+			disabled = disabled,
+			min = min,
+			max = max,
+			step = 1,
+			get = get(key),
+			set = set(key, after),
+			order = order,
+		}
+	end
+
+	return {
 		enableLootHistory = {
 			type = "toggle",
-			name = G_RLF.L["Enable Loot History"],
-			desc = G_RLF.L["EnableLootHistoryDesc"],
-			get = function()
-				return G_RLF.db.global.lootHistory.enabled
-			end,
-			set = function(info, value)
-				G_RLF.db.global.lootHistory.enabled = value
-				---@type RLF_LootDisplayFrame
-				local frame = G_RLF.RLF_MainLootFrame
-				frame:UpdateTabVisibility()
-				frame:UpdateScrollWheelTargetMouse()
-			end,
+			name = L["Enable Loot History"],
+			desc = L["EnableLootHistoryDesc"],
+			disabled = locked,
+			get = get("enabled"),
+			set = set("enabled", refresh),
 			order = 1,
 		},
-		lootHistorySize = {
-			type = "range",
-			name = G_RLF.L["Loot History Size"],
-			desc = G_RLF.L["LootHistorySizeDesc"],
-			disabled = function()
-				return not G_RLF.db.global.lootHistory.enabled
-			end,
-			min = 1,
-			max = 1000,
-			step = 1,
-			get = function()
-				return G_RLF.db.global.lootHistory.historyLimit
-			end,
-			set = function(info, value)
-				G_RLF.db.global.lootHistory.historyLimit = value
-			end,
-			order = 2,
-		},
-		hideLootHistoryTab = {
-			type = "toggle",
-			name = G_RLF.L["Hide Loot History Tab"],
-			desc = G_RLF.L["HideLootHistoryTabDesc"],
-			width = "double",
-			disabled = function()
-				return not G_RLF.db.global.lootHistory.enabled
-			end,
-			get = function()
-				return G_RLF.db.global.lootHistory.hideTab
-			end,
-			set = function(info, value)
-				G_RLF.db.global.lootHistory.hideTab = value
-				---@type RLF_LootDisplayFrame
-				local frame = G_RLF.RLF_MainLootFrame
-				frame:UpdateTabAppearance()
-				frame:UpdateTabVisibility()
-			end,
-			order = 3,
-		},
-		tabFreePosition = {
-			type = "toggle",
-			name = G_RLF.L["Free Position Loot History Tab"],
-			desc = G_RLF.L["FreePositionLootHistoryTabDesc"],
-			width = "double",
-			disabled = function()
-				return not G_RLF.db.global.lootHistory.enabled or G_RLF.db.global.lootHistory.hideTab
-			end,
-			get = function()
-				return G_RLF.db.global.lootHistory.tabFreePosition
-			end,
-			set = function(info, value)
-				G_RLF.db.global.lootHistory.tabFreePosition = value
-				---@type RLF_LootDisplayFrame
-				local frame = G_RLF.RLF_MainLootFrame
-				frame:UpdateTabAppearance()
-				frame:UpdateTabVisibility()
-			end,
-			order = 4,
-		},
-		tabSize = {
-			type = "range",
-			name = G_RLF.L["Loot History Tab Size"],
-			desc = G_RLF.L["LootHistoryTabSizeDesc"],
-			disabled = function()
-				return not G_RLF.db.global.lootHistory.enabled or G_RLF.db.global.lootHistory.hideTab
-			end,
-			min = 8,
-			max = 64,
-			step = 1,
-			get = function()
-				return G_RLF.db.global.lootHistory.tabSize
-			end,
-			set = function(info, value)
-				G_RLF.db.global.lootHistory.tabSize = value
-				---@type RLF_LootDisplayFrame
-				local frame = G_RLF.RLF_MainLootFrame
-				frame:UpdateTabAppearance()
-				frame:UpdateTabVisibility()
-			end,
-			order = 5,
-		},
-		tabXOffset = {
-			type = "range",
-			name = G_RLF.L["Loot History Tab X Offset"],
-			desc = G_RLF.L["LootHistoryTabXOffsetDesc"],
-			disabled = function()
-				return not G_RLF.db.global.lootHistory.enabled or G_RLF.db.global.lootHistory.hideTab
-			end,
-			min = -3000,
-			max = 3000,
-			step = 1,
-			get = function()
-				return G_RLF.db.global.lootHistory.tabXOffset
-			end,
-			set = function(info, value)
-				G_RLF.db.global.lootHistory.tabXOffset = value
-				---@type RLF_LootDisplayFrame
-				local frame = G_RLF.RLF_MainLootFrame
-				frame:UpdateTabAppearance()
-				frame:UpdateTabVisibility()
-			end,
-			order = 6,
-		},
-		tabYOffset = {
-			type = "range",
-			name = G_RLF.L["Loot History Tab Y Offset"],
-			desc = G_RLF.L["LootHistoryTabYOffsetDesc"],
-			disabled = function()
-				return not G_RLF.db.global.lootHistory.enabled or G_RLF.db.global.lootHistory.hideTab
-			end,
-			min = -3000,
-			max = 3000,
-			step = 1,
-			get = function()
-				return G_RLF.db.global.lootHistory.tabYOffset
-			end,
-			set = function(info, value)
-				G_RLF.db.global.lootHistory.tabYOffset = value
-				---@type RLF_LootDisplayFrame
-				local frame = G_RLF.RLF_MainLootFrame
-				frame:UpdateTabAppearance()
-				frame:UpdateTabVisibility()
-			end,
-			order = 7,
-		},
-		enableScrollWheelActivation = {
-			type = "toggle",
-			name = G_RLF.L["Enable Scroll Wheel History Activation"],
-			desc = G_RLF.L["EnableScrollWheelActivationDesc"],
-			width = "double",
-			disabled = function()
-				return not G_RLF.db.global.lootHistory.enabled
-			end,
-			get = function()
-				return G_RLF.db.global.lootHistory.enableScrollWheelActivation
-			end,
-			set = function(info, value)
-				G_RLF.db.global.lootHistory.enableScrollWheelActivation = value
-				---@type RLF_LootDisplayFrame
-				local frame = G_RLF.RLF_MainLootFrame
-				frame:UpdateScrollWheelTargetMouse()
-			end,
-			order = 8,
-		},
-		scrollWheelDoubleScrollMode = {
-			type = "toggle",
-			name = G_RLF.L["Double Scroll Required"],
-			desc = G_RLF.L["DoubleScrollRequiredDesc"],
-			width = "double",
-			disabled = function()
-				return not G_RLF.db.global.lootHistory.enabled
-					or not G_RLF.db.global.lootHistory.enableScrollWheelActivation
-			end,
-			get = function()
-				return G_RLF.db.global.lootHistory.scrollWheelDoubleScrollMode
-			end,
-			set = function(info, value)
-				G_RLF.db.global.lootHistory.scrollWheelDoubleScrollMode = value
-			end,
-			order = 9,
-		},
+		lootHistorySize = range("historyLimit", "Loot History Size", "LootHistorySizeDesc", 2, 1, 1000, off),
+		hideLootHistoryTab = toggle("hideTab", "Hide Loot History Tab", "HideLootHistoryTabDesc", 3, off, refresh),
+		tabFreePosition = toggle(
+			"tabFreePosition",
+			"Free Position Loot History Tab",
+			"FreePositionLootHistoryTabDesc",
+			4,
+			tabOff,
+			refresh
+		),
+		tabSize = range("tabSize", "Loot History Tab Size", "LootHistoryTabSizeDesc", 5, 8, 64, tabOff, refresh),
+		tabXOffset = range(
+			"tabXOffset",
+			"Loot History Tab X Offset",
+			"LootHistoryTabXOffsetDesc",
+			6,
+			-3000,
+			3000,
+			tabOff,
+			refresh
+		),
+		tabYOffset = range(
+			"tabYOffset",
+			"Loot History Tab Y Offset",
+			"LootHistoryTabYOffsetDesc",
+			7,
+			-3000,
+			3000,
+			tabOff,
+			refresh
+		),
+		enableScrollWheelActivation = toggle(
+			"enableScrollWheelActivation",
+			"Enable Scroll Wheel History Activation",
+			"EnableScrollWheelActivationDesc",
+			8,
+			off,
+			refresh
+		),
+		scrollWheelDoubleScrollMode = toggle(
+			"scrollWheelDoubleScrollMode",
+			"Double Scroll Required",
+			"DoubleScrollRequiredDesc",
+			9,
+			wheelOff
+		),
 		scrollWheelDoubleScrollThreshold = {
 			type = "select",
-			name = G_RLF.L["Scroll Window (ms)"],
-			desc = G_RLF.L["ScrollWindowDesc"],
-			disabled = function()
-				return not G_RLF.db.global.lootHistory.enabled
-					or not G_RLF.db.global.lootHistory.enableScrollWheelActivation
-					or not G_RLF.db.global.lootHistory.scrollWheelDoubleScrollMode
-			end,
+			name = L["Scroll Window (ms)"],
+			desc = L["ScrollWindowDesc"],
+			disabled = doubleOff,
 			values = {
-				[500] = G_RLF.L["500 ms"],
-				[1000] = G_RLF.L["1000 ms"],
-				[1500] = G_RLF.L["1500 ms"],
-				[2000] = G_RLF.L["2000 ms"],
-				[3000] = G_RLF.L["3000 ms"],
+				[500] = L["500 ms"],
+				[1000] = L["1000 ms"],
+				[1500] = L["1500 ms"],
+				[2000] = L["2000 ms"],
+				[3000] = L["3000 ms"],
 			},
 			sorting = { 500, 1000, 1500, 2000, 3000 },
-			get = function()
-				return G_RLF.db.global.lootHistory.scrollWheelDoubleScrollThreshold
-			end,
-			set = function(info, value)
-				G_RLF.db.global.lootHistory.scrollWheelDoubleScrollThreshold = value
-			end,
+			get = get("scrollWheelDoubleScrollThreshold"),
+			set = set("scrollWheelDoubleScrollThreshold"),
 			order = 10,
 		},
-		scrollWheelTargetWidth = {
-			type = "range",
-			name = G_RLF.L["Scroll Wheel Target Width"],
-			desc = G_RLF.L["ScrollWheelTargetWidthDesc"],
-			disabled = function()
-				return not G_RLF.db.global.lootHistory.enabled
-					or not G_RLF.db.global.lootHistory.enableScrollWheelActivation
-			end,
-			min = 0,
-			max = 1000,
-			step = 1,
-			get = function()
-				return G_RLF.db.global.lootHistory.scrollWheelTargetWidth
-			end,
-			set = function(info, value)
-				G_RLF.db.global.lootHistory.scrollWheelTargetWidth = value
-				---@type RLF_LootDisplayFrame
-				local frame = G_RLF.RLF_MainLootFrame
-				if frame then
-					frame:UpdateScrollWheelTarget()
-				end
-			end,
-			order = 11,
-		},
-		scrollWheelTargetHeight = {
-			type = "range",
-			name = G_RLF.L["Scroll Wheel Target Height"],
-			desc = G_RLF.L["ScrollWheelTargetHeightDesc"],
-			disabled = function()
-				return not G_RLF.db.global.lootHistory.enabled
-					or not G_RLF.db.global.lootHistory.enableScrollWheelActivation
-			end,
-			min = 0,
-			max = 1000,
-			step = 1,
-			get = function()
-				return G_RLF.db.global.lootHistory.scrollWheelTargetHeight
-			end,
-			set = function(info, value)
-				G_RLF.db.global.lootHistory.scrollWheelTargetHeight = value
-				---@type RLF_LootDisplayFrame
-				local frame = G_RLF.RLF_MainLootFrame
-				if frame then
-					frame:UpdateScrollWheelTarget()
-				end
-			end,
-			order = 12,
-		},
-		showScrollTargetBorderOnHover = {
-			type = "toggle",
-			name = G_RLF.L["Show Border on Hover"],
-			desc = G_RLF.L["ShowScrollTargetBorderOnHoverDesc"],
-			width = "double",
-			disabled = function()
-				return not G_RLF.db.global.lootHistory.enabled
-					or not G_RLF.db.global.lootHistory.enableScrollWheelActivation
-			end,
-			get = function()
-				return G_RLF.db.global.lootHistory.showScrollTargetBorderOnHover
-			end,
-			set = function(info, value)
-				G_RLF.db.global.lootHistory.showScrollTargetBorderOnHover = value
-				---@type RLF_LootDisplayFrame
-				local frame = G_RLF.RLF_MainLootFrame
-				frame:UpdateScrollWheelTargetMouse()
-			end,
-			order = 13,
-		},
+		scrollWheelTargetWidth = range(
+			"scrollWheelTargetWidth",
+			"Scroll Wheel Target Width",
+			"ScrollWheelTargetWidthDesc",
+			11,
+			0,
+			1000,
+			wheelOff,
+			refresh
+		),
+		scrollWheelTargetHeight = range(
+			"scrollWheelTargetHeight",
+			"Scroll Wheel Target Height",
+			"ScrollWheelTargetHeightDesc",
+			12,
+			0,
+			1000,
+			wheelOff,
+			refresh
+		),
+		showScrollTargetBorderOnHover = toggle(
+			"showScrollTargetBorderOnHover",
+			"Show Border on Hover",
+			"ShowScrollTargetBorderOnHoverDesc",
+			13,
+			wheelOff,
+			refresh
+		),
 		scrollWheelTargetAnchor = {
 			type = "select",
-			name = G_RLF.L["Scroll Wheel Target Anchor"],
-			desc = G_RLF.L["ScrollWheelTargetAnchorDesc"],
-			disabled = function()
-				return not G_RLF.db.global.lootHistory.enabled
-					or not G_RLF.db.global.lootHistory.enableScrollWheelActivation
-			end,
+			name = L["Scroll Wheel Target Anchor"],
+			desc = L["ScrollWheelTargetAnchorDesc"],
+			disabled = wheelOff,
 			values = {
-				["CENTER"] = G_RLF.L["Center"],
-				["TOP"] = G_RLF.L["Top"],
-				["BOTTOM"] = G_RLF.L["Bottom"],
-				["LEFT"] = G_RLF.L["Left"],
-				["RIGHT"] = G_RLF.L["Right"],
-				["TOPLEFT"] = G_RLF.L["Top Left"],
-				["TOPRIGHT"] = G_RLF.L["Top Right"],
-				["BOTTOMLEFT"] = G_RLF.L["Bottom Left"],
-				["BOTTOMRIGHT"] = G_RLF.L["Bottom Right"],
+				["CENTER"] = L["Center"],
+				["TOP"] = L["Top"],
+				["BOTTOM"] = L["Bottom"],
+				["LEFT"] = L["Left"],
+				["RIGHT"] = L["Right"],
+				["TOPLEFT"] = L["Top Left"],
+				["TOPRIGHT"] = L["Top Right"],
+				["BOTTOMLEFT"] = L["Bottom Left"],
+				["BOTTOMRIGHT"] = L["Bottom Right"],
 			},
 			sorting = {
 				"CENTER",
@@ -447,68 +335,47 @@ G_RLF.options.args.lootHistory = {
 				"BOTTOMLEFT",
 				"BOTTOMRIGHT",
 			},
-			get = function()
-				return G_RLF.db.global.lootHistory.scrollWheelTargetAnchor
-			end,
-			set = function(info, value)
-				G_RLF.db.global.lootHistory.scrollWheelTargetAnchor = value
-				---@type RLF_LootDisplayFrame
-				local frame = G_RLF.RLF_MainLootFrame
-				if frame then
-					frame:UpdateScrollWheelTarget()
-				end
-			end,
+			get = get("scrollWheelTargetAnchor"),
+			set = set("scrollWheelTargetAnchor", refresh),
 			order = 14,
 		},
-		scrollWheelTargetXOffset = {
-			type = "range",
-			name = G_RLF.L["Scroll Wheel Target X Offset"],
-			desc = G_RLF.L["ScrollWheelTargetXOffsetDesc"],
-			disabled = function()
-				return not G_RLF.db.global.lootHistory.enabled
-					or not G_RLF.db.global.lootHistory.enableScrollWheelActivation
-			end,
-			min = -1000,
-			max = 1000,
-			step = 1,
-			get = function()
-				return G_RLF.db.global.lootHistory.scrollWheelTargetXOffset
-			end,
-			set = function(info, value)
-				G_RLF.db.global.lootHistory.scrollWheelTargetXOffset = value
-				---@type RLF_LootDisplayFrame
-				local frame = G_RLF.RLF_MainLootFrame
-				if frame then
-					frame:UpdateScrollWheelTarget()
-				end
-			end,
-			order = 15,
-		},
-		scrollWheelTargetYOffset = {
-			type = "range",
-			name = G_RLF.L["Scroll Wheel Target Y Offset"],
-			desc = G_RLF.L["ScrollWheelTargetYOffsetDesc"],
-			disabled = function()
-				return not G_RLF.db.global.lootHistory.enabled
-					or not G_RLF.db.global.lootHistory.enableScrollWheelActivation
-			end,
-			min = -1000,
-			max = 1000,
-			step = 1,
-			get = function()
-				return G_RLF.db.global.lootHistory.scrollWheelTargetYOffset
-			end,
-			set = function(info, value)
-				G_RLF.db.global.lootHistory.scrollWheelTargetYOffset = value
-				---@type RLF_LootDisplayFrame
-				local frame = G_RLF.RLF_MainLootFrame
-				if frame then
-					frame:UpdateScrollWheelTarget()
-				end
-			end,
-			order = 16,
-		},
-	},
+		scrollWheelTargetXOffset = range(
+			"scrollWheelTargetXOffset",
+			"Scroll Wheel Target X Offset",
+			"ScrollWheelTargetXOffsetDesc",
+			15,
+			-1000,
+			1000,
+			wheelOff,
+			refresh
+		),
+		scrollWheelTargetYOffset = range(
+			"scrollWheelTargetYOffset",
+			"Scroll Wheel Target Y Offset",
+			"ScrollWheelTargetYOffsetDesc",
+			16,
+			-1000,
+			1000,
+			wheelOff,
+			refresh
+		),
+	}
+end
+
+G_RLF.options.args.lootHistory = {
+	type = "group",
+	handler = General,
+	name = G_RLF.L["Loot History"],
+	order = 1.2,
+	args = G_RLF.BuildLootHistoryArgs({
+		history = function()
+			return G_RLF.db.global.lootHistory
+		end,
+		-- Frames that follow the global settings pick the change up; frames that override keep theirs.
+		refresh = function()
+			G_RLF.LootDisplay:RefreshLootHistory()
+		end,
+	}),
 }
 
 G_RLF.options.args.tooltipOptions = {

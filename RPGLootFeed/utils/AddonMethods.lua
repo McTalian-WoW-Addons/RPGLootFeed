@@ -322,7 +322,7 @@ local function buildLauncherEntries()
 			end),
 		})
 	end
-	if G_RLF.db.global.lootHistory.enabled then
+	if G_RLF.DbAccessor:AnyLootHistoryEnabled() then
 		table.insert(entries, {
 			text = G_RLF.L["Toggle Loot History"],
 			func = loggedMenuFunc("Toggle Loot History", function()

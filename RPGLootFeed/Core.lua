@@ -206,7 +206,7 @@ function RLF:OnInitialize()
 				tooltip:AddLine(" ")
 			end
 			tooltip:AddLine(G_RLF.L["LauncherLeftClick"], 1, 1, 1, 1)
-			if G_RLF.db.global.lootHistory.enabled or unseenNotifications > 0 then
+			if G_RLF.DbAccessor:AnyLootHistoryEnabled() or unseenNotifications > 0 then
 				tooltip:AddLine(G_RLF.L["LauncherRightClick"], 1, 1, 1, 1)
 			end
 		end,
@@ -349,7 +349,7 @@ function RLF:SlashCommand(msg, editBox)
 			---@type RLF_Logger
 			local loggerModule = self:GetModule(G_RLF.SupportModule.Logger) --[[@as RLF_Logger]]
 			loggerModule:ClearLog()
-		elseif msg == "history" and G_RLF.db.global.lootHistory.enabled then
+		elseif msg == "history" and G_RLF.DbAccessor:AnyLootHistoryEnabled() then
 			---@type RLF_LootDisplayFrame
 			G_RLF.HistoryService:ToggleHistoryFrame()
 		else

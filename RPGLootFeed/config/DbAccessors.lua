@@ -41,6 +41,38 @@ function DbAccessor:Interactions(frameId)
 	return G_RLF.db.global.frames[frameId].interactions
 end
 
+--- The loot history settings a frame uses: its own when it overrides the global ones, the global
+--- ones otherwise. Both have the same keys.
+--- @param frameId G_RLF.Frames
+--- @return RLF_ConfigLootHistory
+function DbAccessor:LootHistory(frameId)
+	local frame = G_RLF.db.global.frames[frameId]
+	local own = frame and frame.lootHistory
+	if own and own.override then
+		return own
+	end
+	return G_RLF.db.global.lootHistory
+end
+
+--- Whether a frame keeps and shows loot history.
+--- @param frameId G_RLF.Frames
+--- @return boolean
+function DbAccessor:LootHistoryEnabled(frameId)
+	return self:LootHistory(frameId).enabled and true or false
+end
+
+--- Whether any frame keeps loot history; what the launcher menu, slash command and Quick Actions
+--- button need to know before offering it.
+--- @return boolean
+function DbAccessor:AnyLootHistoryEnabled()
+	for frameId in pairs(G_RLF.db.global.frames) do
+		if self:LootHistoryEnabled(frameId) then
+			return true
+		end
+	end
+	return false
+end
+
 --- Whether a mouse interaction is allowed by the global settings.
 --- disableAllInteraction is the baseline "everything off"; tooltips and pinOnHover
 --- keep their long-standing global homes.

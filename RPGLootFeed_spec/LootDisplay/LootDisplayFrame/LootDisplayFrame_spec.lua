@@ -1774,6 +1774,53 @@ describe("LootDisplayFrameMixin", function()
 		end)
 	end)
 
+	describe("loot history tab", function()
+		local tab
+
+		before_each(function()
+			tab = { Show = spy.new(function() end), Hide = spy.new(function() end) }
+			frame.tab = tab
+			frame.BoundingBox = nil
+			_G.UnitAffectingCombat = function()
+				return false
+			end
+			stub(frame, "getNumberOfRows").returns(0)
+			ns.db.global.lootHistory = { enabled = true, hideTab = false }
+		end)
+
+		it("shows on the Main frame without any override", function()
+			frame.frameType = ns.Frames.MAIN
+			ns.db.global.frames = { [ns.Frames.MAIN] = { lootHistory = { override = false } } }
+			assert.is_true(frame:HasHistoryControls())
+			frame:UpdateTabVisibility()
+			assert.spy(tab.Show).was.called(1)
+		end)
+
+		it("stays hidden on another frame that follows the global settings", function()
+			frame.frameType = 2
+			ns.db.global.frames = { [2] = { lootHistory = { override = false, enabled = true, hideTab = false } } }
+			assert.is_false(frame:HasHistoryControls())
+			frame:UpdateTabVisibility()
+			assert.spy(tab.Show).was.not_called()
+			assert.spy(tab.Hide).was.called(1)
+		end)
+
+		it("shows on another frame that overrides with history on", function()
+			frame.frameType = 2
+			ns.db.global.frames = { [2] = { lootHistory = { override = true, enabled = true, hideTab = false } } }
+			assert.is_true(frame:HasHistoryControls())
+			frame:UpdateTabVisibility()
+			assert.spy(tab.Show).was.called(1)
+		end)
+
+		it("stays hidden on an overriding frame that turns history off", function()
+			frame.frameType = 2
+			ns.db.global.frames = { [2] = { lootHistory = { override = true, enabled = false, hideTab = false } } }
+			frame:UpdateTabVisibility()
+			assert.spy(tab.Show).was.not_called()
+		end)
+	end)
+
 	describe("UpdateScrollWheelTargetMouse", function()
 		local target, historyDb, savedHistoryService
 
@@ -1788,6 +1835,7 @@ describe("LootDisplayFrameMixin", function()
 				SetMouseClickEnabled = spy.new(function() end),
 				SetMouseMotionEnabled = spy.new(function() end),
 			}
+			frame.frameType = ns.Frames.MAIN
 			frame.scrollWheelTarget = target
 			frame.isClickThrough = false
 			stub(frame, "SetScrollTargetBorderVisible")
@@ -1802,6 +1850,34 @@ describe("LootDisplayFrameMixin", function()
 			historyDb.enableScrollWheelActivation = true
 			frame:UpdateScrollWheelTargetMouse()
 			assert.spy(target.SetMouseClickEnabled).was.called_with(target, false)
+		end)
+
+		it("leaves the wheel alone on a frame other than Main until it overrides", function()
+			frame.frameType = 2
+			ns.db.global.frames = { [2] = { lootHistory = { override = false } } }
+			historyDb.enableScrollWheelActivation = true
+			frame:UpdateScrollWheelTargetMouse()
+			assert.spy(target.EnableMouseWheel).was.called_with(target, false)
+		end)
+
+		it("claims the wheel on another frame that overrides", function()
+			frame.frameType = 2
+			ns.db.global.frames = {
+				[2] = { lootHistory = { override = true, enabled = true, enableScrollWheelActivation = true } },
+			}
+			frame:UpdateScrollWheelTargetMouse()
+			assert.spy(target.EnableMouseWheel).was.called_with(target, true)
+		end)
+
+		it("uses the frame's own settings when it overrides the global ones", function()
+			ns.db.global.frames = {
+				[ns.Frames.MAIN] = {
+					lootHistory = { override = true, enabled = true, enableScrollWheelActivation = true },
+				},
+			}
+			historyDb.enableScrollWheelActivation = false
+			frame:UpdateScrollWheelTargetMouse()
+			assert.spy(target.EnableMouseWheel).was.called_with(target, true)
 		end)
 
 		it("leaves the wheel free for camera zoom when activation is off", function()
