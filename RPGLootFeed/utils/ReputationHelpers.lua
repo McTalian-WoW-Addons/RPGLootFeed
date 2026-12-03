@@ -6,6 +6,24 @@ local G_RLF = select(2, ...)
 ---@class RLF_RepUtils
 local RepUtils = {}
 
+--- Reputation's settings handle. Looked up on first use: this file loads before
+--- the module registers.
+---@return RLF_ModuleSettingsHandle
+local function settings()
+	RepUtils._settings = RepUtils._settings or G_RLF.ModuleSettings:Get("reputation")
+	return RepUtils._settings
+end
+
+--- The saved standing cache shared by the account. The live table.
+local function warbandCache()
+	return settings():State("global", "warbandFactions")
+end
+
+--- This character's saved standing cache. The live table.
+local function charCache()
+	return settings():State("char", "repFactions")
+end
+
 ---@enum RepType
 local RepType = {
 	Unknown = 0x0000,
@@ -172,7 +190,7 @@ function RepUtils.GetFactionData(factionId, repType)
 		name = G_RLF.L["Unknown Faction"],
 		contextInfo = nil,
 		standing = 0,
-		icon = RepUtils.ResolveRepIcon(G_RLF.DbAccessor:AnyFeatureConfig("reputation")),
+		icon = RepUtils.ResolveRepIcon(settings():Active()),
 		quality = G_RLF.ItemQualEnum.Rare,
 	}
 
@@ -316,7 +334,7 @@ function RepUtils.GetFactionData(factionId, repType)
 			factionData.contextInfo = ""
 		end
 		if hasRewardPending then
-			local stylingDb = G_RLF.DbAccessor:Styling(G_RLF.Frames.MAIN)
+			local stylingDb = settings():MainStyling()
 			local sizeCoeff = G_RLF.AtlasIconCoefficients[rewardIcon] or 1
 			local atlasIconSize = stylingDb.fontSize * sizeCoeff
 			-- Store as data fields instead of injecting |A| markup into contextInfo.
@@ -334,52 +352,52 @@ end
 --- @param factionId number
 --- @return CachedFactionDetails|nil
 local function getWarbandCacheDetails(factionId)
-	return G_RLF.db.global.warbandFactions.cachedFactionDetailsById[factionId]
+	return warbandCache().cachedFactionDetailsById[factionId]
 end
 
 --- Update the cached details for the faction
 --- @param factionId number
 --- @param details CachedFactionDetails
 local function updateWarbandCacheDetails(factionId, details)
-	G_RLF.db.global.warbandFactions.cachedFactionDetailsById[factionId] = details
+	warbandCache().cachedFactionDetailsById[factionId] = details
 end
 
 --- Get the count of cached warband factions
 --- @return number
 local function getWarbandCacheCount()
-	return G_RLF.db.global.warbandFactions.count
+	return warbandCache().count
 end
 
 --- Update the count of cached warband factions
 --- @param count number
 local function updateWarbandCacheCount(count)
-	G_RLF.db.global.warbandFactions.count = count
+	warbandCache().count = count
 end
 
 --- Get the cached details for the character-specific faction
 --- @param factionId number
 --- @return CachedFactionDetails|nil
 local function getCharCacheDetails(factionId)
-	return G_RLF.db.char.repFactions.cachedFactionDetailsById[factionId]
+	return charCache().cachedFactionDetailsById[factionId]
 end
 
 --- Update the cached details for the character-specific faction
 --- @param factionId number
 --- @param details CachedFactionDetails
 local function updateCharCacheDetails(factionId, details)
-	G_RLF.db.char.repFactions.cachedFactionDetailsById[factionId] = details
+	charCache().cachedFactionDetailsById[factionId] = details
 end
 
 --- Get the count of cached character-specific factions
 --- @return number
 local function getCharCacheCount()
-	return G_RLF.db.char.repFactions.count
+	return charCache().count
 end
 
 --- Update the count of cached character-specific factions
 --- @param count number
 local function updateCharCacheCount(count)
-	G_RLF.db.char.repFactions.count = count
+	charCache().count = count
 end
 
 local function getDeltaAndUpdateCache(factionId, newStanding, fd, repType, cacheFns)

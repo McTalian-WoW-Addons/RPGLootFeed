@@ -4,6 +4,15 @@ local G_RLF = select(2, ...)
 
 ---@class LegacyRepParsing
 local LegacyRepParsing = {}
+-- Part of Reputation: the faction name maps are its state.
+LegacyRepParsing._settings = G_RLF.ModuleSettings:Get("reputation")
+
+--- The saved faction name to ID map, per locale. The live table.
+---@param isAccountWide boolean?
+---@return table<string, number>
+local function factionMap(isAccountWide)
+	return LegacyRepParsing._settings:State("locale", isAccountWide and "accountWideFactionMap" or "factionMap")
+end
 
 -- ── External dependency locals ────────────────────────────────────────────────
 -- Captures G_RLF methods so the full dependency surface is visible in one
@@ -81,13 +90,13 @@ end
 local locale
 local function countMappedFactions()
 	local count = 0
-	for k, v in pairs(G_RLF.db.locale.factionMap) do
+	for k, v in pairs(factionMap()) do
 		if v then
 			count = count + 1
 		end
 	end
 	if IsRetail() then
-		for k, v in pairs(G_RLF.db.locale.accountWideFactionMap) do
+		for k, v in pairs(factionMap(true)) do
 			if v then
 				count = count + 1
 			end
@@ -128,9 +137,9 @@ function LegacyRepParsing.buildFactionLocaleMap(findName, isAccountWide)
 					end
 					if factionData and factionData.name then
 						if IsRetail() and factionData.isAccountWide then
-							G_RLF.db.locale.accountWideFactionMap[factionData.name] = factionData.factionID
+							factionMap(true)[factionData.name] = factionData.factionID
 						else
-							G_RLF.db.locale.factionMap[factionData.name] = factionData.factionID
+							factionMap()[factionData.name] = factionData.factionID
 						end
 					end
 				end
@@ -151,9 +160,9 @@ function LegacyRepParsing.buildFactionLocaleMap(findName, isAccountWide)
 
 		if factionData then
 			if factionData.isAccountWide then
-				G_RLF.db.locale.accountWideFactionMap[factionData.name] = factionData.factionID
+				factionMap(true)[factionData.name] = factionData.factionID
 			else
-				G_RLF.db.locale.factionMap[factionData.name] = factionData.factionID
+				factionMap()[factionData.name] = factionData.factionID
 			end
 			if findName then
 				if
@@ -266,18 +275,18 @@ end
 function LegacyRepParsing.GetLocaleFactionMapData(faction, isAccountWide)
 	local factionMapEntry
 	if isAccountWide then
-		factionMapEntry = G_RLF.db.locale.accountWideFactionMap[faction]
+		factionMapEntry = factionMap(true)[faction]
 	else
-		factionMapEntry = G_RLF.db.locale.factionMap[faction]
+		factionMapEntry = factionMap()[faction]
 	end
 	if factionMapEntry == nil then
 		-- attempt to find the missing faction's ID
 		LogDebug(faction .. " not cached for " .. locale, addonName, "Reputation.LegacyChatParsing")
 		LegacyRepParsing.buildFactionLocaleMap(faction, isAccountWide)
 		if isAccountWide then
-			factionMapEntry = G_RLF.db.locale.accountWideFactionMap[faction]
+			factionMapEntry = factionMap(true)[faction]
 		else
-			factionMapEntry = G_RLF.db.locale.factionMap[faction]
+			factionMapEntry = factionMap()[faction]
 		end
 	end
 

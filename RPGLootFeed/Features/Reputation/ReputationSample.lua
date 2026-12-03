@@ -14,14 +14,14 @@ function G_RLF.Reputation:GetSampleRows(frame, features)
 	if not self:IsEnabled() then
 		return
 	end
-	local repDb = G_RLF.DbAccessor:Feature(frame, "reputation") or {}
+	local repDb = self._settings:Frame(frame) or {}
 	local r, g, b, a = 1, 0.82, 0, 1
 	local repIcon = G_RLF.RepUtils.ResolveRepIcon(repDb)
 	G_RLF.LootElementBase
 		:fromPayload({
 			key = "sample_rep",
 			type = "Reputation",
-			icon = (repDb.enableIcon and not G_RLF.db.global.misc.hideAllIcons) and repIcon or nil,
+			icon = self._settings:ShowsIcon(repDb) and repIcon or nil,
 			quality = G_RLF.ItemQualEnum.Rare,
 			quantity = 668,
 			r = r,

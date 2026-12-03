@@ -5,6 +5,8 @@ local before_each = busted.before_each
 local describe = busted.describe
 local it = busted.it
 
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("ReputationHelpers", function()
 	---@type RLF_RepUtils
 	local RepUtils
@@ -119,6 +121,7 @@ describe("ReputationHelpers", function()
 		end
 
 		ns = buildNs()
+		useModuleSettings(ns, "Reputation", "reputation")
 		assert(loadfile("RPGLootFeed/utils/ReputationHelpers.lua"))("TestAddon", ns)
 		RepUtils = ns.RepUtils
 	end)

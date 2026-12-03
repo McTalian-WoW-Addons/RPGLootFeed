@@ -4,6 +4,8 @@ local describe = busted.describe
 local it = busted.it
 local before_each = busted.before_each
 
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("ReputationConfig module", function()
 	local ns
 
@@ -44,8 +46,8 @@ describe("ReputationConfig module", function()
 			WrapCharOptions = { [3] = "Bracket", [5] = "Angle" },
 			DbAccessor = {
 				UpdateFeatureModuleState = function() end,
-				Feature = function()
-					return nil
+				Feature = function(_, frameId, featureKey)
+					return ns.db.global.frames[frameId].features[featureKey]
 				end,
 				Styling = function()
 					return { secondaryFontSize = 12 }
@@ -84,6 +86,7 @@ describe("ReputationConfig module", function()
 		assert(loadfile("RPGLootFeed/config/common/common.lua"))("TestAddon", ns)
 
 		-- Load the ReputationConfig module under test.
+		ns.Reputation._settings = useModuleSettings(ns, "Reputation", "reputation")
 		assert(loadfile("RPGLootFeed/Features/Reputation/ReputationConfig.lua"))("TestAddon", ns)
 	end)
 

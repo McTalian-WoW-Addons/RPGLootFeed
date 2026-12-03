@@ -115,27 +115,11 @@ describe("ConfigOptions module", function()
 			it("has every feature key it still declares", function()
 				local f = wildcard.features
 				assert.is_not_nil(f)
-				assert.is_not_nil(f.reputation)
 				assert.is_not_nil(f.summaries)
 			end)
 
 			it("defaults all features to disabled (Q13)", function()
 				local f = wildcard.features
-				assert.are.equal(false, f.reputation.enabled)
-			end)
-
-			it("reputation has all sub-settings", function()
-				local r = wildcard.features.reputation
-				assert.are.equal(0.7, r.secondaryTextAlpha)
-				assert.are.equal(true, r.enableRepLevel)
-				assert.are.equal(5, r.repLevelTextWrapChar)
-				assert.are.equal(true, r.enableIcon)
-			end)
-
-			it("keeps rows only until they fade by default, for every feature that can keep them", function()
-				for _, key in ipairs({ "reputation" }) do
-					assert.are.equal(false, wildcard.features[key].keepUntilDismissed, key)
-				end
 			end)
 
 			it("summaries is off by default, with its junk and bag space settings", function()

@@ -8,6 +8,8 @@ local it = busted.it
 local spy = busted.spy
 local stub = busted.stub
 
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("Reputation Regressions", function()
 	local _ = match._
 	---@type RLF_Reputation, table
@@ -217,6 +219,7 @@ describe("Reputation Regressions", function()
 
 		-- Load Reputation – the FeatureBase mock above captures deps from ns.DI.
 		-- RepUtils and LegacyRepParsing stubs set above are also captured here.
+		useModuleSettings(ns, "Reputation", "reputation")
 		RepModule = assert(loadfile("RPGLootFeed/Features/Reputation/Reputation.lua"))("TestAddon", ns)
 
 		-- Inject a fresh mock adapter so tests control external WoW API calls

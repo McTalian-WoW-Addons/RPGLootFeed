@@ -20,18 +20,10 @@ G_RLF.defaults = {
 	---@class RLF_DBProfile
 	profile = {},
 	---@class RLF_DBLocale
-	locale = {
-		factionMap = {},
-		accountWideFactionMap = {},
-	},
+	locale = {},
 	---@class RLF_DBChar
 	char = {
 		migrationVersion = 0,
-		repFactions = {
-			count = 0,
-			---@type table<number, CachedFactionDetails>
-			cachedFactionDetailsById = {},
-		},
 	},
 	---@class RLF_DBGlobal
 	global = {
@@ -40,11 +32,6 @@ G_RLF.defaults = {
 		migrationVersion = 0,
 		notifications = {},
 		guid = nil,
-		warbandFactions = {
-			count = 0,
-			---@type table<number, CachedFactionDetails>
-			cachedFactionDetailsById = {},
-		},
 		--- Per-frame configuration table. Keyed by integer frame ID.
 		--- Populated at startup by migration v8; see docs/multi-frame-design.md.
 		--- The "**" wildcard provides inherited defaults for ALL frame IDs
@@ -148,24 +135,6 @@ G_RLF.defaults = {
 					},
 				},
 				features = {
-					reputation = {
-						enabled = true,
-						--- Keep this feature's rows in the feed until the player right-clicks them away.
-						keepUntilDismissed = false,
-						backgroundOverride = {
-							enabled = false,
-							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
-							gradientEnd = { 0.1, 0.1, 0.1, 0 },
-							textureColor = { 0, 0, 0, 1 },
-						},
-						defaultRepColor = { 0.5, 0.5, 1 },
-						secondaryTextAlpha = 0.7,
-						enableRepLevel = true,
-						repLevelColor = { 0.5, 0.5, 1, 1 },
-						repLevelTextWrapChar = 5, -- ANGLE
-						enableIcon = true,
-						repIconTexture = "",
-					},
 					--- Summary rows: one row that sums up the inventory (junk to sell, bag space).
 					summaries = {
 						enabled = false,
@@ -302,24 +271,6 @@ G_RLF.defaults = {
 					},
 				},
 				features = {
-					reputation = {
-						enabled = false,
-						--- Keep this feature's rows in the feed until the player right-clicks them away.
-						keepUntilDismissed = false,
-						backgroundOverride = {
-							enabled = false,
-							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
-							gradientEnd = { 0.1, 0.1, 0.1, 0 },
-							textureColor = { 0, 0, 0, 1 },
-						},
-						defaultRepColor = { 0.5, 0.5, 1 },
-						secondaryTextAlpha = 0.7,
-						enableRepLevel = true,
-						repLevelColor = { 0.5, 0.5, 1, 1 },
-						repLevelTextWrapChar = 5, -- ANGLE
-						enableIcon = true,
-						repIconTexture = "",
-					},
 					--- Summary rows: one row that sums up the inventory (junk to sell, bag space).
 					summaries = {
 						enabled = false,
