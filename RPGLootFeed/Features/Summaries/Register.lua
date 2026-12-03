@@ -7,4 +7,6 @@ G_RLF.FeatureRegistry:Register({
 	order = 11,
 	logColorARGB = "FF20B2AA",
 	logAbbrev = "SUMM",
+	-- Consumes the public stream; publishes nothing on it.
+	publicEvents = false,
 })

@@ -142,3 +142,121 @@
 ---@field styling RLF_ConfigStyling
 ---@field animations RLF_ConfigAnimations
 ---@field features RLF_FrameFeatures
+
+--- Unit a loot event is about, when it is not about the player alone.
+---@class RLF_PublicLootEvent_Unit
+---@field token string Unit token. Tokens are reassigned on roster changes.
+---@field name? string
+---@field realm? string
+---@field class? string Class file name
+---@field guid? string
+
+--- Facts Core needs to run per-frame filters.
+---@class RLF_PublicLootEvent_Filter
+---@field itemId? number ItemLoot, PartyLoot, LootRolls
+---@field itemQuality? number ItemLoot, PartyLoot, LootRolls
+---@field itemClassId? number ItemLoot, PartyLoot
+---@field isCraftingMaterial? boolean PartyLoot
+---@field currencyId? number Currency
+
+---@class RLF_PublicLootEvent_Item
+---@field itemLevel? number
+---@field subclassId? number
+---@field sellPrice? number
+---@field equipLoc? string Token (INVTYPE_*), not localized text
+---@field fromLink? string Upgrades, ItemLoot only
+---@field fromItemLevel? number Upgrades, ItemLoot only
+---@field isKeystone? boolean
+---@field isMount? boolean
+---@field isLegendary? boolean
+---@field isQuestItem? boolean
+---@field startsQuest? boolean
+---@field tertiaryStat? number
+---@field numSockets? number
+---@field isIndestructible? boolean
+---@field isUpgrade? boolean For this character at loot time; ItemLoot only
+---@field isNewAppearance? boolean For this character at loot time; ItemLoot only
+
+---@class RLF_PublicLootEvent_Money
+---@field total? number Wallet copper after the change
+
+---@class RLF_PublicLootEvent_Currency
+---@field total? number
+---@field max? number
+---@field totalEarned? number
+---@field displayQuantity? number Only where it differs from the event's quantity
+---@field honorLevel? number Account-wide honor only
+---@field honor? number Account-wide honor only
+---@field honorMax? number Account-wide honor only
+
+---@class RLF_PublicLootEvent_Experience
+---@field current? number
+---@field max? number
+---@field level? number
+
+---@class RLF_PublicLootEvent_ReputationKinds
+---@field major? boolean
+---@field companion? boolean
+---@field friendship? boolean
+---@field guild? boolean
+---@field paragon? boolean
+---@field warband? boolean
+
+---@class RLF_PublicLootEvent_Reputation
+---@field rank? number|string Number, or localized standing label
+---@field reaction? number
+---@field progress? number
+---@field progressMax? number
+---@field kinds? RLF_PublicLootEvent_ReputationKinds
+---@field hasParagonReward? boolean
+
+---@class RLF_PublicLootEvent_Profession
+---@field level number
+
+---@class RLF_PublicLootEvent_TravelPoints
+---@field activityId? number
+---@field progress? number
+---@field progressMax? number
+
+---@class RLF_PublicLootEvent_Transmog
+---@field itemLink? string
+
+--- Internal and unstable: not part of the public surface.
+---@class RLF_PublicLootEvent_LootRoll
+---@field rollId number
+---@field durationMs? number
+---@field result? any
+---@field winner? any
+---@field rolls? any
+
+--- One loot event on the public stream: pure data, no closures. A raw delta,
+--- published before any per-frame filtering. Every subscriber gets the same
+--- table, so treat it as read-only; Core's consumer copies what it needs and
+--- never keeps a reference, so a subscriber that writes to it cannot change a
+--- row. Fields are only ever added; removing one or changing its meaning bumps
+--- API_VERSION.
+--- Per-type facts sit in the sub-table named for the type.
+--- See .github/docs/public-api-payload-audit.md.
+---@class RLF_PublicLootEvent
+---@field type string G_RLF.FeatureModule value
+---@field key string Merge identity, without any unit prefix
+---@field quantity number Signed raw delta. Money: copper
+---@field isPlayer boolean False for PartyLoot
+---@field timestamp number GetTime(): session-relative seconds, not a calendar time. Stamped at publish when missing
+---@field source string WoW event that produced it
+---@field id? number Item id (ItemLoot, PartyLoot, LootRolls), currency id, faction id, or appearance source id (Transmog)
+---@field link? string ItemLoot, PartyLoot, Currency, Transmog, LootRolls
+---@field name? string Localized. Reputation, Professions
+---@field quality? number True quality. ItemLoot, PartyLoot, Currency, LootRolls
+---@field icon? number|string Game texture of the thing; never an addon default
+---@field unit? RLF_PublicLootEvent_Unit PartyLoot
+---@field filter? RLF_PublicLootEvent_Filter
+---@field item? RLF_PublicLootEvent_Item ItemLoot, PartyLoot
+---@field money? RLF_PublicLootEvent_Money
+---@field currency? RLF_PublicLootEvent_Currency
+---@field experience? RLF_PublicLootEvent_Experience
+---@field reputation? RLF_PublicLootEvent_Reputation
+---@field profession? RLF_PublicLootEvent_Profession
+---@field travelPoints? RLF_PublicLootEvent_TravelPoints
+---@field transmog? RLF_PublicLootEvent_Transmog
+---@field lootRoll? RLF_PublicLootEvent_LootRoll

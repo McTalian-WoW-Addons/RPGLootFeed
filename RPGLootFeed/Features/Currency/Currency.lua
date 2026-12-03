@@ -289,6 +289,12 @@ end
 
 local classicCurrencyPatterns
 
+--- Does this client have a currency system the module can read?
+---@return boolean
+function Currency:IsSupported()
+	return IsCurrencySupported()
+end
+
 function Currency:OnInitialize()
 	if G_RLF.DbAccessor:IsFeatureNeededByAnyFrame("currency") and IsCurrencySupported() then
 		self:Enable()
