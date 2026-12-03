@@ -106,6 +106,7 @@ G_RLF.FeatureModule = {
 	LootRolls = "LootRolls",
 	Summaries = "Summaries",
 	QuestObjectives = "QuestObjectives",
+	Discoveries = "Discoveries",
 }
 
 --- Maps a loot element's .type (a FeatureModule value) to the key of its settings in
@@ -124,6 +125,7 @@ G_RLF.FeatureKeyForType = {
 	[G_RLF.FeatureModule.LootRolls] = "lootRolls",
 	[G_RLF.FeatureModule.Summaries] = "summaries",
 	[G_RLF.FeatureModule.QuestObjectives] = "questObjectives",
+	[G_RLF.FeatureModule.Discoveries] = "discoveries",
 }
 
 --- Item classes that can have their own display duration, in the order they are
@@ -289,6 +291,7 @@ G_RLF.BlizzModule = {
 	LootHistory = "LootHistory",
 	LootRollFrames = "LootRollFrames",
 	QuestObjectiveText = "QuestObjectiveText",
+	DiscoveryText = "DiscoveryText",
 }
 
 ---@enum G_RLF.SupportModule
@@ -378,6 +381,8 @@ G_RLF.DefaultIcons = {
 	BAG_SPACE = 133633,
 	-- Interface\GossipFrame\ActiveQuestIcon, the "?" of a quest in progress.
 	QUEST_OBJECTIVE = 132048,
+	-- INV_Misc_Map_01, for a discovered area.
+	DISCOVERY = 134269,
 }
 
 G_RLF.RowBackground = {

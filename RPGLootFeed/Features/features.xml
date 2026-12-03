@@ -12,6 +12,7 @@
     <Include file="Professions/Professions.xml"/>
     <Include file="TravelPoints/TravelPoints.xml"/>
     <Include file="QuestObjectives/QuestObjectives.xml"/>
+    <Include file="Discoveries/Discoveries.xml"/>
     <Include file="Summaries/Summaries.xml"/>
     <Include file="Transmog/Transmog.xml"/>
     <Include file="LootRolls/LootRolls.xml"/>

@@ -97,6 +97,7 @@ G_RLF.mainFeatureOrder = {
 	LootRolls = 10,
 	Summaries = 11,
 	QuestObjectives = 12,
+	Discoveries = 13,
 }
 
 return Features

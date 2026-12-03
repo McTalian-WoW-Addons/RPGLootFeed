@@ -21,6 +21,7 @@ local featureKeyForType = {
 	[G_RLF.FeatureModule.Transmog] = "transmog",
 	[G_RLF.FeatureModule.Summaries] = "summaries",
 	[G_RLF.FeatureModule.QuestObjectives] = "questObjectives",
+	[G_RLF.FeatureModule.Discoveries] = "discoveries",
 }
 
 --- Resolve the row's effective background colors.

@@ -175,6 +175,7 @@ local featureKeyToModule = {
 	lootRolls = "LootRolls",
 	summaries = "Summaries",
 	questObjectives = "QuestObjectives",
+	discoveries = "Discoveries",
 }
 
 --- Check whether at least one frame has the given feature enabled.

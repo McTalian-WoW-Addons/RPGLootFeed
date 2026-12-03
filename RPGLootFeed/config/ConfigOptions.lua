@@ -350,6 +350,18 @@ G_RLF.defaults = {
 						--- "Objective Complete." rows; Blizzard's text for it can be hidden without them.
 						showCompleted = false,
 					},
+					--- Zone discoveries ("Discovered: The Pillar of Ash") shown as rows. Beta, so off by default.
+					discoveries = {
+						enabled = false,
+						backgroundOverride = {
+							enabled = false,
+							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
+							gradientEnd = { 0.1, 0.1, 0.1, 0 },
+							textureColor = { 0, 0, 0, 1 },
+						},
+						textColor = { 0.4, 0.8, 1, 1 },
+						enableIcon = true,
+					},
 					--- Summary rows: one row that sums up the inventory (junk to sell, bag space).
 					summaries = {
 						enabled = false,
@@ -699,6 +711,18 @@ G_RLF.defaults = {
 						enableIcon = true,
 						--- "Objective Complete." rows; Blizzard's text for it can be hidden without them.
 						showCompleted = false,
+					},
+					--- Zone discoveries ("Discovered: The Pillar of Ash") shown as rows. Beta, so off by default.
+					discoveries = {
+						enabled = false,
+						backgroundOverride = {
+							enabled = false,
+							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
+							gradientEnd = { 0.1, 0.1, 0.1, 0 },
+							textureColor = { 0, 0, 0, 1 },
+						},
+						textColor = { 0.4, 0.8, 1, 1 },
+						enableIcon = true,
 					},
 					--- Summary rows: one row that sums up the inventory (junk to sell, bag space).
 					summaries = {

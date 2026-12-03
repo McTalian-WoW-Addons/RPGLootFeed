@@ -45,6 +45,7 @@ local function feedLogButtons()
 		{ type = FeatureModule.LootRolls, label = G_RLF.L["Loot Rolls"] },
 		{ type = FeatureModule.Summaries, label = G_RLF.L["Summaries"] },
 		{ type = FeatureModule.QuestObjectives, label = G_RLF.L["Quest Objectives"] },
+		{ type = FeatureModule.Discoveries, label = G_RLF.L["Discoveries"] },
 	}
 end
 

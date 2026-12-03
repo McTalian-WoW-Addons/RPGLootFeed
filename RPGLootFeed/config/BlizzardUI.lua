@@ -18,6 +18,7 @@ G_RLF.defaults.global.blizzOverrides = {
 	disableBlizzLootHistoryAutoShow = false,
 	hideBlizzLootRollFrames = false,
 	hideBlizzQuestObjectiveText = false,
+	hideBlizzDiscoveryText = false,
 }
 
 G_RLF.options.args.blizz = {
@@ -97,6 +98,24 @@ G_RLF.options.args.blizz = {
 						G_RLF.RLF:GetModule(G_RLF.BlizzModule.QuestObjectiveText):ApplySetting()
 					end,
 					order = 4.5,
+				},
+				hideDiscoveryText = {
+					type = "toggle",
+					name = G_RLF.L["Hide Blizzard Discovery Text"],
+					desc = G_RLF.L["HideBlizzDiscoveryTextDesc"],
+					width = "full",
+					disabled = function()
+						local override = G_RLF.RLF:GetModule(G_RLF.BlizzModule.DiscoveryText, true)
+						return not override or not override:IsSupported()
+					end,
+					get = function()
+						return G_RLF.db.global.blizzOverrides.hideBlizzDiscoveryText
+					end,
+					set = function(_, value)
+						G_RLF.db.global.blizzOverrides.hideBlizzDiscoveryText = value
+						G_RLF.RLF:GetModule(G_RLF.BlizzModule.DiscoveryText):ApplySetting()
+					end,
+					order = 4.6,
 				},
 				bossBanner = {
 					type = "select",
