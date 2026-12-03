@@ -357,6 +357,11 @@ Contract points for #705:
 7. Sound moves into Core: play it after per-frame filtering, once per event, only if at least
    one frame shows the row. **Intended behaviour change, lands with #706.** Today ItemLoot plays
    it even when every frame filters the item out.
+8. For events with a `unit`, Core prefixes the row key with a **stable** identity: `unit.guid`
+   when it is readable and not secret, otherwise `unit.token`. Today's prefix is the token
+   (`LootDisplayRow.lua:493`), and tokens are reassigned on roster changes, so a change while a
+   row is live can merge two players' loot or split one player's loot. The token fallback keeps
+   that risk wherever the guid is unavailable.
 
 ## 3. Draft `RLF_PublicLootEvent`
 
@@ -365,20 +370,32 @@ the type, so adding fields stays additive. "New" marks fields no payload carries
 
 ### Common
 
-| Field       | Type             | Set by                                                                     | Optional | Notes                                                                                         |
-| ----------- | ---------------- | -------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------- |
-| `type`      | string           | all                                                                        | no       | `G_RLF.FeatureModule` value                                                                   |
-| `key`       | string           | all                                                                        | no       | Merge identity, **without** the unit prefix                                                   |
-| `quantity`  | number           | all                                                                        | no       | Signed raw delta. Money: copper. Transmog: 1 (new)                                            |
-| `isPlayer`  | boolean          | all (new)                                                                  | no       | False for PartyLoot                                                                           |
-| `timestamp` | number           | all (new)                                                                  | no       |                                                                                               |
-| `source`    | string           | all (new)                                                                  | no       | WoW event that produced it                                                                    |
-| `id`        | number           | Item, Party, Currency, Reputation, Transmog (appearance source), LootRolls | yes      | Meaning depends on `type`                                                                     |
-| `link`      | string           | Item, Party, Currency, Transmog, LootRolls                                 | yes      |                                                                                               |
-| `name`      | string           | Reputation, Professions (new as a field)                                   | yes      | Localized                                                                                     |
-| `quality`   | number           | Item, Party, Currency, LootRolls                                           | yes      | True quality; display overrides stay in renderers                                             |
-| `icon`      | number or string | Item, Party, Currency, Reputation, Professions, Transmog, LootRolls        | yes      | Game texture of the thing, not nilled by icon settings. Addon default icons stay in renderers |
-| `unit`      | table            | PartyLoot                                                                  | yes      | `{ token, name?, realm?, class?, guid? }`; all but `token` are new as fields                  |
+| Field       | Type             | Set by                                                              | Optional | Notes                                                                                                              |
+| ----------- | ---------------- | ------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
+| `type`      | string           | all                                                                 | no       | `G_RLF.FeatureModule` value                                                                                        |
+| `key`       | string           | all                                                                 | no       | Merge identity, **without** the unit prefix. Core adds the prefix (#705 contract point 8)                          |
+| `quantity`  | number           | all                                                                 | no       | Signed raw delta. Money: copper. Transmog: 1 (new)                                                                 |
+| `isPlayer`  | boolean          | all (new)                                                           | no       | False for PartyLoot                                                                                                |
+| `timestamp` | number           | all (new)                                                           | no       | `GetTime()`: session-relative seconds with sub-second precision. Orders events within a burst; not a calendar time |
+| `source`    | string           | all (new)                                                           | no       | WoW event that produced it                                                                                         |
+| `id`        | number           | Item, Party, Currency, Reputation, Transmog, LootRolls              | yes      | Meaning depends on `type`; see the table below                                                                     |
+| `link`      | string           | Item, Party, Currency, Transmog, LootRolls                          | yes      |                                                                                                                    |
+| `name`      | string           | Reputation, Professions (new as a field)                            | yes      | Localized                                                                                                          |
+| `quality`   | number           | Item, Party, Currency, LootRolls                                    | yes      | True quality; display overrides stay in renderers                                                                  |
+| `icon`      | number or string | Item, Party, Currency, Reputation, Professions, Transmog, LootRolls | yes      | Game texture of the thing, not nilled by icon settings. Addon default icons stay in renderers                      |
+| `unit`      | table            | PartyLoot                                                           | yes      | `{ token, name?, realm?, class?, guid? }`; all but `token` are new as fields                                       |
+
+### What `id` means per type
+
+| `type`                                       | `id` is                                                            |
+| -------------------------------------------- | ------------------------------------------------------------------ |
+| ItemLoot                                     | Item id                                                            |
+| PartyLoot                                    | Item id                                                            |
+| Currency                                     | Currency id                                                        |
+| Reputation                                   | Faction id                                                         |
+| Transmog                                     | Appearance source id (`itemModifiedAppearanceID`)                  |
+| LootRolls                                    | Item id. The roll id is `lootRoll.rollId`                          |
+| Money, Experience, Professions, TravelPoints | Not set. The TravelPoints activity id is `travelPoints.activityId` |
 
 ### Filter inputs (`filter` sub-table)
 
@@ -402,7 +419,7 @@ so spends are published too.
 |                      | `fromLink`, `fromItemLevel`                                          | string, number          | yes      | Upgrades, Item only                                                                |
 |                      | `isKeystone`, `isMount`, `isLegendary`, `isQuestItem`, `startsQuest` | boolean                 | yes      |                                                                                    |
 |                      | `tertiaryStat`, `numSockets`, `isIndestructible`                     | number, number, boolean | yes      |                                                                                    |
-|                      | `isUpgrade`, `isNewAppearance`                                       | boolean                 | yes      | Relative to the player; Item only                                                  |
+|                      | `isUpgrade`, `isNewAppearance`                                       | boolean                 | yes      | For this character at loot time; Item only                                         |
 | `money`              | `total`                                                              | number                  | yes      | Wallet copper after the change (new)                                               |
 | `currency`           | `total`, `max`, `totalEarned`                                        | number                  | yes      | Raw values                                                                         |
 |                      | `displayQuantity`                                                    | number                  | yes      | Only where it differs from `quantity` (see below)                                  |
@@ -525,10 +542,13 @@ Predicates, quoted from `SecretPredicatesDocumentation.lua` on `live`:
 
 - Professions loses skill-ups wherever chat messaging is locked down. The public stream
   inherits that gap; it should be documented for consumers.
-- Core should refuse to publish any field for which `issecretvalue` is true: omit optional
-  fields, drop the event if a required one is secret. A third party that compares or
-  concatenates a secret value will error.
-- `unit.name`, `unit.realm`, `unit.class` and `unit.guid` need that check at publish time.
+- Core should not publish a secret value: omit an optional field, drop the event if a required
+  one is secret. A third party that compares or concatenates a secret value will error.
+- `issecretvalue` does not exist on every flavor, so the check goes behind an adapter in
+  `utils/WoWAPIAdapters.lua`, per `docs/agent/conventions.md`.
+- Check only the string and identity fields known to be at risk, not a deep walk of every event:
+  `unit.name`, `unit.realm`, `unit.class`, `unit.guid`, and chat-derived strings (`link`, and
+  `name` for Professions and chat-parsed Reputation).
 
 ## 6. Per-flavor differences affecting the event shape
 
@@ -556,23 +576,25 @@ that ref's generated documentation, not confirmed in a running client.
 
 ### Decided (orchestrator, 2026-12-03)
 
-| Topic                    | Decision                                                                                                                                                         | Lands in   |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| Money `onlyIncome`       | Core per-frame filter; spends are published                                                                                                                      | #704, #706 |
-| Hidden currencies        | Dropped in the module                                                                                                                                            |            |
-| Module enablement        | Enabled if any frame needs it **or** the API has a subscriber for the type. **Requirement for #704:** the registry exposes a "has subscribers for type X" check. | #704       |
-| LootRolls                | Outside the stable v1 surface; moves to internal lifecycle events keyed by roll id. **Requirement for #705:** update/replace semantics for events sharing a key. | #705       |
-| Summaries, Notifications | Not public in v1. Summaries consumes the stream. Notifications stays Core UI.                                                                                    | #708       |
-| Currency quantity        | `quantity` is the raw delta; `currency.displayQuantity` optional; honor rewrite is renderer work                                                                 | #704       |
-| Sound                    | Moves into Core, after per-frame filtering, once per event if any frame shows it. Intended behaviour change.                                                     | #706       |
+| Topic                    | Decision                                                                                                                                                                        | Lands in   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Money `onlyIncome`       | Core per-frame filter; spends are published                                                                                                                                     | #704, #706 |
+| Hidden currencies        | Dropped in the module                                                                                                                                                           |            |
+| Module enablement        | Enabled if any frame needs it **or** the API has a subscriber for the type. **Requirement for #704:** the registry exposes a "has subscribers for type X" check.                | #704       |
+| LootRolls                | Outside the stable v1 surface; moves to internal lifecycle events keyed by roll id. **Requirement for #705:** update/replace semantics for events sharing a key.                | #705       |
+| Summaries, Notifications | Not public in v1. Summaries consumes the stream. Notifications stays Core UI.                                                                                                   | #708       |
+| Currency quantity        | `quantity` is the raw delta; `currency.displayQuantity` optional; honor rewrite is renderer work                                                                                | #704       |
+| Sound                    | Moves into Core, after per-frame filtering, once per event if any frame shows it. Intended behaviour change.                                                                    | #706       |
+| Summaries output         | Goes through Core as an internal event, not public in v1. #708's wording is updated.                                                                                            | #708       |
+| Localized strings        | Publish localized `name` and `rank` alongside the numeric id or `reaction`. Professions has no id from chat.                                                                    | #704       |
+| Player-relative flags    | Publish `isUpgrade` and `isNewAppearance`, documented as "for this character at loot time".                                                                                     | #704       |
+| Rendering config         | The #706 pilot keeps `AnyFeatureConfig` / `Styling(MAIN)`. Per-frame rendering config is a visible change for multi-frame users and gets its own follow-up issue (to be filed). | #706       |
 
 ### Open
 
-| #   | Question                                                                                                                                                                            | Recommendation                                                                              |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| 1   | #708 says Summaries output "goes back out as a public event like any other module", which conflicts with keeping its output out of v1.                                              | Update #708: output goes through Core as an internal event.                                 |
-| 2   | Localized strings (`name`, standing label `rank`) in the public event?                                                                                                              | Publish them, with the numeric id or `reaction` alongside. Professions has no id from chat. |
-| 3   | Player-relative flags (`isUpgrade`, `isNewAppearance`) in a public event?                                                                                                           | Publish; document as "for this character at loot time".                                     |
-| 4   | Per-frame rendering config would replace `AnyFeatureConfig` / `Styling(MAIN)`. #706 asks for no visible change.                                                                     | Keep the current lookups in the pilot; go per-frame in a later issue.                       |
-| 5   | Reputation's first sighting of an uncached faction returns the whole standing as the delta (`ReputationHelpers.lua` `getDeltaAndUpdateCache`). A consumer would see that as a gain. | Confirm in game, then file as a bug.                                                        |
-| 6   | Existing quirks: Transmog sets no `quantity`; `"A former party member"` is not localized; row durations read the `itemLoot` config for Party Loot rows.                             | File separately.                                                                            |
+Not addressed by this audit or the API work; filing is to be raised with the maintainer.
+
+| #   | Item                                                                                                                                                                                | Recommendation                       |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| 1   | Reputation's first sighting of an uncached faction returns the whole standing as the delta (`ReputationHelpers.lua` `getDeltaAndUpdateCache`). A consumer would see that as a gain. | Confirm in game, then file as a bug. |
+| 2   | Existing quirks: Transmog sets no `quantity`; `"A former party member"` is not localized; row durations read the `itemLoot` config for Party Loot rows.                             | File separately.                     |
