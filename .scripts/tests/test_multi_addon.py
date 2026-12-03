@@ -13,9 +13,12 @@ Usage:
 Needs busted, wow-build-tools, lua, uv and the wow-build-tools i18n scripts
 (WBT_DIR). toc_check and toc_update reach the network.
 
-The fixture module has no "_" or "-" in its folder name on purpose:
-wow-build-tools reads those as a flavor suffix, finds no addon name for any other
-suffix, and rejects the folder (internal/toc/general.go, DetermineProjectName).
+Module folders will be named with a separator (RPGLootFeed_Currency). The fixture
+module is not yet, because wow-build-tools reads "_" and "-" as a flavor suffix,
+finds no addon name for any other suffix, and rejects the folder
+(internal/toc/general.go, DetermineProjectName). UnderscoreFolderName covers the
+targets that do not go through wow-build-tools' name detection. Once that is
+fixed there, give MODULE the separator and drop the extra class.
 """
 
 import os
@@ -141,7 +144,6 @@ class MultiAddonTest(unittest.TestCase):
             k: v for k, v in os.environ.items() if not k.startswith(("MAKE", "MFLAGS"))
         }
         base.pop("WBT_DIR", None)
-        base.pop("ADDONS", None)
         proc = subprocess.run(  # nosec B603 B607
             ["make", "--no-print-directory", *args, f"WBT_DIR={WBT_DIR}"],
             cwd=self.root,
@@ -276,6 +278,15 @@ class Checks(MultiAddonTest):
         self.assertIn(f"untracked files in {self.module}/:", out)
         self.assertIn(f"{self.module}/Stray.lua", out)
 
+    def test_untracked_files_are_reported_for_every_folder(self) -> None:
+        for addon in (CORE, self.module):
+            write(self.root, f"{addon}/Stray.lua", "return\n")
+        code, out = self.make("check_untracked_files")
+        self.assertNotEqual(code, 0, out)
+        for addon in (CORE, self.module):
+            self.assertIn(f"untracked files in {addon}/:", out)
+        self.assertEqual(out.count("Please stage or remove them."), 1, out)
+
     def test_toc_check_and_update(self) -> None:
         self.passes("toc_check")
         self.passes("toc_update")
@@ -286,6 +297,15 @@ class Checks(MultiAddonTest):
     def test_addons_override(self) -> None:
         out = self.passes("check_untracked_files", f"ADDONS={CORE}")
         self.assertNotIn(self.module, out)
+
+    def test_shell_environment_does_not_narrow_the_addons(self) -> None:
+        env = {"ADDONS": CORE, "ADDON": self.module}
+        self.assertIn(self.module, self.passes("check_untracked_files", env=env))
+        self.assertIn("2 successes", self.passes("test", env=env))
+        # watch never returns, so read the command it would run.
+        self.assertIn(f"build watch -t {CORE} ", self.passes("-n", "watch", env=env))
+        out = self.passes("-n", "watch", f"ADDON={self.module}")
+        self.assertIn(f"build watch -t {self.module} ", out)
 
 
 class Builds(MultiAddonTest):

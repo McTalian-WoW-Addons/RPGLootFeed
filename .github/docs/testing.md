@@ -14,7 +14,7 @@ Mirrors the main addon structure with `_spec.lua` files for each module.
 
 ### Multiple addon folders
 
-The make targets and `.luacov` discover addon folders: any top-level `<Name>/` holding `<Name>/<Name>.toc`, with `RPGLootFeed` first as the core.
+The make targets and `.luacov` discover addon folders: any top-level `<Name>/` holding `<Name>/<Name>.toc`, with `RPGLootFeed` first as the core. `make <target> ADDONS="A B"` narrows the list; it is read from the command line only, never from the shell environment.
 
 | Per addon         | Rule                                                                              |
 | ----------------- | --------------------------------------------------------------------------------- |

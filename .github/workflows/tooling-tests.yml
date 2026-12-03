@@ -1,5 +1,12 @@
 # Tests the Makefile and .luacov against a temporary two-addon repo
 # (`make test_tooling`). The shared PR checks only cover the one real addon.
+#
+# The toc_check / toc_update test reaches the network for current interface
+# versions, so a failure there can be a network flake rather than a regression.
+#
+# wow-build-tools is pinned at `v1`, matching the shared PR checks, which run its
+# binary and scripts from that ref. The Makefile's WBT_REF only picks what local
+# setup clones when ../wow-build-tools is missing; `WBT_DIR=.wbt` skips that.
 name: Tooling Tests
 
 on:

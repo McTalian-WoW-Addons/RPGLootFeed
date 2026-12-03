@@ -36,6 +36,7 @@ help:
 	@echo "  watch               - Watch for changes and build (ADDON=<Name>, default core)"
 	@echo "  dev                 - Build for development"
 	@echo "  build               - Build for production"
+	@echo "Addon folders are discovered; narrow with ADDONS=\"A B\" on the make command line."
 
 # Variables
 ROCKSBIN := $(HOME)/.luarocks/bin
@@ -44,10 +45,13 @@ WBT_DIR := ../wow-build-tools
 
 # Addon folders are discovered, not listed: any top-level <Name>/ holding
 # <Name>/<Name>.toc, the core addon first. Specs live in a sibling <Name>_spec/.
-# .luacov applies the same rule. Override with: make <target> ADDONS="A B"
+# .luacov applies the same rule. Override on the command line only:
+#   make <target> ADDONS="A B"
+# ADDONS and ADDON are plain assignments so that a variable of the same name
+# exported in your shell cannot silently narrow what gets tested.
 CORE_ADDON := RPGLootFeed
 TOC_DIRS := $(foreach d,$(patsubst %/,%,$(wildcard */)),$(if $(wildcard $d/$d.toc),$d))
-ADDONS ?= $(filter $(CORE_ADDON),$(TOC_DIRS)) $(sort $(filter-out $(CORE_ADDON),$(TOC_DIRS)))
+ADDONS = $(filter $(CORE_ADDON),$(TOC_DIRS)) $(sort $(filter-out $(CORE_ADDON),$(TOC_DIRS)))
 SPEC_DIRS = $(wildcard $(addsuffix _spec,$(ADDONS)))
 LOCALE_ADDONS = $(foreach a,$(ADDONS),$(if $(wildcard $a/locale/enUS.lua),$a))
 
@@ -188,18 +192,23 @@ lua_deps:
 	@luarocks install rpglootfeed-1-1.rockspec --local --force --lua-version 5.4
 	@luarocks install busted --local --force --lua-version 5.4
 
+# Reports every addon folder before failing, so one run shows all of them.
 check_untracked_files:
-	@for addon in $(ADDONS); do \
+	@failed=; \
+	for addon in $(ADDONS); do \
 		if [ -n "$$(git ls-files --others --exclude-standard -- $$addon/)" ]; then \
 			echo "You have untracked files in $$addon/:"; \
 			git ls-files --others --exclude-standard -- $$addon/; \
 			echo ""; \
-			echo "This may cause errors in game. Please stage or remove them."; \
-			exit 1; \
+			failed=1; \
 		else \
 			echo "No untracked files in $$addon/."; \
 		fi; \
-	done
+	done; \
+	if [ -n "$$failed" ]; then \
+		echo "This may cause errors in game. Please stage or remove them."; \
+		exit 1; \
+	fi
 
 toc_check:
 	@for addon in $(ADDONS); do \
@@ -237,7 +246,7 @@ toc_update:
 	done
 
 # wow-build-tools watches one folder at a time: make watch ADDON=<Name>
-ADDON ?= $(CORE_ADDON)
+ADDON = $(CORE_ADDON)
 watch: toc_check missing_locale_key_check check_untracked_files
 	@wow-build-tools build watch -t $(ADDON) -r ./.release --force-alpha
 
