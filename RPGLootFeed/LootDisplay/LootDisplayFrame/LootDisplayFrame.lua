@@ -32,6 +32,7 @@ local featureKeyForType = {
 	[G_RLF.FeatureModule.LootRolls] = "lootRolls",
 	[G_RLF.FeatureModule.Summaries] = "summaries",
 	[G_RLF.FeatureModule.QuestObjectives] = "questObjectives",
+	[G_RLF.FeatureModule.Discoveries] = "discoveries",
 }
 
 --- Check whether this frame should display the given loot element based on

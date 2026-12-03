@@ -26,6 +26,7 @@ describe("QuestObjectiveText module", function()
 			end,
 		}
 		ns.QuestObjectives = { ObjectiveTypes = { [315] = "kill", [317] = "item" } }
+		assert(loadfile("RPGLootFeed/BlizzOverrides/InfoMessageHider.lua"))("TestAddon", ns)
 		override = assert(loadfile("RPGLootFeed/BlizzOverrides/QuestObjectiveText.lua"))("TestAddon", ns)
 		override.UnregisterEvent = spy.new(function() end)
 	end)
