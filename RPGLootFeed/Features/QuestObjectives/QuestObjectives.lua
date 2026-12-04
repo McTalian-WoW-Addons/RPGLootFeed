@@ -19,26 +19,33 @@ local QuestObjectives = G_RLF.FeatureBase:new("QuestObjectives", {
 	logging = true,
 }, "AceEvent-3.0")
 
---- The UI_INFO_MESSAGE message types that are quest objective progress. Types are added as they
---- are seen in the `[INFO_MSG]` log line.
----@type table<number, string>
-QuestObjectives.ObjectiveTypes = {
+--- The UI_INFO_MESSAGE messages that are quest objective progress, by the game's name for them
+--- (the number of each differs between clients), and the kind of row each makes.
+---@type table<string, string>
+QuestObjectives.ObjectiveNames = {
+	ERR_QUEST_ADD_KILL_SII = "kill", -- "Kobold Vermin slain: 1/10"
+	ERR_QUEST_ADD_PLAYER_KILL_SII = "kill", -- "Players slain: 1/5"
+	ERR_QUEST_ADD_ITEM_SII = "item", -- "Tough Wolf Meat: 1/8"
+	--- Anything else a quest asks for: use an item, meet someone, go somewhere.
+	ERR_QUEST_ADD_FOUND_SII = "other",
 	--- A named objective with no counter: "Visit the Tome of History in Valdrakken (Complete)". It
 	--- says which objective it is, so it counts as progress, not as the optional "complete" text.
-	[313] = "other",
-	[314] = "complete",
-	[315] = "kill",
-	--- Anything else a quest asks for: use an item, meet someone, go somewhere.
-	[316] = "other",
-	[317] = "item",
+	ERR_QUEST_OBJECTIVE_COMPLETE_S = "other",
+	ERR_QUEST_UNKNOWN_COMPLETE = "complete", -- "Objective Complete."
 }
 
---- Whether an info message is quest objective progress worth showing.
+QuestObjectives._uiErrorsAdapter = G_RLF.WoWAPI.UIErrors
+
+--- The kind of objective message this is, or nil when it is not quest objective progress.
 ---@param messageType any
 ---@param message any
----@return boolean
-function QuestObjectives:IsObjectiveMessage(messageType, message)
-	return QuestObjectives.ObjectiveTypes[messageType] ~= nil and type(message) == "string" and message ~= ""
+---@return string?
+function QuestObjectives:ObjectiveKind(messageType, message)
+	if type(message) ~= "string" or message == "" then
+		return nil
+	end
+	local name = self._uiErrorsAdapter.GetMessageName(messageType)
+	return name and QuestObjectives.ObjectiveNames[name] or nil
 end
 
 --- Key for a row: the objective without its progress, so "slain: 5/15" and "slain: 6/15" update
@@ -52,7 +59,7 @@ end
 
 --- Build the payload for one objective update.
 ---@param message string The text the game would show
----@param kind? string "kill", "item", "other" or "complete" (a QuestObjectives.ObjectiveTypes value)
+---@param kind? string "kill", "item", "other" or "complete" (a QuestObjectives.ObjectiveNames value)
 ---@return RLF_ElementPayload
 function QuestObjectives:BuildPayload(message, kind)
 	local config = G_RLF.DbAccessor:AnyFeatureConfig("questObjectives") or {}
@@ -101,11 +108,12 @@ function QuestObjectives:OnEnable()
 end
 
 function QuestObjectives:UI_INFO_MESSAGE(eventName, messageType, message)
-	if not self:IsObjectiveMessage(messageType, message) then
+	local kind = self:ObjectiveKind(messageType, message)
+	if not kind then
 		return
 	end
 	self:LogInfo(eventName, "WOWEVENT", nil, nil, message)
-	self.lootElementBase:fromPayload(self:BuildPayload(message, QuestObjectives.ObjectiveTypes[messageType])):Show()
+	self.lootElementBase:fromPayload(self:BuildPayload(message, kind)):Show()
 end
 
 return QuestObjectives

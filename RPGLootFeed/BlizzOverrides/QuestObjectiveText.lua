@@ -11,7 +11,7 @@ local QuestObjectiveText = G_RLF.RLF:NewModule(G_RLF.BlizzModule.QuestObjectiveT
 --- hideBlizzQuestObjectiveText option is on. Only those types are touched, so other info messages
 --- ("Discovered: ...") still show.
 local hider = G_RLF.InfoMessageHider.new("hideBlizzQuestObjectiveText", function()
-	return G_RLF.QuestObjectives.ObjectiveTypes
+	return G_RLF.QuestObjectives.ObjectiveNames
 end)
 
 function QuestObjectiveText:OnInitialize()

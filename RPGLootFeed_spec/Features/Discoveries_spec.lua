@@ -26,6 +26,25 @@ describe("Discoveries module", function()
 				end,
 			},
 		}
+		-- Message numbers as two clients have them: Retail/Forever and Classic Era.
+		ns.WoWAPI = {
+			UIErrors = {
+				GetMessageName = function(messageType)
+					return ({
+						[313] = "ERR_QUEST_OBJECTIVE_COMPLETE_S",
+						[314] = "ERR_QUEST_UNKNOWN_COMPLETE",
+						[315] = "ERR_QUEST_ADD_KILL_SII",
+						[316] = "ERR_QUEST_ADD_FOUND_SII",
+						[317] = "ERR_QUEST_ADD_ITEM_SII",
+						[297] = "ERR_QUEST_ADD_KILL_SII",
+						[299] = "ERR_QUEST_ADD_ITEM_SII",
+						[396] = "ERR_ZONE_EXPLORED",
+						[412] = "ERR_ZONE_EXPLORED",
+						[1] = "ERR_INV_FULL",
+					})[messageType]
+				end,
+			},
+		}
 		ns.LootElementBase = {
 			fromPayload = function(_, payload)
 				return {
@@ -76,6 +95,10 @@ describe("Discoveries module", function()
 	describe("IsDiscoveryMessage", function()
 		it("accepts a discovery message", function()
 			assert.is_true(Discoveries:IsDiscoveryMessage(412, "Discovered: The Pillar of Ash"))
+		end)
+
+		it("works with another client's number for the same message", function()
+			assert.is_true(Discoveries:IsDiscoveryMessage(396, "Discovered: Northshire Abbey"))
 		end)
 
 		it("ignores a message type that is not a discovery, such as an objective", function()

@@ -26,6 +26,25 @@ describe("QuestObjectives module", function()
 				end,
 			},
 		}
+		-- Message numbers as two clients have them: Retail/Forever and Classic Era.
+		ns.WoWAPI = {
+			UIErrors = {
+				GetMessageName = function(messageType)
+					return ({
+						[313] = "ERR_QUEST_OBJECTIVE_COMPLETE_S",
+						[314] = "ERR_QUEST_UNKNOWN_COMPLETE",
+						[315] = "ERR_QUEST_ADD_KILL_SII",
+						[316] = "ERR_QUEST_ADD_FOUND_SII",
+						[317] = "ERR_QUEST_ADD_ITEM_SII",
+						[297] = "ERR_QUEST_ADD_KILL_SII",
+						[299] = "ERR_QUEST_ADD_ITEM_SII",
+						[396] = "ERR_ZONE_EXPLORED",
+						[412] = "ERR_ZONE_EXPLORED",
+						[1] = "ERR_INV_FULL",
+					})[messageType]
+				end,
+			},
+		}
 		ns.LootElementBase = {
 			fromPayload = function(_, payload)
 				return {
@@ -73,40 +92,30 @@ describe("QuestObjectives module", function()
 		QuestObjectives = assert(loadfile("RPGLootFeed/Features/QuestObjectives/QuestObjectives.lua"))("TestAddon", ns)
 	end)
 
-	describe("IsObjectiveMessage", function()
-		it("accepts a kill objective message", function()
-			assert.is_true(QuestObjectives:IsObjectiveMessage(315, "Firegut Ogre Mage slain: 5/15"))
+	describe("ObjectiveKind", function()
+		it("knows each kind of objective message by the game's name for it", function()
+			assert.equal("kill", QuestObjectives:ObjectiveKind(315, "Firegut Ogre Mage slain: 5/15"))
+			assert.equal("item", QuestObjectives:ObjectiveKind(317, "Silvery Claws: 1/11"))
+			assert.equal("other", QuestObjectives:ObjectiveKind(316, "Meet Thrall in Silithus: 1/1"))
+			assert.equal("other", QuestObjectives:ObjectiveKind(313, "Visit the Tome (Complete)"))
+			assert.equal("complete", QuestObjectives:ObjectiveKind(314, "Objective Complete."))
 		end)
 
-		it("accepts an objective complete message", function()
-			assert.is_true(QuestObjectives:IsObjectiveMessage(314, "Objective Complete."))
+		it("works with another client's numbers for the same messages", function()
+			assert.equal("kill", QuestObjectives:ObjectiveKind(297, "Kobold Vermin slain: 1/10"))
+			assert.equal("item", QuestObjectives:ObjectiveKind(299, "Tough Wolf Meat: 1/8"))
 		end)
 
-		it("accepts an objective that is neither a kill nor an item", function()
-			assert.is_true(QuestObjectives:IsObjectiveMessage(316, "Meet Thrall in Silithus: 1/1"))
-		end)
-
-		it("shows a named objective with no counter whether or not completion rows are on", function()
-			QuestObjectives:UI_INFO_MESSAGE(
-				"UI_INFO_MESSAGE",
-				313,
-				"Visit the Tome of History in Valdrakken (Complete)"
-			)
-			assert.equal("other", shown[1].filterObjectiveKind)
-		end)
-
-		it("accepts an item objective message", function()
-			assert.is_true(QuestObjectives:IsObjectiveMessage(317, "Silvery Claws: 1/11"))
-		end)
-
-		it("ignores a message type that is not an objective, such as a discovery", function()
-			assert.is_false(QuestObjectives:IsObjectiveMessage(412, "Discovered: The Pillar of Ash"))
+		it("ignores messages that are not objectives, such as a discovery or an unknown type", function()
+			assert.is_nil(QuestObjectives:ObjectiveKind(412, "Discovered: The Pillar of Ash"))
+			assert.is_nil(QuestObjectives:ObjectiveKind(1, "Inventory is full."))
+			assert.is_nil(QuestObjectives:ObjectiveKind(9999, "x"))
 		end)
 
 		it("ignores an empty or missing message", function()
-			assert.is_false(QuestObjectives:IsObjectiveMessage(315, ""))
-			assert.is_false(QuestObjectives:IsObjectiveMessage(315, nil))
-			assert.is_false(QuestObjectives:IsObjectiveMessage(nil, "x"))
+			assert.is_nil(QuestObjectives:ObjectiveKind(315, ""))
+			assert.is_nil(QuestObjectives:ObjectiveKind(315, nil))
+			assert.is_nil(QuestObjectives:ObjectiveKind(nil, "x"))
 		end)
 	end)
 

@@ -21,11 +21,15 @@ describe("DiscoveryText module", function()
 			CanHideMessageType = function()
 				return supported
 			end,
+			FindMessageTypes = function(wanted)
+				assert.equal(true, wanted.ERR_ZONE_EXPLORED ~= nil)
+				return { 412 }
+			end,
 			SetMessageTypeEnabled = function(messageType, enabled)
 				calls[messageType] = enabled
 			end,
 		}
-		ns.Discoveries = { MessageTypes = { [412] = true } }
+		ns.Discoveries = { MessageNames = { ERR_ZONE_EXPLORED = true } }
 		assert(loadfile("RPGLootFeed/BlizzOverrides/InfoMessageHider.lua"))("TestAddon", ns)
 		override = assert(loadfile("RPGLootFeed/BlizzOverrides/DiscoveryText.lua"))("TestAddon", ns)
 		override.UnregisterEvent = spy.new(function() end)

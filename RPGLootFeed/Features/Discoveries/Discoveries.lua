@@ -20,18 +20,25 @@ local Discoveries = G_RLF.FeatureBase:new("Discoveries", {
 	logging = true,
 }, "AceEvent-3.0")
 
---- The UI_INFO_MESSAGE message types that announce a discovery.
----@type table<number, boolean>
-Discoveries.MessageTypes = {
-	[412] = true,
+--- The UI_INFO_MESSAGE messages that announce a discovery, by the game's name for them (the
+--- number differs between clients).
+---@type table<string, boolean>
+Discoveries.MessageNames = {
+	ERR_ZONE_EXPLORED = true, -- "Discovered: Northshire Abbey"
 }
+
+Discoveries._uiErrorsAdapter = G_RLF.WoWAPI.UIErrors
 
 --- Whether an info message announces a discovery.
 ---@param messageType any
 ---@param message any
 ---@return boolean
 function Discoveries:IsDiscoveryMessage(messageType, message)
-	return Discoveries.MessageTypes[messageType] == true and type(message) == "string" and message ~= ""
+	if type(message) ~= "string" or message == "" then
+		return false
+	end
+	local name = self._uiErrorsAdapter.GetMessageName(messageType)
+	return name ~= nil and Discoveries.MessageNames[name] == true
 end
 
 --- Build the payload for one discovery.

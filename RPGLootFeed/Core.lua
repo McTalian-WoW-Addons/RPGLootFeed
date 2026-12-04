@@ -450,13 +450,17 @@ end
 
 --- A support log line for the Quest Objectives and Discoveries feeds, in every build: the
 --- top-of-screen text they replace is UI_INFO_MESSAGE, and they only know some of its message
---- types. A player missing a row can send the log, which shows the type to add. Nothing here
+--- types. A player missing a row can send the log, which shows the message to add. Nothing here
 --- touches Blizzard's frame.
 ---@param _ string
 ---@param messageType any
 ---@param message any
 function RLF:LogInfoMessage(_, messageType, message)
-	G_RLF:LogDebug(string.format("[INFO_MSG] type=%s message=%s", tostring(messageType), tostring(message)))
+	local api = G_RLF.WoWAPI and G_RLF.WoWAPI.UIErrors
+	local name = api and api.GetMessageName(messageType)
+	G_RLF:LogDebug(
+		string.format("[INFO_MSG] type=%s name=%s message=%s", tostring(messageType), tostring(name), tostring(message))
+	)
 end
 
 function RLF:OnOptionsOpen(...)

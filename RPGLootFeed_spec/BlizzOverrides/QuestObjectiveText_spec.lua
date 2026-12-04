@@ -21,11 +21,15 @@ describe("QuestObjectiveText module", function()
 			CanHideMessageType = function()
 				return supported
 			end,
+			FindMessageTypes = function(wanted)
+				assert.equal(true, wanted.ERR_QUEST_ADD_KILL_SII ~= nil)
+				return { 315, 317 }
+			end,
 			SetMessageTypeEnabled = function(messageType, enabled)
 				calls[messageType] = enabled
 			end,
 		}
-		ns.QuestObjectives = { ObjectiveTypes = { [315] = "kill", [317] = "item" } }
+		ns.QuestObjectives = { ObjectiveNames = { ERR_QUEST_ADD_KILL_SII = "kill" } }
 		assert(loadfile("RPGLootFeed/BlizzOverrides/InfoMessageHider.lua"))("TestAddon", ns)
 		override = assert(loadfile("RPGLootFeed/BlizzOverrides/QuestObjectiveText.lua"))("TestAddon", ns)
 		override.UnregisterEvent = spy.new(function() end)

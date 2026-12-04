@@ -51,8 +51,13 @@ describe("Core module", function()
 				ns.LogDebug = function(_, message)
 					table.insert(logged, message)
 				end
+				ns.WoWAPI.UIErrors = {
+					GetMessageName = function()
+						return "ERR_QUEST_ADD_ITEM_SII"
+					end,
+				}
 				RLF:LogInfoMessage("UI_INFO_MESSAGE", 306, "Boar Meat: 3/8")
-				assert.same({ "[INFO_MSG] type=306 message=Boar Meat: 3/8" }, logged)
+				assert.same({ "[INFO_MSG] type=306 name=ERR_QUEST_ADD_ITEM_SII message=Boar Meat: 3/8" }, logged)
 			end)
 
 			it("copes with a missing type or text", function()
