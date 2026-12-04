@@ -547,9 +547,38 @@ G_RLF.WoWAPI.LootHistory = {
 	end,
 }
 
---- Blizzard's UIErrorsFrame, which draws the info and error text at the top of the screen.
+--- The highest message number searched when looking message types up by name. Clients have on the
+--- order of a thousand.
+local MAX_GAME_MESSAGE_TYPE = 2000
+
+--- Blizzard's UIErrorsFrame, which draws the info and error text at the top of the screen, and the
+--- names of the messages it draws.
 ---@class RLF_WoWAPI_UIErrors
 G_RLF.WoWAPI.UIErrors = {
+	--- The name of a UI_INFO_MESSAGE message type, such as "ERR_QUEST_ADD_KILL_SII". The numbers
+	--- differ between clients; the names are the same on all of them.
+	---@param messageType any
+	---@return string?
+	GetMessageName = function(messageType)
+		if type(messageType) ~= "number" or not GetGameMessageInfo then
+			return nil
+		end
+		local ok, name = pcall(GetGameMessageInfo, messageType)
+		return ok and name or nil
+	end,
+	--- This client's message types for a set of message names.
+	---@param names table<string, any> The wanted names, as the keys of a table
+	---@return number[]
+	FindMessageTypes = function(names)
+		local found = {}
+		for messageType = 1, MAX_GAME_MESSAGE_TYPE do
+			local name = G_RLF.WoWAPI.UIErrors.GetMessageName(messageType)
+			if name and names[name] then
+				table.insert(found, messageType)
+			end
+		end
+		return found
+	end,
 	--- Can this client hide one message type? Retail and Forever can; the Classic clients keep their
 	--- blacklist in a local table, with no setter.
 	---@return boolean

@@ -11,7 +11,7 @@ local DiscoveryText = G_RLF.RLF:NewModule(G_RLF.BlizzModule.DiscoveryText, "AceE
 --- hideBlizzDiscoveryText option is on. Only those types are touched, so other info messages
 --- (quest objectives, for example) still show.
 local hider = G_RLF.InfoMessageHider.new("hideBlizzDiscoveryText", function()
-	return G_RLF.Discoveries.MessageTypes
+	return G_RLF.Discoveries.MessageNames
 end)
 
 function DiscoveryText:OnInitialize()
