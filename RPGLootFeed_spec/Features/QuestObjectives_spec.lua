@@ -86,6 +86,15 @@ describe("QuestObjectives module", function()
 			assert.is_true(QuestObjectives:IsObjectiveMessage(316, "Meet Thrall in Silithus: 1/1"))
 		end)
 
+		it("shows a named objective with no counter whether or not completion rows are on", function()
+			QuestObjectives:UI_INFO_MESSAGE(
+				"UI_INFO_MESSAGE",
+				313,
+				"Visit the Tome of History in Valdrakken (Complete)"
+			)
+			assert.equal("other", shown[1].filterObjectiveKind)
+		end)
+
 		it("accepts an item objective message", function()
 			assert.is_true(QuestObjectives:IsObjectiveMessage(317, "Silvery Claws: 1/11"))
 		end)
