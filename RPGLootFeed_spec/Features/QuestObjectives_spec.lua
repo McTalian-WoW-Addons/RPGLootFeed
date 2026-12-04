@@ -82,6 +82,10 @@ describe("QuestObjectives module", function()
 			assert.is_true(QuestObjectives:IsObjectiveMessage(314, "Objective Complete."))
 		end)
 
+		it("accepts an objective that is neither a kill nor an item", function()
+			assert.is_true(QuestObjectives:IsObjectiveMessage(316, "Meet Thrall in Silithus: 1/1"))
+		end)
+
 		it("accepts an item objective message", function()
 			assert.is_true(QuestObjectives:IsObjectiveMessage(317, "Silvery Claws: 1/11"))
 		end)

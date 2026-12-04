@@ -302,7 +302,7 @@ end
 ---@field filterItemQuality? number Item quality for per-frame quality-tier filtering (ItemLoot, PartyLoot)
 ---@field filterItemClassId? number Item class ID for per-item-type display duration overrides (ItemLoot, PartyLoot)
 ---@field filterCurrencyId? number Currency ID for per-frame deny list filtering (Currency)
----@field filterObjectiveKind? string Kind of objective message ("kill", "item", "complete") for per-frame filtering (QuestObjectives)
+---@field filterObjectiveKind? string Kind of objective message ("kill", "item", "other", "complete") for per-frame filtering (QuestObjectives)
 ---@field showForSeconds? number Override fade timer
 ---@field isSampleRow? boolean Test mode flag, never expires
 ---@field logFn? fun(text: string, amount: number, new: boolean) Logging hook
