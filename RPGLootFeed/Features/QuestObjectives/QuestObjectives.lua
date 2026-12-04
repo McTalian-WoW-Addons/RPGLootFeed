@@ -23,6 +23,9 @@ local QuestObjectives = G_RLF.FeatureBase:new("QuestObjectives", {
 --- are seen in the alpha `[INFO_MSG]` log line.
 ---@type table<number, string>
 QuestObjectives.ObjectiveTypes = {
+	--- A named objective with no counter: "Visit the Tome of History in Valdrakken (Complete)". It
+	--- says which objective it is, so it counts as progress, not as the optional "complete" text.
+	[313] = "other",
 	[314] = "complete",
 	[315] = "kill",
 	--- Anything else a quest asks for: use an item, meet someone, go somewhere.
