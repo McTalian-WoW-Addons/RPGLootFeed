@@ -22,4 +22,8 @@ jobs:
       rockspec-name: rpglootfeed-1-1.rockspec
       lua-version: 5.4.4
       i18n-enabled: true
+      # Rehearsal (wow-build-tools#316): "wbt release publish --dry-run" instead of
+      # semantic-release. Publishes nothing; revert or switch to the real engine after.
+      release-engine: wbt
+      release-dry-run: true
     secrets: inherit
