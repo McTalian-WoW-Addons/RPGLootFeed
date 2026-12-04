@@ -446,6 +446,11 @@ end
 --- A row kept until dismissed: it never fades, shows no countdown bar, and a right-click clears it.
 local function verifyKeepRows(done)
 	runScenario("Keep rows", 2, function(undo, ctx)
+		-- Rows are only kept where a right-click can dismiss them. Give the main frame that for the
+		-- length of the step, whatever the player's own settings are (disable all interaction too).
+		local interactions = G_RLF.DbAccessor:Interactions(MAIN)
+		undo.set(interactions, "override", true)
+		undo.set(interactions, "rightClickDismiss", true)
 		isTrue(
 			G_RLF.DbAccessor:InteractionAllowed(MAIN, "rightClickDismiss"),
 			"Keep rows: right-click dismissal is on for the main frame (it must be, for this to work)"
