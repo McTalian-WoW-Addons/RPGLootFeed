@@ -25,6 +25,8 @@ local QuestObjectives = G_RLF.FeatureBase:new("QuestObjectives", {
 QuestObjectives.ObjectiveTypes = {
 	[314] = "complete",
 	[315] = "kill",
+	--- Anything else a quest asks for: use an item, meet someone, go somewhere.
+	[316] = "other",
 	[317] = "item",
 }
 
@@ -47,7 +49,7 @@ end
 
 --- Build the payload for one objective update.
 ---@param message string The text the game would show
----@param kind? string "kill", "item" or "complete" (a QuestObjectives.ObjectiveTypes value)
+---@param kind? string "kill", "item", "other" or "complete" (a QuestObjectives.ObjectiveTypes value)
 ---@return RLF_ElementPayload
 function QuestObjectives:BuildPayload(message, kind)
 	local config = G_RLF.DbAccessor:AnyFeatureConfig("questObjectives") or {}
