@@ -20,7 +20,7 @@ local QuestObjectives = G_RLF.FeatureBase:new("QuestObjectives", {
 }, "AceEvent-3.0")
 
 --- The UI_INFO_MESSAGE message types that are quest objective progress. Types are added as they
---- are seen in the alpha `[INFO_MSG]` log line.
+--- are seen in the `[INFO_MSG]` log line.
 ---@type table<number, string>
 QuestObjectives.ObjectiveTypes = {
 	--- A named objective with no counter: "Visit the Tome of History in Valdrakken (Complete)". It

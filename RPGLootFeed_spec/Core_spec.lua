@@ -45,7 +45,7 @@ describe("Core module", function()
 			RLF = assert(loadfile("RPGLootFeed/Core.lua"))("TestAddon", ns)
 		end)
 
-		describe("LogInfoMessage (alpha quest objective research)", function()
+		describe("LogInfoMessage (support log of info messages)", function()
 			it("logs the type and text of an info message", function()
 				local logged = {}
 				ns.LogDebug = function(_, message)
