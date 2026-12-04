@@ -10,6 +10,18 @@ local G_RLF = ns
 --- @param order number position order within the parent group
 --- @return table
 function G_RLF.BuildLootHistoryFrameArgs(id, order)
+	--- The frame's own settings table, made from the defaults if the frame has none yet.
+	local function own()
+		local frame = G_RLF.db.global.frames[id]
+		if not frame.lootHistory then
+			local settings = { override = false }
+			for key, value in pairs(G_RLF.db.global.lootHistory) do
+				settings[key] = value
+			end
+			frame.lootHistory = settings
+		end
+		return frame.lootHistory
+	end
 	local args = G_RLF.BuildLootHistoryArgs({
 		-- What the frame uses now: its own table when overriding, the global one otherwise.
 		history = function()
@@ -19,7 +31,7 @@ function G_RLF.BuildLootHistoryFrameArgs(id, order)
 			G_RLF.LootDisplay:RefreshLootHistory(id)
 		end,
 		locked = function()
-			return not G_RLF.db.global.frames[id].lootHistory.override
+			return not own().override
 		end,
 	})
 	-- Make room for the description and the override toggle above the shared controls.
@@ -39,17 +51,17 @@ function G_RLF.BuildLootHistoryFrameArgs(id, order)
 		width = "full",
 		order = 1,
 		get = function()
-			return G_RLF.db.global.frames[id].lootHistory.override
+			return own().override
 		end,
 		set = function(_, value)
-			local own = G_RLF.db.global.frames[id].lootHistory
+			local settings = own()
 			if value then
 				-- Start from what the frame uses today so nothing changes until edited.
 				for key, current in pairs(G_RLF.db.global.lootHistory) do
-					own[key] = current
+					settings[key] = current
 				end
 			end
-			own.override = value
+			settings.override = value
 			G_RLF.LootDisplay:RefreshLootHistory(id)
 		end,
 	}

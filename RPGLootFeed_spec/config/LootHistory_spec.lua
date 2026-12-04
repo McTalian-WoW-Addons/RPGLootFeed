@@ -102,6 +102,28 @@ describe("a frame's Loot History group", function()
 		assert.same({ "all" }, refreshed)
 	end)
 
+	describe("on a frame made during this session, which has no settings table yet", function()
+		before_each(function()
+			frameDb.lootHistory = nil
+		end)
+
+		it("renders as following the global settings", function()
+			local g = group()
+			assert.is_false(g.args.override.get())
+			assert.is_true(g.args.tabSize.disabled())
+			assert.equal(14, g.args.tabSize.get())
+		end)
+
+		it("can be overridden", function()
+			local g = group()
+			g.args.override.set(nil, true)
+			assert.is_true(frameDb.lootHistory.override)
+			g.args.tabSize.set(nil, 33)
+			assert.equal(33, frameDb.lootHistory.tabSize)
+			assert.equal(14, ns.db.global.lootHistory.tabSize)
+		end)
+	end)
+
 	it("disables the tab controls on a frame that hides its tab", function()
 		local g = group()
 		g.args.override.set(nil, true)
