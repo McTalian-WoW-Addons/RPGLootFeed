@@ -491,7 +491,7 @@ function LootDisplayRowMixin:BootstrapFromElement(element)
 	end
 
 	if unit then
-		key = unit .. "_" .. key
+		key = (element.unitKey or unit) .. "_" .. key
 		self.unit = unit
 	end
 
@@ -616,7 +616,9 @@ function LootDisplayRowMixin:UpdateQuantity(element)
 
 	self.logFn = element.logFn
 	-- Update existing entry
-	local oldAmount = self.amount
+	-- A replacing element renders as if the row were empty, and its quantity
+	-- becomes the total.
+	local oldAmount = element.replacesTotal and 0 or self.amount
 	local text = element.textFn(oldAmount, self.link)
 	self.itemCount = element.itemCount
 	local netAmount = oldAmount + element.quantity

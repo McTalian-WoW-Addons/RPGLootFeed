@@ -632,4 +632,129 @@ describe("LootDisplay module", function()
 			assert.spy(enqueueSpy).was_not.called()
 		end)
 	end)
+
+	-- ── Optional fields of public-event elements ─────────────────────────
+
+	describe("unit row keys and onAccepted", function()
+		local frames, features
+
+		local function addFrame(id, enabled)
+			local frame = {
+				Load = spy.new(function(self, frameId)
+					self.frameType = frameId
+				end),
+				GetRow = spy.new(function()
+					return nil
+				end),
+				LeaseRow = spy.new(function()
+					return { BootstrapFromElement = function() end }
+				end),
+				UpdateQueueLabel = spy.new(function() end),
+				IsFeatureEnabled = function(self, element)
+					return LootDisplayFrameMixin.IsFeatureEnabled(self, element)
+				end,
+				PassesPerFrameFilters = function(self, element)
+					return LootDisplayFrameMixin.PassesPerFrameFilters(self, element)
+				end,
+			}
+			_G.CreateFrame = function()
+				return frame
+			end
+			ns.db.global.frames[id] = { features = { itemLoot = { enabled = enabled } } }
+			LootDisplayModule:InitFrame(id)
+			frames[id] = frame
+			return frame
+		end
+
+		local function element(fields)
+			local e = {
+				type = ns.FeatureModule.ItemLoot,
+				key = "item",
+				IsEnabled = function()
+					return true
+				end,
+			}
+			for k, v in pairs(fields or {}) do
+				e[k] = v
+			end
+			return e
+		end
+
+		before_each(function()
+			frames = {}
+			ns.db.global.frames = {}
+		end)
+
+		it("prefixes a direct element's key with its unit token", function()
+			local frame = addFrame(ns.Frames.MAIN, true)
+
+			LootDisplayModule:OnLootReady(nil, element({ unit = "party1" }))
+
+			assert.spy(frame.LeaseRow).was.called_with(frame, "party1_item")
+		end)
+
+		it("prefixes the key with unitKey when the element has one", function()
+			local frame = addFrame(ns.Frames.MAIN, true)
+
+			LootDisplayModule:OnLootReady(nil, element({ unit = "party1", unitKey = "Player-1-A" }))
+
+			assert.spy(frame.LeaseRow).was.called_with(frame, "Player-1-A_item")
+		end)
+
+		it("shows a direct element that has no onAccepted", function()
+			local frame = addFrame(ns.Frames.MAIN, true)
+
+			LootDisplayModule:OnLootReady(nil, element())
+
+			assert.spy(frame.LeaseRow).was.called(1)
+		end)
+
+		it("calls onAccepted once however many frames accept", function()
+			addFrame(ns.Frames.MAIN, true)
+			addFrame(2, true)
+			local accepted = spy.new(function() end)
+
+			LootDisplayModule:OnLootReady(nil, element({ onAccepted = accepted }))
+
+			assert.spy(accepted).was.called(1)
+		end)
+
+		it("calls onAccepted when the element is only queued", function()
+			local frame = addFrame(ns.Frames.MAIN, true)
+			frame.hasPinnedRow = true
+			local accepted = spy.new(function() end)
+
+			LootDisplayModule:OnLootReady(nil, element({ onAccepted = accepted }))
+
+			assert.spy(frame.LeaseRow).was_not.called()
+			assert.spy(accepted).was.called(1)
+		end)
+
+		it("does not call onAccepted when every frame filters the element out", function()
+			addFrame(ns.Frames.MAIN, false)
+			addFrame(2, false)
+			local accepted = spy.new(function() end)
+
+			LootDisplayModule:OnLootReady(nil, element({ onAccepted = accepted }))
+
+			assert.spy(accepted).was_not.called()
+		end)
+
+		it("does not call onAccepted for a disabled element", function()
+			addFrame(ns.Frames.MAIN, true)
+			local accepted = spy.new(function() end)
+
+			LootDisplayModule:OnLootReady(
+				nil,
+				element({
+					onAccepted = accepted,
+					IsEnabled = function()
+						return false
+					end,
+				})
+			)
+
+			assert.spy(accepted).was_not.called()
+		end)
+	end)
 end)

@@ -4,6 +4,7 @@ local assert = require("luassert")
 local busted = require("busted")
 local match = require("luassert.match")
 local before_each = busted.before_each
+local after_each = busted.after_each
 local describe = busted.describe
 local it = busted.it
 local stub = busted.stub
@@ -138,6 +139,94 @@ describe("LootDisplayRowMixin", function()
 	-- ── UpdateQuantity ─────────────────────────────────────────────────────
 
 	describe("UpdateQuantity", function()
+		describe("public event elements", function()
+			local originalSecureCall
+
+			before_each(function()
+				originalSecureCall = _G.securecallfunction
+				_G.securecallfunction = function(fn, ...)
+					return fn(...)
+				end
+			end)
+
+			after_each(function()
+				_G.securecallfunction = originalSecureCall
+			end)
+
+			it("shows the same white on a new and a merged row when the renderer gives no color", function()
+				local r, captures = buildRow()
+				ns.WoWAPI = { ItemLoot = {} }
+				ns.PublicAPI = { ALL_TYPES = "*" }
+				ns.PublicStream = { SetCoreConsumer = function() end }
+				for _, file in ipairs({ "LootElementBase", "PublicRenderers", "PublicEventRows" }) do
+					assert(loadfile("RPGLootFeed/Features/_Internals/" .. file .. ".lua"))("TestAddon", ns)
+				end
+				ns.PublicAPI.RegisterRenderer("Other:Thing", {
+					Render = function()
+						return { text = "thing" }
+					end,
+				})
+				local function element()
+					return ns.PublicEventRows:BuildElement({ type = "Other:Thing", key = "thing", quantity = 1 })
+				end
+				local function shownColor()
+					local c = captures.showText
+					return { c.r, c.g, c.b, c.a }
+				end
+
+				r:BootstrapFromElement(element())
+				local bootstrapped = shownColor()
+				captures.showText = {}
+				r:UpdateQuantity(element())
+
+				assert.equal(2, r.amount)
+				assert.same({ 1, 1, 1, 1 }, bootstrapped)
+				assert.same(bootstrapped, shownColor())
+			end)
+		end)
+
+		describe("replacing elements", function()
+			local function merge(fields)
+				local r, captures = buildRow()
+				r.amount = 5
+				local seen = {}
+				local element = {
+					textFn = function(existing)
+						seen.text = existing
+						return "text"
+					end,
+					amountTextFn = function(existing)
+						seen.amount = existing
+						return ""
+					end,
+					colorFn = function(net)
+						seen.color = net
+						return 1, 1, 1, 1
+					end,
+					quantity = 3,
+				}
+				for k, v in pairs(fields or {}) do
+					element[k] = v
+				end
+				r:UpdateQuantity(element)
+				return r, seen
+			end
+
+			it("accumulates a direct element, which has no replacesTotal", function()
+				local r, seen = merge()
+
+				assert.equal(8, r.amount)
+				assert.same({ text = 5, amount = 5, color = 8 }, seen)
+			end)
+
+			it("replaces the total and renders from an empty row", function()
+				local r, seen = merge({ replacesTotal = true })
+
+				assert.equal(3, r.amount)
+				assert.same({ text = 0, amount = 0, color = 3 }, seen)
+			end)
+		end)
+
 		describe("amount accumulation", function()
 			it("passes the OLD amount to amountTextFn, not the already-updated value", function()
 				local captures
@@ -524,6 +613,40 @@ describe("LootDisplayRowMixin", function()
 	-- ── BootstrapFromElement ───────────────────────────────────────────────
 
 	describe("BootstrapFromElement", function()
+		describe("unit row keys", function()
+			local function bootstrap(fields)
+				local r = buildRow()
+				local element = {
+					key = "item",
+					type = "PartyLoot",
+					textFn = function()
+						return "text"
+					end,
+					quantity = 1,
+					unit = "party1",
+				}
+				for k, v in pairs(fields or {}) do
+					element[k] = v
+				end
+				r:BootstrapFromElement(element)
+				return r
+			end
+
+			it("prefixes a direct element's key with its unit token", function()
+				local r = bootstrap()
+
+				assert.equal("party1_item", r.key)
+				assert.equal("party1", r.unit)
+			end)
+
+			it("prefixes with unitKey but keeps the token as the unit", function()
+				local r = bootstrap({ unitKey = "Player-1-A" })
+
+				assert.equal("Player-1-A_item", r.key)
+				assert.equal("party1", r.unit)
+			end)
+		end)
+
 		describe("negative amount coloring", function()
 			it("overrides color to red when element quantity is negative", function()
 				local captures

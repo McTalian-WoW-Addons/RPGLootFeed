@@ -63,6 +63,8 @@ RPGLootFeed/
 │       ├── LootDisplayProperties.lua  # ⚠️ DEPRECATED — use LootElementBase:fromPayload() instead
 │       ├── TextTemplateEngine.lua
 │       ├── PublicAPI.lua             # Public loot event registry and Core publish side
+│       ├── PublicRenderers.lua       # Renderer registry and the default renderer
+│       ├── PublicEventRows.lua       # Core's consumer: public event to row element
 │       ├── RLF_Notifications.lua
 │       └── RLF_Communications.lua
 ├── LootDisplay/             # UI display layer
@@ -449,8 +451,8 @@ All direct WoW API calls (`C_*`, `_G["STRING_KEY"]`) are consolidated in `utils/
 ## Public Event API
 
 `Features/_Internals/PublicAPI.lua` holds the registry other addons will
-subscribe through. It is pre-release (`API_VERSION = 0`), nothing publishes to it
-yet, and it is **not a global**: #713 publishes `G_RLF.PublicAPI` as
+subscribe through. It is pre-release (`API_VERSION = 0`), no module publishes to
+it yet, and it is **not a global**: #713 publishes `G_RLF.PublicAPI` as
 `RPGLootFeedAPI` when version 1 ships.
 
 | Call                                                | Side           | Purpose                                                |
@@ -458,6 +460,7 @@ yet, and it is **not a global**: #713 publishes `G_RLF.PublicAPI` as
 | `G_RLF.PublicAPI.RegisterCallback` / `Unregister*`  | future public  | CallbackHandler-1.0, per type or `ALL_TYPES`           |
 | `G_RLF.PublicAPI.HasSubscribers(type)`              | future public  | Counts public subscribers only                         |
 | `G_RLF.PublicAPI.GetAvailableTypes()`               | future public  | Types that exist on the running flavor                 |
+| `G_RLF.PublicAPI.RegisterRenderer(type, renderer)`  | future public  | One renderer per type (`PublicRenderers.lua`)          |
 | `G_RLF.PublicStream:Publish(event)`                 | Core only      | Stamps, guards, validates and dispatches one event     |
 | `G_RLF.PublicStream:SetCoreConsumer(fn)`            | Core only      | Core's one consumer, called before any subscriber      |
 | `G_RLF.PublicStream:SetSubscribersChangedHandler(fn)` | Core only | `(type, inUse)` on a first subscriber or last unsubscribe |
@@ -477,6 +480,29 @@ yet, and it is **not a global**: #713 publishes `G_RLF.PublicAPI` as
   event that is invalid or secret in `type`, `key` or `quantity`.
 - A feature is public by being registered in `FeatureRegistry`. Opt out with
   `publicEvents = false`; gate it by flavor with a `Module:IsSupported()` method.
+
+### Renderers
+
+Core's consumer (`PublicEventRows.lua`) turns an event into the element
+`LootDisplay` already consumes, then sends it on `RLF_NEW_LOOT` like a module
+would. The contract types (`RLF_Renderer`, `RLF_RendererState`,
+`RLF_RendererDisplay`) are annotated in `PublicRenderers.lua`.
+
+| Part          | Behaviour                                                                                     |
+| ------------- | --------------------------------------------------------------------------------------------- |
+| `Render`      | `(event, state, frameConfig)` to display fields. `state` is the old total and the stored link |
+| `ItemCount`   | Optional; re-run on `BAG_UPDATE_DELAYED` without a new event                                  |
+| `mergeMode`   | `accumulate` (default) or `replace`, per type                                                 |
+| `frameConfig` | The main frame's for now; per-frame rendering is #725                                         |
+| No renderer   | The default one: icon, link or name, `xN`, quality color, no second line                      |
+| Errors        | Isolated with `securecallfunction`; the default renderer stands in                            |
+
+- The consumer deep-copies the event, and renders lazily, once per old total and
+  stored link.
+- Three optional element fields carry what direct payloads do not need:
+  `replacesTotal` (replace mode), `unitKey` (row identity: `unit.guid`, else the
+  token) and `onAccepted` (`LootDisplay:OnLootReady` calls it once if any frame
+  accepts the element; Core plays the display's `sound` there).
 
 ## Ace3 Framework Integration
 
@@ -503,7 +529,7 @@ The load order is defined in `RPGLootFeed.toc` and is critical:
 5. **Config base** (ConfigOptions)
 6. **Config modules** (General, Positioning, Sizing, Styling, Animations, Loot Feeds features, etc.)
 7. **BlizzOverrides**
-8. **Feature internals** (`_Internals/`: PublicAPI → TextTemplateEngine → LootElementBase → FeatureBase → LootDisplayProperties → ...)
+8. **Feature internals** (`_Internals/`: PublicAPI → TextTemplateEngine → LootElementBase → PublicRenderers → PublicEventRows → FeatureBase → LootDisplayProperties → ...)
 9. **Feature implementations** (ItemLoot, Currency, Money, TravelPoints, etc.)
 10. **LootDisplay** (Frame mixins, display manager, history)
 11. **TestMode** (Test Mode module)

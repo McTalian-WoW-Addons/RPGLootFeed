@@ -360,21 +360,22 @@ end
 --- process the row for the proper frame
 --- @param element RLF_LootElement
 --- @param frame? G_RLF.Frames
+--- @return boolean accepted The element updated a row, got a new one, or was queued
 local function processRow(element, frame)
 	frame = frame or G_RLF.Frames.MAIN
 	if lootFrames[frame] == nil then
-		return
+		return false
 	end
 
 	if not element:IsEnabled() then
-		return
+		return false
 	end
 
 	local key = element.key
 	local unit = element.unit
 
 	if unit then
-		key = unit .. "_" .. key
+		key = (element.unitKey or unit) .. "_" .. key
 	end
 
 	---@type RLF_LootDisplayRow | nil
@@ -393,12 +394,12 @@ local function processRow(element, frame)
 		local lootFrame = lootFrames[frame]
 		if lootFrame and ((lootFrame.shiftingRowCount or 0) > 0 or lootFrame.hasPinnedRow) then
 			lootQueues[frame]:enqueue(element)
-			return
+			return true
 		end
 		row = lootFrames[frame]:LeaseRow(key)
 		if row == nil then
 			lootQueues[frame]:enqueue(element)
-			return
+			return true
 		end
 
 		RunNextFrame(function()
@@ -414,6 +415,7 @@ local function processRow(element, frame)
 			end
 		end)
 	end
+	return true
 end
 
 --- process the row from the queue for the proper frame
@@ -452,6 +454,7 @@ local function processFromQueue(frame)
 end
 
 function LootDisplay:OnLootReady(_, element)
+	local accepted = false
 	for id, frame in pairs(lootFrames) do
 		if frame and frame:IsFeatureEnabled(element) and frame:PassesPerFrameFilters(element) then
 			frame._testAcceptCount = (frame._testAcceptCount or 0) + 1
@@ -460,8 +463,11 @@ function LootDisplay:OnLootReady(_, element)
 			if frame.wheelState then
 				G_RLF.HistoryService:ResetWheelState(frame.wheelState)
 			end
-			processRow(element, id)
+			accepted = processRow(element, id) or accepted
 		end
+	end
+	if accepted and element.onAccepted then
+		element.onAccepted()
 	end
 end
 
