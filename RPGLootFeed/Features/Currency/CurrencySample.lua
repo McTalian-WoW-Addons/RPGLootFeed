@@ -14,15 +14,14 @@ function G_RLF.Currency:GetSampleRows(frame, features)
 	if not self:IsEnabled() then
 		return
 	end
-	local currencyDb = G_RLF.DbAccessor:Feature(frame, "currency") or {}
+	local currencyDb = self._settings:Frame(frame) or {}
 	local currencyLink = "|cff00aaff|Hcurrency:2|h[Sample Currency]|h|r"
 	G_RLF.LootElementBase
 		:fromPayload({
 			key = "sample_currency",
 			type = "Currency",
 			isLink = true,
-			icon = (currencyDb.enableIcon and not G_RLF.db.global.misc.hideAllIcons) and G_RLF.DefaultIcons.MONEY
-				or nil,
+			icon = self._settings:ShowsIcon(currencyDb) and G_RLF.DefaultIcons.MONEY or nil,
 			quality = G_RLF.ItemQualEnum.Rare,
 			quantity = 50,
 			textFn = function(_, truncatedLink)
@@ -30,7 +29,7 @@ function G_RLF.Currency:GetSampleRows(frame, features)
 			end,
 			amountTextFn = function(existingQuantity)
 				local effectiveQuantity = (existingQuantity or 0) + 50
-				if effectiveQuantity == 1 and not G_RLF.db.global.misc.showOneQuantity then
+				if effectiveQuantity == 1 and not self._settings:CoreOption("showOneQuantity") then
 					return ""
 				end
 				return "x" .. effectiveQuantity

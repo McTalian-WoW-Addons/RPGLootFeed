@@ -4,6 +4,8 @@ local before_each = busted.before_each
 local describe = busted.describe
 local it = busted.it
 
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("Discoveries module", function()
 	local Discoveries, ns, shown, config, enabled, disabled, registered, unregistered
 
@@ -89,6 +91,7 @@ describe("Discoveries module", function()
 				return module
 			end,
 		}
+		useModuleSettings(ns, "Discoveries", "discoveries")
 		Discoveries = assert(loadfile("RPGLootFeed/Features/Discoveries/Discoveries.lua"))("TestAddon", ns)
 	end)
 

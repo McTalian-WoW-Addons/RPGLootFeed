@@ -18,6 +18,7 @@ local QuestObjectives = G_RLF.FeatureBase:new("QuestObjectives", {
 	},
 	logging = true,
 }, "AceEvent-3.0")
+QuestObjectives._settings = G_RLF.ModuleSettings:Get("questObjectives")
 
 --- The UI_INFO_MESSAGE messages that are quest objective progress, by the game's name for them
 --- (the number of each differs between clients), and the kind of row each makes.
@@ -62,11 +63,11 @@ end
 ---@param kind? string "kill", "item", "other" or "complete" (a QuestObjectives.ObjectiveNames value)
 ---@return RLF_ElementPayload
 function QuestObjectives:BuildPayload(message, kind)
-	local config = G_RLF.DbAccessor:AnyFeatureConfig("questObjectives") or {}
+	local config = self._settings:Active() or {}
 	local r, g, b, a = unpack(config.textColor or { 1, 0.82, 0, 1 })
 
 	local icon = self.defaultIcons.QUEST_OBJECTIVE
-	if not config.enableIcon or G_RLF.db.global.misc.hideAllIcons then
+	if not self._settings:ShowsIcon(config) then
 		icon = nil
 	end
 
@@ -91,7 +92,7 @@ function QuestObjectives:BuildPayload(message, kind)
 end
 
 function QuestObjectives:OnInitialize()
-	if G_RLF.DbAccessor:IsFeatureNeededByAnyFrame("questObjectives") then
+	if self._settings:IsNeeded() then
 		self:Enable()
 	else
 		self:Disable()

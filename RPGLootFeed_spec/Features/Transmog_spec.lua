@@ -7,6 +7,8 @@ local before_each = busted.before_each
 local describe = busted.describe
 local it = busted.it
 
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("Transmog module", function()
 	local _ = match._
 	local TransmogModule, ns
@@ -140,6 +142,7 @@ describe("Transmog module", function()
 			end,
 		}
 
+		useModuleSettings(ns, "Transmog", "transmog")
 		-- Load Transmog – the FeatureBase mock above captures deps from ns.DI.
 		TransmogModule = assert(loadfile("RPGLootFeed/Features/Transmog/Transmog.lua"))("TestAddon", ns)
 

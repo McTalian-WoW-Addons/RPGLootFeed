@@ -8,6 +8,8 @@ local it = busted.it
 local spy = busted.spy
 local stub = busted.stub
 
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("Money", function()
 	local _ = match._
 	local muteCalls
@@ -171,6 +173,7 @@ describe("Money", function()
 			end,
 		}
 
+		useModuleSettings(ns, "Money", "money")
 		-- Load Money – the FeatureBase mock above resolves DI deps and injects logging.
 		Money = assert(loadfile("RPGLootFeed/Features/Money/Money.lua"))("TestAddon", ns)
 

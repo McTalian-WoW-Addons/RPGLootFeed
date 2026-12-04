@@ -10,8 +10,9 @@ local G_RLF = ns
 ---@param order number
 ---@return table
 function G_RLF.Currency:BuildConfigArgs(frameId, order)
+	local settings = self._settings
 	local function fc()
-		return G_RLF.db.global.frames[frameId].features.currency
+		return settings:Frame(frameId)
 	end
 	return {
 		type = "group",
@@ -30,8 +31,7 @@ function G_RLF.Currency:BuildConfigArgs(frameId, order)
 					return fc().enabled
 				end,
 				set = function(_, value)
-					fc().enabled = value
-					G_RLF.DbAccessor:UpdateFeatureModuleState("currency")
+					settings:SetEnabled(frameId, value)
 					G_RLF.LootDisplay:RefreshSampleRowsIfShown()
 				end,
 				disabled = function()
@@ -62,7 +62,7 @@ function G_RLF.Currency:BuildConfigArgs(frameId, order)
 						desc = G_RLF.L["ShowCurrencyIconDesc"],
 						width = "double",
 						disabled = function()
-							return not fc().enabled or G_RLF.db.global.misc.hideAllIcons
+							return not fc().enabled or settings:CoreOption("hideAllIcons")
 						end,
 						get = function()
 							return fc().enableIcon

@@ -12,6 +12,8 @@ local setup = busted.setup
 -- function to a method on the Currency module during the Features/ co-location
 -- refactor) still returns a valid AceConfig options group when invoked the
 -- way FeatureRegistry actually calls it: featureModule:BuildConfigArgs(frameId, order).
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("CurrencyConfig module", function()
 	local ns
 
@@ -25,7 +27,9 @@ describe("CurrencyConfig module", function()
 		-- then attaches BuildConfigArgs as a method on that same table. Recreate
 		-- just that hand-off here so the config file loads exactly as it does
 		-- in-game, without dragging in all of Currency.lua's runtime DI.
+		assert(loadfile("RPGLootFeed/config/DbAccessors.lua"))("TestAddon", ns)
 		ns.Currency = { moduleName = "Currency" }
+		ns.Currency._settings = useModuleSettings(ns, "Currency", "currency")
 		assert(loadfile("RPGLootFeed/Features/Currency/CurrencyConfig.lua"))("TestAddon", ns)
 	end)
 

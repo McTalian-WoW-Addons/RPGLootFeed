@@ -4,6 +4,8 @@ local describe = busted.describe
 local it = busted.it
 local before_each = busted.before_each
 
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("TransmogConfig module", function()
 	local ns
 
@@ -37,8 +39,8 @@ describe("TransmogConfig module", function()
 			end,
 			DbAccessor = {
 				UpdateFeatureModuleState = function() end,
-				Feature = function()
-					return nil
+				Feature = function(_, frameId, featureKey)
+					return ns.db.global.frames[frameId].features[featureKey]
 				end,
 			},
 			LootDisplay = {
@@ -71,6 +73,7 @@ describe("TransmogConfig module", function()
 		assert(loadfile("RPGLootFeed/config/common/common.lua"))("TestAddon", ns)
 
 		-- Load the TransmogConfig module under test.
+		ns.Transmog._settings = useModuleSettings(ns, "Transmog", "transmog")
 		assert(loadfile("RPGLootFeed/Features/Transmog/TransmogConfig.lua"))("TestAddon", ns)
 	end)
 

@@ -197,6 +197,14 @@ function Handle:CoreOption(name)
 	return G_RLF.db.global.misc[name]
 end
 
+--- Has the frame turned off all row interaction? Features that need it warn in
+--- their options.
+---@param frameId integer
+---@return boolean
+function Handle:AllInteractionDisabled(frameId)
+	return G_RLF.DbAccessor:AllInteractionDisabled(frameId)
+end
+
 --- A copy of the Main frame's styling, for payloads that still size or color
 --- themselves. Transitional: #725 (per-frame rendering config) removes it.
 ---@return RLF_ConfigStyling

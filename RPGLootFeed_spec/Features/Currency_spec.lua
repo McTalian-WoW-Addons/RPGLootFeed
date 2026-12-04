@@ -8,6 +8,8 @@ local it = busted.it
 local spy = busted.spy
 local stub = busted.stub
 
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("Currency Module", function()
 	local _ = match._
 	---@type RLF_Currency, table
@@ -220,6 +222,7 @@ describe("Currency Module", function()
 			end,
 		}
 
+		useModuleSettings(ns, "Currency", "currency")
 		-- Load Currency.lua – all external dependency locals captured at this point.
 		CurrencyModule = assert(loadfile("RPGLootFeed/Features/Currency/Currency.lua"))("TestAddon", ns)
 	end)

@@ -15,7 +15,7 @@ function G_RLF.Transmog:GetSampleRows(frame, features)
 	if not self:IsEnabled() then
 		return
 	end
-	local transmogFeature = G_RLF.DbAccessor:Feature(frame, "transmog") or {}
+	local transmogFeature = self._settings:Frame(frame) or {}
 
 	local SAMPLE_TRANSMOG_LINK = "|cff9d9d9d|Htransmogappearance:285269|h[Sample Transmog]|h|r"
 
@@ -24,9 +24,7 @@ function G_RLF.Transmog:GetSampleRows(frame, features)
 			key = "sample_transmog",
 			type = G_RLF.FeatureModule.Transmog,
 			isLink = true,
-			icon = (transmogFeature.enableIcon and not G_RLF.db.global.misc.hideAllIcons)
-					and G_RLF.DefaultIcons.TRANSMOG
-				or nil,
+			icon = self._settings:ShowsIcon(transmogFeature) and G_RLF.DefaultIcons.TRANSMOG or nil,
 			quality = G_RLF.ItemQualEnum.Epic,
 			quantity = 1,
 			highlight = true,

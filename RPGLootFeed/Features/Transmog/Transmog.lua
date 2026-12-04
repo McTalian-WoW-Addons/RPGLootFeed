@@ -18,6 +18,7 @@ local Transmog = G_RLF.FeatureBase:new("Transmog", {
 	},
 	logging = true,
 }, "AceEvent-3.0")
+Transmog._settings = G_RLF.ModuleSettings:Get("transmog")
 
 -- ── Context provider ──────────────────────────────────────────────────────────
 
@@ -89,8 +90,8 @@ function Transmog:BuildPayload(transmogLink, icon)
 	payload.isLink = true
 
 	payload.icon = elementData.icon
-	local transmogConfig = G_RLF.DbAccessor:AnyFeatureConfig("transmog") or {}
-	if not transmogConfig.enableIcon or G_RLF.db.global.misc.hideAllIcons then
+	local transmogConfig = self._settings:Active() or {}
+	if not self._settings:ShowsIcon(transmogConfig) then
 		payload.icon = nil
 	end
 
@@ -113,7 +114,7 @@ end
 -- ── Module lifecycle ──────────────────────────────────────────────────────────
 
 function Transmog:OnInitialize()
-	if G_RLF.DbAccessor:IsFeatureNeededByAnyFrame("transmog") then
+	if self._settings:IsNeeded() then
 		self:Enable()
 	else
 		self:Disable()

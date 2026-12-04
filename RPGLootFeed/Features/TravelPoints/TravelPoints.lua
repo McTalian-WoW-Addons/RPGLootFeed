@@ -18,6 +18,7 @@ local TravelPoints = G_RLF.FeatureBase:new("TravelPoints", {
 	},
 	logging = true,
 }, "AceEvent-3.0")
+TravelPoints._settings = G_RLF.ModuleSettings:Get("travelPoints")
 local currentTravelersJourney, maxTravelersJourney
 
 -- Traveler's Log / Trading Post (Blizzard_PerksProgram, Blizzard_EncounterJournal)
@@ -36,11 +37,11 @@ end
 ---@param quantity number The point amount earned
 ---@return RLF_ElementPayload
 function TravelPoints:BuildPayload(quantity)
-	local tpConfig = G_RLF.DbAccessor:AnyFeatureConfig("travelPoints") or {}
+	local tpConfig = self._settings:Active() or {}
 	local r, g, b, a = unpack(tpConfig.textColor or { 1, 0.988, 0.498, 1 })
 
 	local icon = self.defaultIcons.TRAVELPOINTS
-	if not tpConfig.enableIcon or G_RLF.db.global.misc.hideAllIcons then
+	if not self._settings:ShowsIcon(tpConfig) then
 		icon = nil
 	end
 
@@ -107,7 +108,7 @@ local function calcTravelersJourneyVal(activityID)
 end
 
 function TravelPoints:OnInitialize()
-	if HasTravelersLog() and G_RLF.DbAccessor:IsFeatureNeededByAnyFrame("travelPoints") then
+	if HasTravelersLog() and self._settings:IsNeeded() then
 		self:Enable()
 	else
 		self:Disable()

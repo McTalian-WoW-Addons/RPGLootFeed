@@ -8,6 +8,8 @@ local it = busted.it
 local spy = busted.spy
 local stub = busted.stub
 
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("Professions Module", function()
 	local _ = match._
 	---@type RLF_Professions, table
@@ -134,6 +136,7 @@ describe("Professions Module", function()
 			end,
 		}
 
+		useModuleSettings(ns, "Professions", "profession")
 		-- Load Professions – the FeatureBase mock above captures deps from ns.DI.
 		Professions = assert(loadfile("RPGLootFeed/Features/Professions/Professions.lua"))("TestAddon", ns)
 

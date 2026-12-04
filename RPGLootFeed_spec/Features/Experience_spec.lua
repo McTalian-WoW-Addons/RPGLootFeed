@@ -8,6 +8,8 @@ local describe = busted.describe
 local it = busted.it
 local stub = busted.stub
 
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("Experience module", function()
 	local _ = match._
 	local XpModule, ns
@@ -53,24 +55,16 @@ describe("Experience module", function()
 					misc = { hideAllIcons = false, showOneQuantity = false },
 				},
 			},
-			-- Experience takes its settings handle at load time.
-			ModuleSettings = {
-				Get = function(_, key)
-					assert(key == "experience")
-					return {
-						Active = function()
-							return ns.db.global.xp
-						end,
-						IsNeeded = function()
-							return true
-						end,
-						ShowsIcon = function(_, config)
-							return config.enableIcon and not ns.db.global.misc.hideAllIcons
-						end,
-					}
-				end,
-			},
 			DbAccessor = {
+				IsFeatureNeededByAnyFrame = function()
+					return true
+				end,
+				AnyFeatureConfig = function(_, featureKey)
+					if featureKey == "experience" then
+						return ns.db.global.xp
+					end
+					return nil
+				end,
 				Animations = function(_, frameId)
 					return ns.db.global.animations
 				end,
@@ -153,6 +147,7 @@ describe("Experience module", function()
 			end,
 		}
 
+		useModuleSettings(ns, "Experience", "experience")
 		-- Load Experience – the FeatureBase mock above captures deps from ns.DI.
 		XpModule = assert(loadfile("RPGLootFeed/Features/Experience/Experience.lua"))("TestAddon", ns)
 

@@ -19,6 +19,7 @@ local Discoveries = G_RLF.FeatureBase:new("Discoveries", {
 	},
 	logging = true,
 }, "AceEvent-3.0")
+Discoveries._settings = G_RLF.ModuleSettings:Get("discoveries")
 
 --- The UI_INFO_MESSAGE messages that announce a discovery, by the game's name for them (the
 --- number differs between clients).
@@ -45,11 +46,11 @@ end
 ---@param message string The text the game would show
 ---@return RLF_ElementPayload
 function Discoveries:BuildPayload(message)
-	local config = G_RLF.DbAccessor:AnyFeatureConfig("discoveries") or {}
+	local config = self._settings:Active() or {}
 	local r, g, b, a = unpack(config.textColor or { 0.4, 0.8, 1, 1 })
 
 	local icon = self.defaultIcons.DISCOVERY
-	if not config.enableIcon or G_RLF.db.global.misc.hideAllIcons then
+	if not self._settings:ShowsIcon(config) then
 		icon = nil
 	end
 
@@ -73,7 +74,7 @@ function Discoveries:BuildPayload(message)
 end
 
 function Discoveries:OnInitialize()
-	if G_RLF.DbAccessor:IsFeatureNeededByAnyFrame("discoveries") then
+	if self._settings:IsNeeded() then
 		self:Enable()
 	else
 		self:Disable()

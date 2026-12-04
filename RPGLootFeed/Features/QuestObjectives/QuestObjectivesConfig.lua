@@ -10,8 +10,9 @@ local G_RLF = ns
 ---@param order number
 ---@return table
 function G_RLF.QuestObjectives:BuildConfigArgs(frameId, order)
+	local settings = self._settings
 	local function fc()
-		return G_RLF.db.global.frames[frameId].features.questObjectives
+		return settings:Frame(frameId)
 	end
 	return {
 		type = "group",
@@ -27,8 +28,7 @@ function G_RLF.QuestObjectives:BuildConfigArgs(frameId, order)
 					return fc().enabled
 				end,
 				set = function(_, value)
-					fc().enabled = value
-					G_RLF.DbAccessor:UpdateFeatureModuleState("questObjectives")
+					settings:SetEnabled(frameId, value)
 					G_RLF.LootDisplay:RefreshSampleRowsIfShown()
 				end,
 				order = 1,
@@ -69,7 +69,7 @@ function G_RLF.QuestObjectives:BuildConfigArgs(frameId, order)
 						desc = G_RLF.L["ShowQuestObjectiveIconDesc"],
 						width = "double",
 						disabled = function()
-							return not fc().enabled or G_RLF.db.global.misc.hideAllIcons
+							return not fc().enabled or settings:CoreOption("hideAllIcons")
 						end,
 						get = function()
 							return fc().enableIcon

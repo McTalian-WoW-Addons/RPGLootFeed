@@ -14,14 +14,13 @@ function G_RLF.Professions:GetSampleRows(frame, features)
 	if not self:IsEnabled() then
 		return
 	end
-	local profDb = G_RLF.DbAccessor:Feature(frame, "profession") or {}
+	local profDb = self._settings:Frame(frame) or {}
 	local profColor = G_RLF:RGBAToHexFormat(unpack(profDb.skillColor))
 	G_RLF.LootElementBase
 		:fromPayload({
 			key = "sample_professions",
 			type = "Professions",
-			icon = (profDb.enableIcon and not G_RLF.db.global.misc.hideAllIcons) and G_RLF.DefaultIcons.PROFESSION
-				or nil,
+			icon = self._settings:ShowsIcon(profDb) and G_RLF.DefaultIcons.PROFESSION or nil,
 			quality = G_RLF.ItemQualEnum.Rare,
 			quantity = 5,
 			textFn = function()

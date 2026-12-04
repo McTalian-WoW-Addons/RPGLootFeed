@@ -10,8 +10,9 @@ local G_RLF = ns
 ---@param order number
 ---@return table
 function G_RLF.Transmog:BuildConfigArgs(frameId, order)
+	local settings = self._settings
 	local function fc()
-		return G_RLF.db.global.frames[frameId].features.transmog
+		return settings:Frame(frameId)
 	end
 	return {
 		type = "group",
@@ -23,7 +24,7 @@ function G_RLF.Transmog:BuildConfigArgs(frameId, order)
 				name = "|cFFFFAA00" .. G_RLF.L["DisableAllInteractionFeatureWarning"] .. "|r", -- nocheck
 				order = 0.9,
 				hidden = function()
-					return not G_RLF.DbAccessor:AllInteractionDisabled(frameId)
+					return not settings:AllInteractionDisabled(frameId)
 				end,
 			},
 			enableTransmog = {
@@ -35,8 +36,7 @@ function G_RLF.Transmog:BuildConfigArgs(frameId, order)
 					return fc().enabled
 				end,
 				set = function(info, value)
-					fc().enabled = value
-					G_RLF.DbAccessor:UpdateFeatureModuleState("transmog")
+					settings:SetEnabled(frameId, value)
 					G_RLF.LootDisplay:RefreshSampleRowsIfShown()
 				end,
 				order = 1,
@@ -64,7 +64,7 @@ function G_RLF.Transmog:BuildConfigArgs(frameId, order)
 						desc = G_RLF.L["ShowTransmogIconDesc"],
 						width = "double",
 						disabled = function()
-							return not fc().enabled or G_RLF.db.global.misc.hideAllIcons
+							return not fc().enabled or settings:CoreOption("hideAllIcons")
 						end,
 						get = function(info, value)
 							return fc().enableIcon

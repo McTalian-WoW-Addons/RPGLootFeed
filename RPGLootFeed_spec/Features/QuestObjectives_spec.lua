@@ -4,6 +4,8 @@ local before_each = busted.before_each
 local describe = busted.describe
 local it = busted.it
 
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("QuestObjectives module", function()
 	local QuestObjectives, ns, shown, config, enabled, disabled, registered, unregistered
 
@@ -89,6 +91,7 @@ describe("QuestObjectives module", function()
 				return module
 			end,
 		}
+		useModuleSettings(ns, "QuestObjectives", "questObjectives")
 		QuestObjectives = assert(loadfile("RPGLootFeed/Features/QuestObjectives/QuestObjectives.lua"))("TestAddon", ns)
 	end)
 
