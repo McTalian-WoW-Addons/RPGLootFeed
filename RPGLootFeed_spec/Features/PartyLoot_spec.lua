@@ -25,6 +25,7 @@ describe("PartyLoot Module", function()
 			ItemQualEnum = { Epic = 4 },
 			FeatureModule = { PartyLoot = "PartyLoot" },
 			Expansion = { BFA = 8 },
+			L = { ["A former party member"] = "Localized former party member" },
 			IsForever = function()
 				return false
 			end,
@@ -768,7 +769,7 @@ describe("PartyLoot Module", function()
 				return nil, nil
 			end
 			local payload = PartyLoot:BuildPayload(makeInfo(), 1, "party1")
-			assert.equals("A former party member", payload.secondaryText)
+			assert.equals("Localized former party member", payload.secondaryText)
 		end)
 
 		it("textFn returns raw itemLink when no truncatedLink", function()

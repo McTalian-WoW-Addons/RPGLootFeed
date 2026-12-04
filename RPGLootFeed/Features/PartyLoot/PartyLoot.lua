@@ -76,7 +76,7 @@ function PartyLoot:BuildPayload(info, amount, unit)
 		return "x" .. effectiveQuantity
 	end
 
-	payload.secondaryText = "A former party member"
+	payload.secondaryText = G_RLF.L["A former party member"]
 	local name, server = self.partyLootApi.UnitName(unit)
 	if name and G_RLF:IsForever() then
 		-- Forever's second UnitName return is the last name, not a realm.
