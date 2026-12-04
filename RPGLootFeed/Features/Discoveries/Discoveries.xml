@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Ui xsi:schemaLocation="http://www.blizzard.com/wow/ui/ ..\..\FrameXML\UI.xsd">
+    <Script file="DiscoveriesSettings.lua"/>
     <Script file="Discoveries.lua"/>
     <Script file="DiscoveriesConfig.lua"/>
     <Script file="DiscoveriesSample.lua"/>

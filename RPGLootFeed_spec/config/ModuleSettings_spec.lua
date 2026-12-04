@@ -92,7 +92,8 @@ describe("ModuleSettings", function()
 				s.frameDefaults.enabled = true
 			end,
 			["a feature key that already has frame defaults"] = function(s)
-				s.key = "money"
+				s.key = "taken"
+				ns.defaults.global.frames["**"].features.taken = {}
 			end,
 			["a global key Core owns"] = function(s)
 				s.global.key = "misc"
@@ -201,6 +202,13 @@ describe("ModuleSettings", function()
 			assert.has_error(function()
 				handle:CoreOption("somethingElse")
 			end)
+		end)
+
+		it("asks Core whether a frame has all interaction off", function()
+			local disabled = stub(ns.DbAccessor, "AllInteractionDisabled").returns(true)
+
+			assert.is_true(handle:AllInteractionDisabled(2))
+			assert.stub(disabled).was.called_with(ns.DbAccessor, 2)
 		end)
 
 		it("hands out a copy of the Main frame's styling", function()

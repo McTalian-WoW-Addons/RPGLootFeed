@@ -492,6 +492,12 @@ describe("PublicAPI", function()
 
 		before_each(function()
 			ns.Expansion = { WOTLK = 2, BFA = 7 }
+			-- Feature modules take a settings handle when they load.
+			ns.ModuleSettings = {
+				Get = function()
+					return {}
+				end,
+			}
 			ns.FeatureBase = {
 				new = function(_, name)
 					return {

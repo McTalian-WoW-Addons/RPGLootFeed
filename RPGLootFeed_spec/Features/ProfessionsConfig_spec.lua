@@ -4,6 +4,8 @@ local describe = busted.describe
 local it = busted.it
 local before_each = busted.before_each
 
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("ProfessionsConfig module", function()
 	local ns
 
@@ -37,8 +39,8 @@ describe("ProfessionsConfig module", function()
 			WrapCharOptions = { [3] = "Bracket", [5] = "Angle" },
 			DbAccessor = {
 				UpdateFeatureModuleState = function() end,
-				Feature = function()
-					return nil
+				Feature = function(_, frameId, featureKey)
+					return ns.db.global.frames[frameId].features[featureKey]
 				end,
 			},
 			LootDisplay = {
@@ -70,6 +72,7 @@ describe("ProfessionsConfig module", function()
 		assert(loadfile("RPGLootFeed/config/common/common.lua"))("TestAddon", ns)
 
 		-- Load the ProfessionsConfig module under test.
+		ns.Professions._settings = useModuleSettings(ns, "Professions", "profession")
 		assert(loadfile("RPGLootFeed/Features/Professions/ProfessionsConfig.lua"))("TestAddon", ns)
 	end)
 

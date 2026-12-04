@@ -7,6 +7,8 @@ local before_each = busted.before_each
 local describe = busted.describe
 local it = busted.it
 
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("TravelPoints module", function()
 	local _ = match._
 	local TravelPointsModule, ns
@@ -139,6 +141,7 @@ describe("TravelPoints module", function()
 			end,
 		}
 
+		useModuleSettings(ns, "TravelPoints", "travelPoints")
 		-- Load TravelPoints – the FeatureBase mock above captures deps from ns.DI.
 		TravelPointsModule = assert(loadfile("RPGLootFeed/Features/TravelPoints/TravelPoints.lua"))("TestAddon", ns)
 

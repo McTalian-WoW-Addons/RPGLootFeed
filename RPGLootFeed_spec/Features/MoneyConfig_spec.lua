@@ -13,6 +13,8 @@ local before_each = busted.before_each
 -- function to a method on the Money module during the Features/ co-location
 -- refactor) still returns a valid AceConfig options group when invoked the
 -- way FeatureRegistry actually calls it: featureModule:BuildConfigArgs(frameId, order).
+local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+
 describe("MoneyConfig module", function()
 	local ns
 
@@ -26,7 +28,9 @@ describe("MoneyConfig module", function()
 		-- then attaches BuildConfigArgs as a method on that same table. Recreate
 		-- just that hand-off here so the config file loads exactly as it does
 		-- in-game, without dragging in all of Money.lua's runtime DI.
+		assert(loadfile("RPGLootFeed/config/DbAccessors.lua"))("TestAddon", ns)
 		ns.Money = { moduleName = "Money" }
+		ns.Money._settings = useModuleSettings(ns, "Money", "money")
 		assert(loadfile("RPGLootFeed/Features/Money/MoneyConfig.lua"))("TestAddon", ns)
 	end)
 

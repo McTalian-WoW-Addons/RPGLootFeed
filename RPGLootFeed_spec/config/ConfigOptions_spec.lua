@@ -117,12 +117,7 @@ describe("ConfigOptions module", function()
 				assert.is_not_nil(f)
 				assert.is_not_nil(f.itemLoot)
 				assert.is_not_nil(f.partyLoot)
-				assert.is_not_nil(f.currency)
-				assert.is_not_nil(f.money)
 				assert.is_not_nil(f.reputation)
-				assert.is_not_nil(f.profession)
-				assert.is_not_nil(f.travelPoints)
-				assert.is_not_nil(f.transmog)
 				assert.is_not_nil(f.summaries)
 			end)
 
@@ -130,12 +125,7 @@ describe("ConfigOptions module", function()
 				local f = wildcard.features
 				assert.are.equal(false, f.itemLoot.enabled)
 				assert.are.equal(false, f.partyLoot.enabled)
-				assert.are.equal(false, f.currency.enabled)
-				assert.are.equal(false, f.money.enabled)
 				assert.are.equal(false, f.reputation.enabled)
-				assert.are.equal(false, f.profession.enabled)
-				assert.are.equal(false, f.travelPoints.enabled)
-				assert.are.equal(false, f.transmog.enabled)
 			end)
 
 			it("itemLoot has all sub-settings", function()
@@ -162,25 +152,6 @@ describe("ConfigOptions module", function()
 				assert.are.equal(true, pl.enablePartyAvatar)
 			end)
 
-			it("currency has all sub-settings", function()
-				local c = wildcard.features.currency
-				assert.are.equal(true, c.currencyTotalTextEnabled)
-				assert.are.equal(2, c.currencyTotalTextWrapChar)
-				assert.are.equal(0.7, c.lowerThreshold)
-				assert.are.equal(0.9, c.upperThreshold)
-				assert.are.equal(true, c.enableIcon)
-			end)
-
-			it("money has all sub-settings", function()
-				local m = wildcard.features.money
-				assert.are.equal(true, m.showMoneyTotal)
-				assert.are.equal(6, m.moneyTextWrapChar)
-				assert.are.equal(true, m.abbreviateTotal)
-				assert.are.equal(false, m.accountantMode)
-				assert.are.equal(false, m.onlyIncome)
-				assert.are.equal(true, m.enableIcon)
-			end)
-
 			it("reputation has all sub-settings", function()
 				local r = wildcard.features.reputation
 				assert.are.equal(0.7, r.secondaryTextAlpha)
@@ -189,20 +160,13 @@ describe("ConfigOptions module", function()
 				assert.are.equal(true, r.enableIcon)
 			end)
 
-			it("profession has all sub-settings", function()
-				local p = wildcard.features.profession
-				assert.are.equal(true, p.showSkillChange)
-				assert.are.equal(3, p.skillTextWrapChar)
-				assert.are.equal(true, p.enableIcon)
-			end)
-
 			it("itemLoot has the junk coin off by default, in the bottom right corner", function()
 				local il = wildcard.features.itemLoot
 				assert.same({ enabled = false, corner = "BOTTOMRIGHT" }, il.junkIndicator)
 			end)
 
 			it("keeps rows only until they fade by default, for every feature that can keep them", function()
-				for _, key in ipairs({ "currency", "reputation", "money", "profession" }) do
+				for _, key in ipairs({ "reputation" }) do
 					assert.are.equal(false, wildcard.features[key].keepUntilDismissed, key)
 				end
 			end)
@@ -214,19 +178,6 @@ describe("ConfigOptions module", function()
 				assert.are.equal(10, s.duration)
 				assert.same({ enabled = true, showItemCount = true, useVendor = true }, s.junk)
 				assert.same({ enabled = true, percentWarn = 80, percentUrgent = 90, freeSlotsBelow = 5 }, s.bagSpace)
-			end)
-
-			it("travelPoints has all sub-settings", function()
-				local tp = wildcard.features.travelPoints
-				assert.is_not_nil(tp.textColor)
-				assert.are.equal(true, tp.enableIcon)
-			end)
-
-			it("transmog has all sub-settings", function()
-				local t = wildcard.features.transmog
-				assert.are.equal(true, t.enableTransmogEffect)
-				assert.are.equal(true, t.enableBlizzardTransmogSound)
-				assert.are.equal(true, t.enableIcon)
 			end)
 		end)
 	end)

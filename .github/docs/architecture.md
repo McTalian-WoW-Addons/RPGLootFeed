@@ -446,10 +446,13 @@ storage layout are in [multi-frame-design.md](./multi-frame-design.md#module-set
   and loads first in the module's XML.
 - `<Name>.lua` takes `Module._settings = G_RLF.ModuleSettings:Get(key)`; config
   builders and sample rows read through it.
-- Specs inject a fake handle through `ns.ModuleSettings.Get`.
+- Specs load the real service and registration with
+  `RPGLootFeed_spec/_mocks/Internal/moduleSettings.lua`.
 - `Register()` must run before `AceDB:New`.
 
-`Experience/` is the reference. The other modules move in later phases of #710.
+`Experience/` is the reference. `Currency/`, `Discoveries/`, `Money/`,
+`Professions/`, `QuestObjectives/`, `Transmog/` and `TravelPoints/` follow it; the
+rest move in later phases of #710.
 
 ### WoW API Abstraction Adapter Pattern
 

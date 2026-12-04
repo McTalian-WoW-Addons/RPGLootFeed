@@ -14,14 +14,13 @@ function G_RLF.TravelPoints:GetSampleRows(frame, features)
 	if not self:IsEnabled() then
 		return
 	end
-	local tpDb = G_RLF.DbAccessor:Feature(frame, "travelPoints") or {}
+	local tpDb = self._settings:Frame(frame) or {}
 	local r, g, b, a = unpack(tpDb.textColor)
 	G_RLF.LootElementBase
 		:fromPayload({
 			key = "sample_travel_points",
 			type = "TravelPoints",
-			icon = (tpDb.enableIcon and not G_RLF.db.global.misc.hideAllIcons) and G_RLF.DefaultIcons.TRAVELPOINTS
-				or nil,
+			icon = self._settings:ShowsIcon(tpDb) and G_RLF.DefaultIcons.TRAVELPOINTS or nil,
 			quality = G_RLF.ItemQualEnum.Common,
 			quantity = 500,
 			r = r,

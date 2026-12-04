@@ -16,10 +16,11 @@ local Money = G_RLF.FeatureBase:new("Money", {
 	},
 	logging = true,
 }, "AceEvent-3.0")
+Money._settings = G_RLF.ModuleSettings:Get("money")
 
 --- Plays the configured money loot sound if the override is enabled.
 function Money:PlaySoundIfEnabled()
-	local moneyConfig = G_RLF.DbAccessor:AnyFeatureConfig("money") or {}
+	local moneyConfig = Money._settings:Active() or {}
 	if moneyConfig.overrideMoneyLootSound and (moneyConfig.moneyLootSound or "") ~= "" then
 		local didPlay = self.soundService:PlaySound(moneyConfig.moneyLootSound)
 		if didPlay then
@@ -77,7 +78,7 @@ end
 -- Defined after Money so the inner closure can reference Money.moneyApi.
 local function createMoneyContextProvider()
 	return function(context, data)
-		local moneyConfig = G_RLF.DbAccessor:AnyFeatureConfig("money") or {}
+		local moneyConfig = Money._settings:Active() or {}
 
 		-- Coin icons are real Textures (via coinDataFn on the payload), not |T| markup.
 		-- In accountant mode, ONLY negative amounts are wrapped: "(coins)" replaces
@@ -125,8 +126,8 @@ function Money:BuildPayload(quantity)
 	-- pre-computed by the caller.
 	---@param existingCopper? number
 	local function iconFn(existingCopper)
-		local moneyConfig = G_RLF.DbAccessor:AnyFeatureConfig("money") or {}
-		if not moneyConfig.enableIcon or G_RLF.db.global.misc.hideAllIcons then
+		local moneyConfig = Money._settings:Active() or {}
+		if not self._settings:ShowsIcon(moneyConfig) then
 			return nil
 		end
 		local total = math.abs((existingCopper or 0) + quantity)
@@ -145,7 +146,7 @@ function Money:BuildPayload(quantity)
 	-- row that is created and never updated still gets the correct
 	-- denomination icon instead of only being fixed up on the next accumulation.
 	local icon = iconFn(0)
-	local moneyBuildConfig = G_RLF.DbAccessor:AnyFeatureConfig("money") or {}
+	local moneyBuildConfig = Money._settings:Active() or {}
 
 	local r, g, b = 1, 1, 1
 	if quantity < 0 then
@@ -188,7 +189,7 @@ function Money:BuildPayload(quantity)
 			return self.textTemplateEngine:ProcessRowElements(1, elementData, existingCopper)
 		end,
 		secondaryTextFn = function(existingCopper)
-			local mc = G_RLF.DbAccessor:AnyFeatureConfig("money") or {}
+			local mc = Money._settings:Active() or {}
 			if not mc.showMoneyTotal then
 				return ""
 			end
@@ -208,7 +209,7 @@ function Money:BuildPayload(quantity)
 		-- Accountant-mode closing bracket: only append ")" when the net amount is
 		-- negative (parens wrap negative amounts; positive amounts are shown plain).
 		amountTextFn = function(existingCopper)
-			local mc = G_RLF.DbAccessor:AnyFeatureConfig("money") or {}
+			local mc = Money._settings:Active() or {}
 			if mc.accountantMode then
 				local net = (existingCopper or 0) + quantity
 				if net < 0 then
@@ -222,7 +223,7 @@ function Money:BuildPayload(quantity)
 		-- amount as plain text inline instead (see context.plainAmount above).
 		---@param existingCopper? number
 		coinDataFn = function(existingCopper)
-			local mc = G_RLF.DbAccessor:AnyFeatureConfig("money") or {}
+			local mc = Money._settings:Active() or {}
 			if mc.plainTextMoney then
 				return nil
 			end
@@ -232,7 +233,7 @@ function Money:BuildPayload(quantity)
 		-- Secondary coin display: current wallet total rendered with real Textures.
 		---@param existingCopper? number
 		secondaryCoinDataFn = function(existingCopper)
-			local mc = G_RLF.DbAccessor:AnyFeatureConfig("money") or {}
+			local mc = Money._settings:Active() or {}
 			if not mc.showMoneyTotal or mc.plainTextMoney then
 				return nil
 			end
@@ -302,7 +303,7 @@ end
 
 function Money:OnInitialize()
 	self.startingMoney = 0
-	if G_RLF.DbAccessor:IsFeatureNeededByAnyFrame("money") then
+	if self._settings:IsNeeded() then
 		self:Enable()
 	else
 		self:Disable()
@@ -343,7 +344,7 @@ end
 --- Is the money loot sound override on?
 ---@return boolean
 local function overrideEnabled()
-	local moneyConfig = G_RLF.DbAccessor:AnyFeatureConfig("money") or {}
+	local moneyConfig = Money._settings:Active() or {}
 	return moneyConfig.overrideMoneyLootSound and true or false
 end
 
@@ -376,7 +377,7 @@ function Money:PLAYER_MONEY(eventName)
 		return
 	end
 	self.startingMoney = newMoney
-	local moneyFilterConfig = G_RLF.DbAccessor:AnyFeatureConfig("money") or {}
+	local moneyFilterConfig = Money._settings:Active() or {}
 	if moneyFilterConfig.onlyIncome and amountInCopper < 0 then
 		return
 	end

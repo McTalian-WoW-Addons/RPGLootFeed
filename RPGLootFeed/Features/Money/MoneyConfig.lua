@@ -12,8 +12,9 @@ local lsm = G_RLF.lsm
 ---@param order number
 ---@return table
 function G_RLF.Money:BuildConfigArgs(frameId, order)
+	local settings = self._settings
 	local function fc()
-		return G_RLF.db.global.frames[frameId].features.money
+		return settings:Frame(frameId)
 	end
 	return {
 		type = "group",
@@ -29,8 +30,7 @@ function G_RLF.Money:BuildConfigArgs(frameId, order)
 					return fc().enabled
 				end,
 				set = function(_, value)
-					fc().enabled = value
-					G_RLF.DbAccessor:UpdateFeatureModuleState("money")
+					settings:SetEnabled(frameId, value)
 					G_RLF.LootDisplay:RefreshSampleRowsIfShown()
 				end,
 				order = 1,
@@ -58,7 +58,7 @@ function G_RLF.Money:BuildConfigArgs(frameId, order)
 						desc = G_RLF.L["ShowMoneyIconDesc"],
 						width = "double",
 						disabled = function()
-							return not fc().enabled or G_RLF.db.global.misc.hideAllIcons
+							return not fc().enabled or settings:CoreOption("hideAllIcons")
 						end,
 						get = function()
 							return fc().enableIcon

@@ -16,6 +16,7 @@ local Professions = G_RLF.FeatureBase:new("Professions", {
 	},
 	logging = true,
 }, "AceEvent-3.0")
+Professions._settings = G_RLF.ModuleSettings:Get("profession")
 
 --- Builds a uniform payload for LootElementBase:fromPayload().
 ---@param key string Unique key for this profession (typically skillName)
@@ -25,7 +26,7 @@ local Professions = G_RLF.FeatureBase:new("Professions", {
 ---@param quantity number Skill level delta (change amount this gain)
 ---@return RLF_ElementPayload
 function Professions:BuildPayload(key, name, icon, level, quantity)
-	local profConfig = G_RLF.DbAccessor:AnyFeatureConfig("profession") or {}
+	local profConfig = self._settings:Active() or {}
 	local color = G_RLF:RGBAToHexFormat(unpack(profConfig.skillColor or { 0.333, 0.333, 1.0, 1.0 }))
 
 	---@type RLF_ElementPayload
@@ -35,7 +36,7 @@ function Professions:BuildPayload(key, name, icon, level, quantity)
 		type = G_RLF.FeatureModule.Profession,
 
 		-- Icon
-		icon = (profConfig.enableIcon and not G_RLF.db.global.misc.hideAllIcons) and icon or nil,
+		icon = self._settings:ShowsIcon(profConfig) and icon or nil,
 		quality = self.itemQualEnum.Rare,
 
 		-- Primary line
@@ -51,7 +52,7 @@ function Professions:BuildPayload(key, name, icon, level, quantity)
 
 		-- Item count display (skill delta)
 		itemCountFn = function(netAmount)
-			local profCfg = G_RLF.DbAccessor:AnyFeatureConfig("profession") or {}
+			local profCfg = Professions._settings:Active() or {}
 			if not profCfg.showSkillChange then
 				return nil
 			end
@@ -75,7 +76,7 @@ function Professions:OnInitialize()
 	self.professions = {}
 	self.profNameIconMap = {}
 	self.profLocaleBaseNames = {}
-	if G_RLF.DbAccessor:IsFeatureNeededByAnyFrame("profession") then
+	if self._settings:IsNeeded() then
 		self:Enable()
 	else
 		self:Disable()

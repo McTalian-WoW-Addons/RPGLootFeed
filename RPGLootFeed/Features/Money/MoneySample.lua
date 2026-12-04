@@ -16,13 +16,13 @@ function G_RLF.Money:GetSampleRows(frame, features)
 	end
 	local quantity = 12345
 	local moneyTextElements = self:GenerateTextElements(quantity)
-	local moneyFeature = G_RLF.DbAccessor:Feature(frame, "money") or {}
+	local moneyFeature = self._settings:Frame(frame) or {}
 	local moneyElementData = {
 		key = "sample_money_loot",
 		type = G_RLF.FeatureModule.Money,
 		textElements = moneyTextElements,
 		quantity = quantity,
-		icon = (moneyFeature.enableIcon and not G_RLF.db.global.misc.hideAllIcons) and G_RLF.DefaultIcons.MONEY or nil,
+		icon = self._settings:ShowsIcon(moneyFeature) and G_RLF.DefaultIcons.MONEY or nil,
 		quality = G_RLF.ItemQualEnum.Poor,
 	}
 	G_RLF.LootElementBase
@@ -36,14 +36,14 @@ function G_RLF.Money:GetSampleRows(frame, features)
 				return G_RLF.TextTemplateEngine:ProcessRowElements(1, moneyElementData, existingCopper)
 			end,
 			secondaryTextFn = function()
-				local mc = G_RLF.DbAccessor:AnyFeatureConfig("money") or {}
+				local mc = self._settings:Active() or {}
 				if mc.showMoneyTotal then
 					return " "
 				end
 				return ""
 			end,
 			amountTextFn = function(existingCopper)
-				local mc = G_RLF.DbAccessor:AnyFeatureConfig("money") or {}
+				local mc = self._settings:Active() or {}
 				if mc.accountantMode then
 					local net = (existingCopper or 0) + quantity
 					if net < 0 then
@@ -60,7 +60,7 @@ function G_RLF.Money:GetSampleRows(frame, features)
 				return gold, silver, copper
 			end,
 			secondaryCoinDataFn = function()
-				local mc = G_RLF.DbAccessor:AnyFeatureConfig("money") or {}
+				local mc = self._settings:Active() or {}
 				if not mc.showMoneyTotal then
 					return nil
 				end

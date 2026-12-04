@@ -17,6 +17,7 @@ local Currency = G_RLF.FeatureBase:new("Currency", {
 	},
 	logging = true,
 }, "AceEvent-3.0")
+Currency._settings = G_RLF.ModuleSettings:Get("currency")
 
 -- ── Context provider ──────────────────────────────────────────────────────────
 
@@ -41,7 +42,7 @@ local function createCurrencyContextProvider()
 			percentage = itemCount / cappedQuantity
 		end
 
-		local currencyDb = G_RLF.DbAccessor:AnyFeatureConfig("currency") or {}
+		local currencyDb = Currency._settings:Active() or {}
 		local lowThreshold = currencyDb.lowerThreshold
 		local upperThreshold = currencyDb.upperThreshold
 		local lowestColor = currencyDb.lowestColor
@@ -159,10 +160,7 @@ function Currency:BuildPayload(currencyLink, currencyInfo, basicInfo)
 		type = G_RLF.FeatureModule.Currency,
 
 		-- Icon
-		icon = (G_RLF.DbAccessor:AnyFeatureConfig("currency") or {}).enableIcon
-				and not G_RLF.db.global.misc.hideAllIcons
-				and currencyInfo.iconFileID
-			or nil,
+		icon = self._settings:ShowsIcon(self._settings:Active() or {}) and currencyInfo.iconFileID or nil,
 		quality = currencyInfo.quality,
 
 		-- Primary line
@@ -176,7 +174,7 @@ function Currency:BuildPayload(currencyLink, currencyInfo, basicInfo)
 
 		amountTextFn = function(existingQuantity)
 			local effectiveQuantity = (existingQuantity or 0) + basicInfo.displayAmount
-			if effectiveQuantity == 1 and not G_RLF.db.global.misc.showOneQuantity then
+			if effectiveQuantity == 1 and not self._settings:CoreOption("showOneQuantity") then
 				return ""
 			end
 			return "x" .. effectiveQuantity
@@ -184,7 +182,7 @@ function Currency:BuildPayload(currencyLink, currencyInfo, basicInfo)
 
 		-- Item count display
 		itemCountFn = function()
-			local currencyDb = G_RLF.DbAccessor:AnyFeatureConfig("currency") or {}
+			local currencyDb = Currency._settings:Active() or {}
 			if not currencyDb.currencyTotalTextEnabled then
 				return nil
 			end
@@ -296,7 +294,7 @@ function Currency:IsSupported()
 end
 
 function Currency:OnInitialize()
-	if G_RLF.DbAccessor:IsFeatureNeededByAnyFrame("currency") and IsCurrencySupported() then
+	if self._settings:IsNeeded() and IsCurrencySupported() then
 		self:Enable()
 	else
 		self:Disable()

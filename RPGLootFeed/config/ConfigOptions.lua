@@ -233,49 +233,6 @@ G_RLF.defaults = {
 						enableIcon = true,
 						enablePartyAvatar = true,
 					},
-					currency = {
-						enabled = true,
-						--- Keep this feature's rows in the feed until the player right-clicks them away.
-						keepUntilDismissed = false,
-						backgroundOverride = {
-							enabled = false,
-							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
-							gradientEnd = { 0.1, 0.1, 0.1, 0 },
-							textureColor = { 0, 0, 0, 1 },
-						},
-						currencyTotalTextEnabled = true,
-						currencyTotalTextColor = { 0.737, 0.737, 0.737, 1 },
-						currencyTotalTextWrapChar = 2, -- PARENTHESIS
-						lowerThreshold = 0.7,
-						upperThreshold = 0.9,
-						lowestColor = { 1, 1, 1, 1 },
-						midColor = { 1, 0.608, 0, 1 },
-						upperColor = { 1, 0, 0, 1 },
-						ignoreCurrencyIds = {},
-						enableIcon = true,
-					},
-					money = {
-						enabled = true,
-						--- Keep this feature's rows in the feed until the player right-clicks them away.
-						keepUntilDismissed = false,
-						backgroundOverride = {
-							enabled = false,
-							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
-							gradientEnd = { 0.1, 0.1, 0.1, 0 },
-							textureColor = { 0, 0, 0, 1 },
-						},
-						showMoneyTotal = true,
-						moneyTotalColor = { 0.333, 0.333, 1.0, 1.0 },
-						moneyTextWrapChar = 6, -- BAR
-						abbreviateTotal = true,
-						accountantMode = false,
-						onlyIncome = false,
-						overrideMoneyLootSound = false,
-						moneyLootSound = "",
-						enableIcon = true,
-						plainTextMoney = false,
-						plainTextMoneyColored = false,
-					},
 					reputation = {
 						enabled = true,
 						--- Keep this feature's rows in the feed until the player right-clicks them away.
@@ -293,58 +250,6 @@ G_RLF.defaults = {
 						repLevelTextWrapChar = 5, -- ANGLE
 						enableIcon = true,
 						repIconTexture = "",
-					},
-					profession = {
-						enabled = true,
-						--- Keep this feature's rows in the feed until the player right-clicks them away.
-						keepUntilDismissed = false,
-						backgroundOverride = {
-							enabled = false,
-							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
-							gradientEnd = { 0.1, 0.1, 0.1, 0 },
-							textureColor = { 0, 0, 0, 1 },
-						},
-						showSkillChange = true,
-						skillColor = { 0.333, 0.333, 1.0, 1.0 },
-						skillTextWrapChar = 3, -- BRACKET
-						enableIcon = true,
-					},
-					travelPoints = {
-						enabled = true,
-						backgroundOverride = {
-							enabled = false,
-							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
-							gradientEnd = { 0.1, 0.1, 0.1, 0 },
-							textureColor = { 0, 0, 0, 1 },
-						},
-						textColor = { 1, 0.988, 0.498, 1 },
-						enableIcon = true,
-					},
-					--- Quest objective updates ("Boar Meat: 3/8") shown as rows. Beta, so off by default.
-					questObjectives = {
-						enabled = false,
-						backgroundOverride = {
-							enabled = false,
-							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
-							gradientEnd = { 0.1, 0.1, 0.1, 0 },
-							textureColor = { 0, 0, 0, 1 },
-						},
-						textColor = { 1, 0.82, 0, 1 },
-						enableIcon = true,
-						--- "Objective Complete." rows; Blizzard's text for it can be hidden without them.
-						showCompleted = false,
-					},
-					--- Zone discoveries ("Discovered: The Pillar of Ash") shown as rows. Beta, so off by default.
-					discoveries = {
-						enabled = false,
-						backgroundOverride = {
-							enabled = false,
-							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
-							gradientEnd = { 0.1, 0.1, 0.1, 0 },
-							textureColor = { 0, 0, 0, 1 },
-						},
-						textColor = { 0.4, 0.8, 1, 1 },
-						enableIcon = true,
 					},
 					--- Summary rows: one row that sums up the inventory (junk to sell, bag space).
 					summaries = {
@@ -377,18 +282,6 @@ G_RLF.defaults = {
 							--- Warn when fewer than this many slots are free (0 turns this one off).
 							freeSlotsBelow = 5,
 						},
-					},
-					transmog = {
-						enabled = true,
-						backgroundOverride = {
-							enabled = false,
-							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
-							gradientEnd = { 0.1, 0.1, 0.1, 0 },
-							textureColor = { 0, 0, 0, 1 },
-						},
-						enableTransmogEffect = true,
-						enableBlizzardTransmogSound = true,
-						enableIcon = true,
 					},
 				},
 			},
@@ -579,49 +472,6 @@ G_RLF.defaults = {
 						enableIcon = true,
 						enablePartyAvatar = true,
 					},
-					currency = {
-						enabled = false,
-						--- Keep this feature's rows in the feed until the player right-clicks them away.
-						keepUntilDismissed = false,
-						backgroundOverride = {
-							enabled = false,
-							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
-							gradientEnd = { 0.1, 0.1, 0.1, 0 },
-							textureColor = { 0, 0, 0, 1 },
-						},
-						currencyTotalTextEnabled = true,
-						currencyTotalTextColor = { 0.737, 0.737, 0.737, 1 },
-						currencyTotalTextWrapChar = 2, -- PARENTHESIS
-						lowerThreshold = 0.7,
-						upperThreshold = 0.9,
-						lowestColor = { 1, 1, 1, 1 },
-						midColor = { 1, 0.608, 0, 1 },
-						upperColor = { 1, 0, 0, 1 },
-						ignoreCurrencyIds = {},
-						enableIcon = true,
-					},
-					money = {
-						enabled = false,
-						--- Keep this feature's rows in the feed until the player right-clicks them away.
-						keepUntilDismissed = false,
-						backgroundOverride = {
-							enabled = false,
-							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
-							gradientEnd = { 0.1, 0.1, 0.1, 0 },
-							textureColor = { 0, 0, 0, 1 },
-						},
-						showMoneyTotal = true,
-						moneyTotalColor = { 0.333, 0.333, 1.0, 1.0 },
-						moneyTextWrapChar = 6, -- BAR
-						abbreviateTotal = true,
-						accountantMode = false,
-						onlyIncome = false,
-						overrideMoneyLootSound = false,
-						moneyLootSound = "",
-						enableIcon = true,
-						plainTextMoney = false,
-						plainTextMoneyColored = false,
-					},
 					reputation = {
 						enabled = false,
 						--- Keep this feature's rows in the feed until the player right-clicks them away.
@@ -639,58 +489,6 @@ G_RLF.defaults = {
 						repLevelTextWrapChar = 5, -- ANGLE
 						enableIcon = true,
 						repIconTexture = "",
-					},
-					profession = {
-						enabled = false,
-						--- Keep this feature's rows in the feed until the player right-clicks them away.
-						keepUntilDismissed = false,
-						backgroundOverride = {
-							enabled = false,
-							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
-							gradientEnd = { 0.1, 0.1, 0.1, 0 },
-							textureColor = { 0, 0, 0, 1 },
-						},
-						showSkillChange = true,
-						skillColor = { 0.333, 0.333, 1.0, 1.0 },
-						skillTextWrapChar = 3, -- BRACKET
-						enableIcon = true,
-					},
-					travelPoints = {
-						enabled = false,
-						backgroundOverride = {
-							enabled = false,
-							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
-							gradientEnd = { 0.1, 0.1, 0.1, 0 },
-							textureColor = { 0, 0, 0, 1 },
-						},
-						textColor = { 1, 0.988, 0.498, 1 },
-						enableIcon = true,
-					},
-					--- Quest objective updates ("Boar Meat: 3/8") shown as rows. Beta, so off by default.
-					questObjectives = {
-						enabled = false,
-						backgroundOverride = {
-							enabled = false,
-							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
-							gradientEnd = { 0.1, 0.1, 0.1, 0 },
-							textureColor = { 0, 0, 0, 1 },
-						},
-						textColor = { 1, 0.82, 0, 1 },
-						enableIcon = true,
-						--- "Objective Complete." rows; Blizzard's text for it can be hidden without them.
-						showCompleted = false,
-					},
-					--- Zone discoveries ("Discovered: The Pillar of Ash") shown as rows. Beta, so off by default.
-					discoveries = {
-						enabled = false,
-						backgroundOverride = {
-							enabled = false,
-							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
-							gradientEnd = { 0.1, 0.1, 0.1, 0 },
-							textureColor = { 0, 0, 0, 1 },
-						},
-						textColor = { 0.4, 0.8, 1, 1 },
-						enableIcon = true,
 					},
 					--- Summary rows: one row that sums up the inventory (junk to sell, bag space).
 					summaries = {
@@ -723,18 +521,6 @@ G_RLF.defaults = {
 							--- Warn when fewer than this many slots are free (0 turns this one off).
 							freeSlotsBelow = 5,
 						},
-					},
-					transmog = {
-						enabled = false,
-						backgroundOverride = {
-							enabled = false,
-							gradientStart = { 0.1, 0.1, 0.1, 0.8 },
-							gradientEnd = { 0.1, 0.1, 0.1, 0 },
-							textureColor = { 0, 0, 0, 1 },
-						},
-						enableTransmogEffect = true,
-						enableBlizzardTransmogSound = true,
-						enableIcon = true,
 					},
 					lootRolls = {
 						enabled = false,

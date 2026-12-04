@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Ui xsi:schemaLocation="http://www.blizzard.com/wow/ui/ ..\..\FrameXML\UI.xsd">
+    <Script file="QuestObjectivesSettings.lua"/>
     <Script file="QuestObjectives.lua"/>
     <Script file="QuestObjectivesConfig.lua"/>
     <Script file="QuestObjectivesSample.lua"/>
