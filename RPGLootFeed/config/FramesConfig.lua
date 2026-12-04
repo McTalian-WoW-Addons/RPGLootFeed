@@ -310,6 +310,8 @@ function FramesConfig:RebuildArgs()
 				styling = deepCopy(mainCfg.styling),
 				animations = deepCopy(mainCfg.animations),
 				interactions = deepCopy(mainCfg.interactions),
+				-- Follows the global loot history settings until the player overrides them.
+				lootHistory = deepCopy(G_RLF.defaults.global.frames["**"].lootHistory),
 				features = newFeatures,
 			}
 
