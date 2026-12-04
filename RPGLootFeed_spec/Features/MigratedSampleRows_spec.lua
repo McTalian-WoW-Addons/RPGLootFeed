@@ -86,6 +86,16 @@ describe("sample rows", function()
 				}
 				module._settings = useModuleSettings(ns, entry.dir, entry.key)
 				ns[entry.dir] = module
+				if entry.dir == "Money" then
+					ns.MoneyRenderer = {
+						FormatText = function()
+							return ""
+						end,
+						FormatAmountText = function()
+							return ""
+						end,
+					}
+				end
 				ns.RepUtils = {
 					ResolveRepIcon = function()
 						return 134400

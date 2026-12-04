@@ -15,25 +15,16 @@ function G_RLF.Money:GetSampleRows(frame, features)
 		return
 	end
 	local quantity = 12345
-	local moneyTextElements = self:GenerateTextElements(quantity)
 	local moneyFeature = self._settings:Frame(frame) or {}
-	local moneyElementData = {
-		key = "sample_money_loot",
-		type = G_RLF.FeatureModule.Money,
-		textElements = moneyTextElements,
-		quantity = quantity,
-		icon = self._settings:ShowsIcon(moneyFeature) and G_RLF.DefaultIcons.MONEY or nil,
-		quality = G_RLF.ItemQualEnum.Poor,
-	}
 	G_RLF.LootElementBase
 		:fromPayload({
 			key = "sample_money_loot",
 			type = G_RLF.FeatureModule.Money,
-			icon = moneyElementData.icon,
+			icon = self._settings:ShowsIcon(moneyFeature) and G_RLF.DefaultIcons.MONEY or nil,
 			quality = G_RLF.ItemQualEnum.Poor,
 			quantity = quantity,
 			textFn = function(existingCopper)
-				return G_RLF.TextTemplateEngine:ProcessRowElements(1, moneyElementData, existingCopper)
+				return G_RLF.MoneyRenderer.FormatText((existingCopper or 0) + quantity, self._settings:Active() or {})
 			end,
 			secondaryTextFn = function()
 				local mc = self._settings:Active() or {}
@@ -43,14 +34,8 @@ function G_RLF.Money:GetSampleRows(frame, features)
 				return ""
 			end,
 			amountTextFn = function(existingCopper)
-				local mc = self._settings:Active() or {}
-				if mc.accountantMode then
-					local net = (existingCopper or 0) + quantity
-					if net < 0 then
-						return ")"
-					end
-				end
-				return ""
+				local total = (existingCopper or 0) + quantity
+				return G_RLF.MoneyRenderer.FormatAmountText(total, self._settings:Active() or {})
 			end,
 			coinDataFn = function(existingCopper)
 				local total = math.abs((existingCopper or 0) + quantity)

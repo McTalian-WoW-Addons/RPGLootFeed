@@ -7,6 +7,7 @@
     <Script file="LootElementBase.lua"/>
     <Script file="PublicRenderers.lua"/>
     <Script file="PublicEventRows.lua"/>
+    <Script file="PublicEnablement.lua"/>
     <Script file="FeatureBase.lua"/>
     <Script file="RLF_Notifications.lua"/>
     <Script file="RLF_Communications.lua"/>

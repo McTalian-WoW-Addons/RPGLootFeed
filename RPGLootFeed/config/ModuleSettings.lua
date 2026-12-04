@@ -136,8 +136,15 @@ end
 
 --- Does any frame have the feature enabled?
 ---@return boolean
-function Handle:IsNeeded()
+function Handle:IsShownByAnyFrame()
 	return G_RLF.DbAccessor:IsFeatureNeededByAnyFrame(self.key)
+end
+
+--- Should the module run: does a frame show the feature, or does someone subscribe
+--- to its public events?
+---@return boolean
+function Handle:IsNeeded()
+	return self:IsShownByAnyFrame() or G_RLF.FeatureRegistry:HasPublicSubscriber(self.key)
 end
 
 --- Turn the feature on or off for a frame and enable or disable the module to match.

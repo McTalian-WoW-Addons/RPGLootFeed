@@ -688,6 +688,56 @@ local function verifySoundControls(done)
 	done()
 end
 
+--- Money rows come from public events: published, rendered, and filtered by each frame's
+--- "only income".
+local function verifyMoneyEvents(done)
+	local money = G_RLF.RLF:GetModule(G_RLF.FeatureModule.Money) --[[@as RLF_Money]]
+	if not money:IsEnabled() or not features().money.enabled then
+		note("Money events: SKIPPED, Money is not on the main frame")
+		done()
+		return
+	end
+	local function publish(key, copper)
+		local event = money:BuildEvent(copper)
+		event.key = key
+		return G_RLF.PublicStream:Publish(event)
+	end
+	local function onlyIncome(after)
+		runScenario("Money events, only income", 2.5, function(undo, ctx)
+			undo.set(features().money, "onlyIncome", true)
+			ctx.published = publish("VERIFY_MONEY_INCOME", 12345)
+		end, function(ctx)
+			isTrue(ctx.published, "Money events: the event is published")
+			ctx.row = mainFrame():GetRow("VERIFY_MONEY_INCOME")
+			isTrue(ctx.row, "Money events: the row is on screen")
+			if not ctx.row then
+				return
+			end
+			check(ctx.row.amount, 12345, "Money events: the row holds the event's copper")
+			publish("VERIFY_MONEY_INCOME", -100)
+			return {
+				delay = 1,
+				verify = function()
+					check(ctx.row.amount, 12345, "Money events: only income keeps spending off the frame")
+				end,
+			}
+		end, after)
+	end
+	onlyIncome(function()
+		runScenario("Money events, spending", 3, function(undo)
+			undo.set(features().money, "onlyIncome", false)
+			publish("VERIFY_MONEY_SPEND", 12345)
+			publish("VERIFY_MONEY_SPEND", -100)
+		end, function()
+			local row = mainFrame():GetRow("VERIFY_MONEY_SPEND")
+			isTrue(row, "Money events: the spending row is on screen")
+			if row then
+				check(row.amount, 12245, "Money events: spending merges into the row without only income")
+			end
+		end, done)
+	end)
+end
+
 -- ── Running it all ───────────────────────────────────────────────────────────
 
 --- Wait for the existing suites and probes, which do their own recording.
@@ -768,6 +818,7 @@ local function buildSteps()
 		},
 		{ name = "Icon skin off", tags = { "icons", "recent" }, timeout = 25, run = verifyIconSkinOff }, -- nocheck
 		{ name = "Party Loot minimum quality", tags = { "party" }, run = verifyPartyLootFilter }, -- nocheck
+		{ name = "Money events", tags = { "money", "recent" }, timeout = 25, run = verifyMoneyEvents }, -- nocheck
 		{ name = "Money sound controls", tags = { "sound" }, run = verifySoundControls }, -- nocheck
 	}
 end

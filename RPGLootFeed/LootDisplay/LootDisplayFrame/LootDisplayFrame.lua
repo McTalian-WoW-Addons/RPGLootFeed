@@ -116,6 +116,11 @@ function LootDisplayFrameMixin:PassesPerFrameFilters(element)
 		end
 	end
 
+	-- ── Income only (Money) ──────────────────────────────────────────────────
+	if featureKey == "money" and featureCfg.onlyIncome and (element.quantity or 0) < 0 then
+		return false
+	end
+
 	-- ── Objective complete (QuestObjectives) ──────────────────────────────────
 	if element.filterObjectiveKind == "complete" and not featureCfg.showCompleted then
 		return false

@@ -216,6 +216,10 @@ function PublicStream:Publish(event)
 end
 
 G_RLF.PublicStream = PublicStream
+-- Modules publish through this seam.
+if G_RLF.DI then
+	G_RLF.DI:Register("PublicStream", PublicStream)
+end
 G_RLF.PublicAPI = PublicAPI
 
 return PublicAPI

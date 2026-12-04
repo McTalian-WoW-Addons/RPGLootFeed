@@ -34,6 +34,8 @@ G_RLF.FeatureRegistry = {
 ---@field config? table AceConfig options table
 ---@field sampleRows? fun(): table[] Sample row factory for options preview
 ---@field publicEvents? boolean False keeps the feature's type off the public event API
+---@field publishesEvents? boolean The module publishes public events, so a subscriber to its
+---       type enables it. Transitional: every public type does once #707 lands
 ---@field beta? boolean Feature still under active development: its options group is
 ---       labeled and carries a notice, and its default must be disabled
 
@@ -68,6 +70,17 @@ function G_RLF.FeatureRegistry:BetaKeys()
 	end
 	table.sort(keys)
 	return keys
+end
+
+--- Does someone subscribe to the events this feature publishes?
+---@param key string
+---@return boolean
+function G_RLF.FeatureRegistry:HasPublicSubscriber(key)
+	local registration = self.features[key]
+	if not registration or not registration.publishesEvents then
+		return false
+	end
+	return G_RLF.PublicAPI.HasSubscribers(registration.module.moduleName)
 end
 
 --- Register a feature module with the addon infrastructure.

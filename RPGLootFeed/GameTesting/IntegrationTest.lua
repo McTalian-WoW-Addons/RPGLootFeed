@@ -51,13 +51,13 @@ end
 
 local function runMoneyIntegrationTest()
 	local module = G_RLF.RLF:GetModule(G_RLF.FeatureModule.Money) --[[@as RLF_Money]]
-	local payload = module:BuildPayload(12345)
-	if not payload then
-		note("Money payload not created, something went wrong")
+	local event = module:BuildEvent(12345)
+	if not event then
+		note("Money event not created, something went wrong")
 		return 0
 	end
-	local e = G_RLF.LootElementBase:fromPayload(payload)
-	runner:runTestSafely(e.Show, "LootDisplay: Money", e)
+	-- The whole public path: publish, Core's consumer, the renderer, the row.
+	runner:runTestSafely(G_RLF.PublicStream.Publish, "LootDisplay: Money", G_RLF.PublicStream, event)
 	return 1
 end
 

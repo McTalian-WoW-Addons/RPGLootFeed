@@ -115,9 +115,12 @@ function PublicEventRows:BuildElement(publicEvent)
 		filterItemClassId = filter.itemClassId,
 		filterIsCraftingMaterial = filter.isCraftingMaterial,
 		filterCurrencyId = filter.currencyId,
-		-- The publisher decided to publish; frames still gate by feature config.
+		-- A row still queued when its module is turned off is dropped. A type with no
+		-- registered module has only its publisher to decide that.
 		IsEnabled = function()
-			return true
+			local key = G_RLF.FeatureKeyForType[event.type]
+			local registration = key and G_RLF.FeatureRegistry.features[key]
+			return not registration or registration.module:IsEnabled()
 		end,
 	}
 

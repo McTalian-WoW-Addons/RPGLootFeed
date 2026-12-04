@@ -177,7 +177,7 @@ function DbAccessor:IsFeatureNeededByAnyFrame(featureKey)
 	return false
 end
 
---- Enable or disable a feature module based on whether any frame needs it.
+--- Enable or disable a feature module based on whether any frame or public subscriber needs it.
 --- Call this from config enable toggles after changing a per-frame feature flag.
 --- @param featureKey string  One of: itemLoot, partyLoot, currency, money, experience, reputation, profession, travelPoints, transmog, lootRolls
 function DbAccessor:UpdateFeatureModuleState(featureKey)
@@ -186,7 +186,7 @@ function DbAccessor:UpdateFeatureModuleState(featureKey)
 		return
 	end
 	local moduleName = registration.module.moduleName
-	if self:IsFeatureNeededByAnyFrame(featureKey) then
+	if self:IsFeatureNeededByAnyFrame(featureKey) or G_RLF.FeatureRegistry:HasPublicSubscriber(featureKey) then
 		G_RLF.RLF:EnableModule(moduleName)
 	else
 		G_RLF.RLF:DisableModule(moduleName)
