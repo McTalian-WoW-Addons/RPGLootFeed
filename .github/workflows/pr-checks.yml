@@ -18,7 +18,7 @@ jobs:
       pull-requests: write
       checks: write
     # trunk-ignore(pinact/unpinned-action)
-    uses: McTalian-WoW-Addons/wow-build-tools/.github/workflows/pr-checks.yml@v2
+    uses: McTalian-WoW-Addons/wow-build-tools/.github/workflows/pr-checks.yml@b62cab402499838b755b67a10349c19e4877fb88
     with:
       addon-name: RPGLootFeed
       rockspec-name: rpglootfeed-1-1.rockspec
