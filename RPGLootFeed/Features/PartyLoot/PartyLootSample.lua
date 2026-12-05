@@ -46,6 +46,7 @@ function G_RLF.PartyLoot:GetSampleRows(frame, features)
 			secondaryTextFn = function()
 				return "    Adventurer"
 			end,
+			targetFrame = frame,
 			isSampleRow = true,
 			sampleTooltipText = G_RLF.L["Party Loot"],
 			moduleRef = self,

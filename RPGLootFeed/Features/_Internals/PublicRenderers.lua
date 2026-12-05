@@ -66,8 +66,8 @@ local VALID_MERGE_MODES = {
 --- Turns events of one type into row display fields. Render must depend only on
 --- its arguments and live game state: Core calls it when it needs the result,
 --- possibly several times per row update. Treat the arguments as read-only.
---- frameConfig is the config of the frame being rendered for; until per-frame
---- rendering (#725) it is always the main frame's.
+--- frameConfig is the config of the frame being rendered for: Core renders an
+--- event once for each frame that shows it. It is the live saved table.
 ---@class RLF_Renderer
 ---@field mergeMode? "accumulate"|"replace"
 ---@field Render fun(event: RLF_PublicLootEvent, state: RLF_RendererState, frameConfig: RLF_FrameConfig?): RLF_RendererDisplay

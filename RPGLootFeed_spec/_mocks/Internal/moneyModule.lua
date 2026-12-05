@@ -71,6 +71,13 @@ return function()
 		FeatureModule = { Money = "Money" },
 	}
 
+	-- One frame, whose Money settings are the table above.
+	ns.db.global.frames = { [1] = { features = { money = ns.db.global.money } } }
+	ns.DbAccessor.Feature = function(_, frameId, featureKey)
+		local frame = ns.db.global.frames[frameId]
+		return frame and frame.features[featureKey]
+	end
+
 	-- Load real LootElementBase so elements are fully constructed.
 	assert(loadfile("RPGLootFeed/Features/_Internals/LootElementBase.lua"))("TestAddon", ns)
 	assert(loadfile("RPGLootFeed/utils/FeatureRegistry.lua"))("TestAddon", ns)

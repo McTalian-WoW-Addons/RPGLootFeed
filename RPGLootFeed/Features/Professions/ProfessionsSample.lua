@@ -40,6 +40,7 @@ function G_RLF.Professions:GetSampleRows(frame, features)
 						showSign = true,
 					}
 			end,
+			targetFrame = frame,
 			isSampleRow = true,
 			sampleTooltipText = G_RLF.L["Profession Skills"],
 			moduleRef = self,

@@ -16,6 +16,7 @@ function G_RLF.Discoveries:GetSampleRows(frame, features)
 	end
 	local payload = self:BuildPayload(G_RLF.L["Sample Discovery"])
 	payload.key = "sample_discovery"
+	payload.targetFrame = frame
 	payload.isSampleRow = true
 	payload.sampleTooltipText = G_RLF.L["Discoveries"]
 	G_RLF.LootElementBase:fromPayload(payload):Show()

@@ -48,6 +48,7 @@ function G_RLF.Experience:GetSampleRows(frame, features)
 						wrapChar = xpDb.currentLevelTextWrapChar,
 					}
 			end,
+			targetFrame = frame,
 			isSampleRow = true,
 			sampleTooltipText = G_RLF.L["Experience"],
 			moduleRef = self,

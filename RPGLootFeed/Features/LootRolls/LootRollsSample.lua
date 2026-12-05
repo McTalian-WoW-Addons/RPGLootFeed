@@ -41,6 +41,7 @@ function G_RLF.LootRolls:GetSampleRows(frame, features)
 			canTransmog = false,
 			reasonNeed = nil,
 			reasonGreed = nil,
+			targetFrame = frame,
 			isSampleRow = true,
 			sampleTooltipText = G_RLF.L["Loot Rolls Config"],
 			moduleRef = self,

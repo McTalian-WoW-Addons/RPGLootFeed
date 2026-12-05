@@ -48,6 +48,7 @@ function G_RLF.Currency:GetSampleRows(frame, features)
 				local color = G_RLF:RGBAToHexFormat(unpack(currencyDb.lowestColor))
 				return "    " .. color .. "1500 / 3000|r"
 			end,
+			targetFrame = frame,
 			isSampleRow = true,
 			sampleTooltipText = G_RLF.L["Currency"],
 			moduleRef = self,

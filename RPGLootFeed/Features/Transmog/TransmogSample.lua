@@ -34,6 +34,7 @@ function G_RLF.Transmog:GetSampleRows(frame, features)
 			secondaryTextFn = function()
 				return "Appearance Collected"
 			end,
+			targetFrame = frame,
 			isSampleRow = true,
 			sampleTooltipText = G_RLF.L["Transmog"],
 			moduleRef = self,

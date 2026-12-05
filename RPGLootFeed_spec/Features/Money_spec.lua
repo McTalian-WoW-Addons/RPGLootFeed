@@ -90,10 +90,26 @@ describe("Money", function()
 			assert.same({}, seen.muteCalls)
 		end)
 
+		it("mutes when only a second frame has the override on", function()
+			ns.db.global.money.overrideMoneyLootSound = false
+			ns.db.global.frames[2] = { features = { money = { enabled = true, overrideMoneyLootSound = true } } }
+
+			Money:LOOT_OPENED()
+
+			assert.same({ "begin" }, seen.muteCalls)
+		end)
+
+		it("ignores the override of a frame that does not show Money", function()
+			ns.db.global.money.overrideMoneyLootSound = false
+			ns.db.global.frames[2] = { features = { money = { enabled = false, overrideMoneyLootSound = true } } }
+
+			Money:LOOT_OPENED()
+
+			assert.same({}, seen.muteCalls)
+		end)
+
 		it("does not touch the game's sound when no frame shows Money", function()
-			ns.DbAccessor.IsFeatureNeededByAnyFrame = function()
-				return false
-			end
+			ns.db.global.money.enabled = false
 			seen.subscribed = true
 
 			Money:LOOT_READY()

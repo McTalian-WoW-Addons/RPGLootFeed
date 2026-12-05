@@ -447,6 +447,9 @@ storage layout are in [multi-frame-design.md](./multi-frame-design.md#module-set
   and loads first in the module's XML.
 - `<Name>.lua` takes `Module._settings = G_RLF.ModuleSettings:Get(key)`; config
   builders and sample rows read through it.
+- A renderer reads the frame it renders for with `Module._settings:In(frameConfig)`.
+  `Active()` (the first frame with the feature on) remains for modules that still
+  build payloads (#707), and for Item Loot until its half of #725.
 - Specs load the real service and registration with
   `RPGLootFeed_spec/_mocks/Internal/moduleSettings.lua`.
 - `Register()` must run before `AceDB:New`.
@@ -479,7 +482,8 @@ All direct WoW API calls (`C_*`, `_G["STRING_KEY"]`) are consolidated in `utils/
 3. **Feature Module** fires unified `RLF_NEW_LOOT` message with an element payload
 4. **Per-frame Brokers** — each `LootDisplayFrame` receives the message,
    checks its own `frames[id].features[key].enabled` config, and applies
-   per-frame filters (quality thresholds, etc.)
+   per-frame filters (quality thresholds, etc.). An element with `ForFrame` is
+   then rendered for each frame that accepts it, in frame order
 5. **Queue** stores the message for display (per-frame)
 6. **LootDisplayFrame** dequeues messages and assigns them to available rows
 7. **Row Animation** fades in, displays, then fades out
@@ -531,7 +535,8 @@ renderer from its own folder (`MoneyRenderer.lua`). Its registration sets
 - It publishes what happened. Per-frame filters live in
   `LootDisplayFrame:PassesPerFrameFilters`, Money's "only income" among them.
 - Made-up rows (Test Mode, in-game checks) use `PublicEventRows:BuildElement` so
-  they never reach subscribers. Options preview rows are still direct payloads.
+  they never reach subscribers. Money's options preview row is built the same way
+  for its frame; the other previews are direct payloads.
 - ItemLoot still sends the internal `RLF_ITEM_LOOTED` message for Summaries until
   #708, whether or not any frame shows the item.
 - `ItemLootRenderer.lua` reads the item back from the client by the event's link
@@ -539,26 +544,32 @@ renderer from its own folder (`MoneyRenderer.lua`). Its registration sets
 
 ### Renderers
 
-Core's consumer (`PublicEventRows.lua`) turns an event into the element
-`LootDisplay` already consumes, then sends it on `RLF_NEW_LOOT` like a module
-would. The contract types (`RLF_Renderer`, `RLF_RendererState`,
-`RLF_RendererDisplay`) are annotated in `PublicRenderers.lua`.
+Core's consumer (`PublicEventRows.lua`) turns an event into a routing element
+(identity and filter inputs only) and sends it on `RLF_NEW_LOOT` like a module
+would. Each frame that accepts it asks for its own row element with
+`element.ForFrame(frameId)`, which renders with that frame's config. The
+contract types (`RLF_Renderer`, `RLF_RendererState`, `RLF_RendererDisplay`) are
+annotated in `PublicRenderers.lua`.
 
 | Part          | Behaviour                                                                                     |
 | ------------- | --------------------------------------------------------------------------------------------- |
 | `Render`      | `(event, state, frameConfig)` to display fields. `state` is the old total and the stored link |
 | `ItemCount`   | Optional; re-run on `BAG_UPDATE_DELAYED` without a new event                                  |
 | `mergeMode`   | `accumulate` (default) or `replace`, per type                                                 |
-| `frameConfig` | The main frame's for now; per-frame rendering is #725                                         |
+| `frameConfig` | The saved config of the frame being rendered for; read-only                                   |
 | No renderer   | The default one: icon, link or name, `xN`, quality color, no second line                      |
 | Errors        | Isolated with `securecallfunction`; the default renderer stands in                            |
 
-- The consumer deep-copies the event, and renders lazily, once per old total and
-  stored link.
-- Three optional element fields carry what direct payloads do not need:
+- The consumer deep-copies the event once. Each row element renders lazily, once
+  per old total and stored link, so a frame that rejects an event costs no render.
+- A row's later events are rendered with the same frame's config as it stands
+  then. Fields read only for a new row keep the first event's values.
+- Optional element fields carry what direct payloads do not need: `ForFrame`,
   `replacesTotal` (replace mode), `unitKey` (row identity: `unit.guid`, else the
-  token) and `onAccepted` (`LootDisplay:OnLootReady` calls it once if any frame
-  accepts the element; Core plays the display's `sound` there).
+  token), `acceptedSound` and `onAccepted`. `LootDisplay:OnLootReady` calls
+  `onAccepted` once per event with the accepted row elements in frame order; Core
+  plays the first display `sound` among them.
+- `targetFrame` limits an element to one frame; options preview rows set it.
 
 ## Ace3 Framework Integration
 
