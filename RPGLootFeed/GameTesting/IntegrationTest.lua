@@ -153,10 +153,10 @@ local function runItemLootIntegrationTest()
 		return 0
 	end
 	local e = TestMode:ItemElement(info, amountLooted)
-	e.highlight = true
+	TestMode:OverrideRows(e, { highlight = true })
 	runner:runTestSafely(e.Show, "LootDisplay: Item", e, info.itemName, info.itemQuality)
 	local e2 = TestMode:ItemElement(info, amountLooted)
-	e2.highlight = true
+	TestMode:OverrideRows(e2, { highlight = true })
 	runner:runTestSafely(e2.Show, "LootDisplay: Item Quantity Update", e2, info.itemName, info.itemQuality)
 	return 2
 end
@@ -206,7 +206,7 @@ local function runItemFeatureChecks()
 	local ok, err = pcall(function()
 		local event = module:BuildEvent(info, 1)
 		event.item.isMount = true
-		local e = G_RLF.PublicEventRows:BuildElement(event)
+		local e = G_RLF.PublicEventRows:BuildElement(event).ForFrame(G_RLF.Frames.MAIN)
 		runner:assertEqual(
 			e.highlightColor ~= nil and e.highlightColor[1] == 0.64 and e.highlightColor[3] == 0.93,
 			true,

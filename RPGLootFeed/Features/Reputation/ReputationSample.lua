@@ -47,6 +47,7 @@ function G_RLF.Reputation:GetSampleRows(frame, features)
 				local color = G_RLF:RGBAToHexFormat(r, g, b, repDb.secondaryTextAlpha)
 				return "    " .. color .. "21000 / 42000|r"
 			end,
+			targetFrame = frame,
 			isSampleRow = true,
 			sampleTooltipText = G_RLF.L["Reputation"],
 			moduleRef = self,

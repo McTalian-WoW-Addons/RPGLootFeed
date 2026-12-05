@@ -52,6 +52,7 @@ function G_RLF.ItemLoot:GetSampleRows(frame, features)
 						wrapChar = itemDb.itemCountTextWrapChar,
 					}
 			end,
+			targetFrame = frame,
 			isSampleRow = true,
 			sampleTooltipText = G_RLF.L["Item Loot"],
 			moduleRef = self,

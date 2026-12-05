@@ -123,7 +123,7 @@ describe("ItemLoot on the public stream", function()
 		ItemLoot:OnItemReadyToShow(info, 1, nil)
 		assert.same({}, played)
 
-		sent[1].onAccepted()
+		sent[1].onAccepted({ sent[1].ForFrame(1) })
 		assert.same({ "mount.ogg" }, played)
 	end)
 
@@ -134,7 +134,7 @@ describe("ItemLoot on the public stream", function()
 		end
 
 		ItemLoot:OnItemReadyToShow(info, 1, nil)
-		local element = sent[1]
+		local element = sent[1].ForFrame(1)
 		local link = element.textFn()
 
 		assert.equals(info.itemLink, link)

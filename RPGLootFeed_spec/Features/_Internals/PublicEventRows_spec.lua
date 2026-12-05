@@ -122,6 +122,11 @@ describe("PublicEventRows", function()
 		}
 	end
 
+	--- The row element of the main frame.
+	local function build(event)
+		return Rows:BuildElement(event).ForFrame(1)
+	end
+
 	it("sends the element a published event builds on the existing row message", function()
 		assert.is_true(Stream:Publish(lootEvent()))
 
@@ -131,7 +136,7 @@ describe("PublicEventRows", function()
 		assert.are.equal("Other:Thing", sent[1].element.type)
 		assert.are.equal(3, sent[1].element.quantity)
 		assert.is_true(sent[1].element:IsEnabled())
-		assert.are.equal("x3", sent[1].element.amountTextFn(0))
+		assert.are.equal("x3", sent[1].element.ForFrame(1).amountTextFn(0))
 	end)
 
 	it("copies the event, so later changes to it do not reach the row", function()
@@ -139,7 +144,7 @@ describe("PublicEventRows", function()
 			return { text = event.item.equipLoc }
 		end)
 		local event = lootEvent({ item = { equipLoc = "INVTYPE_HEAD" } })
-		local element = Rows:BuildElement(event)
+		local element = build(event)
 
 		event.quantity = 99
 		event.item.equipLoc = "changed"
@@ -148,10 +153,10 @@ describe("PublicEventRows", function()
 		assert.are.equal("INVTYPE_HEAD", element.textFn(5))
 	end)
 
-	it("gives the renderer the main frame's config", function()
+	it("gives the renderer the config of the frame it renders for", function()
 		local calls = register(totals)
 
-		Rows:BuildElement(lootEvent())
+		build(lootEvent())
 
 		assert.are.equal(mainFrame, calls[1].frame)
 		assert.are.equal(0, calls[1].total)
@@ -159,7 +164,7 @@ describe("PublicEventRows", function()
 
 	it("renders every closure from the old total, whichever total the row passes", function()
 		register(totals)
-		local element = Rows:BuildElement(lootEvent())
+		local element = build(lootEvent())
 
 		-- The row holds 10 and merges this event's 3.
 		assert.are.equal("text 13", element.textFn(10))
@@ -173,7 +178,7 @@ describe("PublicEventRows", function()
 
 	it("renders once per total", function()
 		local calls = register(totals)
-		local element = Rows:BuildElement(lootEvent())
+		local element = build(lootEvent())
 
 		element.textFn()
 		element.amountTextFn(0)
@@ -190,7 +195,7 @@ describe("PublicEventRows", function()
 		register(function(_, state)
 			return { text = state.link }
 		end)
-		local element = Rows:BuildElement(lootEvent({ link = "[new]" }))
+		local element = build(lootEvent({ link = "[new]" }))
 
 		assert.is_true(element.isLink)
 		assert.are.equal("[new]", element.textFn())
@@ -202,7 +207,7 @@ describe("PublicEventRows", function()
 		register(function(_, state)
 			return { amountText = state.link }
 		end)
-		local element = Rows:BuildElement(lootEvent({ link = "[new]" }))
+		local element = build(lootEvent({ link = "[new]" }))
 
 		element.textFn(2, "[first]")
 
@@ -213,7 +218,7 @@ describe("PublicEventRows", function()
 		register(function()
 			return { text = "plain", isLink = false }
 		end)
-		local element = Rows:BuildElement(lootEvent({ link = "[new]" }))
+		local element = build(lootEvent({ link = "[new]" }))
 
 		assert.is_false(element.isLink)
 		assert.are.equal("plain", element.textFn())
@@ -236,7 +241,7 @@ describe("PublicEventRows", function()
 			}
 		end)
 
-		local element = Rows:BuildElement(lootEvent({ link = "[l]" }))
+		local element = build(lootEvent({ link = "[l]" }))
 
 		assert.are.equal(5, element.icon)
 		assert.are.equal(4, element.quality)
@@ -260,7 +265,7 @@ describe("PublicEventRows", function()
 			return {}
 		end)
 
-		local element = Rows:BuildElement(lootEvent())
+		local element = build(lootEvent())
 
 		assert.are.equal("", element.textFn())
 		assert.are.equal("", element.amountTextFn(0))
@@ -274,6 +279,7 @@ describe("PublicEventRows", function()
 		assert.is_nil(element.isCustomLink)
 		assert.is_nil(element.showForSeconds)
 		assert.is_nil(element.onAccepted)
+		assert.is_nil(element.acceptedSound)
 		assert.is_nil(element.replacesTotal)
 		assert.is_nil(element.unitKey)
 	end)
@@ -288,7 +294,7 @@ describe("PublicEventRows", function()
 				end,
 			},
 		}
-		local element = Rows:BuildElement(lootEvent())
+		local element = build(lootEvent())
 
 		assert.is_true(element.IsEnabled())
 		enabled = false
@@ -296,7 +302,7 @@ describe("PublicEventRows", function()
 	end)
 
 	it("maps the filter inputs", function()
-		local element = Rows:BuildElement(lootEvent({
+		local element = build(lootEvent({
 			filter = { itemId = 1, itemQuality = 2, itemClassId = 3, isCraftingMaterial = true, currencyId = 4 },
 		}))
 
@@ -308,14 +314,14 @@ describe("PublicEventRows", function()
 	end)
 
 	it("keys unit rows by guid, keeping the token as the unit", function()
-		local element = Rows:BuildElement(lootEvent({ unit = { token = "party1", guid = "Player-1-A" } }))
+		local element = build(lootEvent({ unit = { token = "party1", guid = "Player-1-A" } }))
 
 		assert.are.equal("party1", element.unit)
 		assert.are.equal("Player-1-A", element.unitKey)
 	end)
 
 	it("keys unit rows by token without a guid", function()
-		local element = Rows:BuildElement(lootEvent({ unit = { token = "party1" } }))
+		local element = build(lootEvent({ unit = { token = "party1" } }))
 
 		assert.are.equal("party1", element.unitKey)
 	end)
@@ -323,14 +329,14 @@ describe("PublicEventRows", function()
 	it("marks elements of a replacing type", function()
 		register(totals, { mergeMode = "replace" })
 
-		assert.is_true(Rows:BuildElement(lootEvent()).replacesTotal)
+		assert.is_true(build(lootEvent()).replacesTotal)
 	end)
 
 	it("renders a replacing element with the new event's link", function()
 		register(function(_, state)
 			return { text = state.link }
 		end, { mergeMode = "replace" })
-		local element = Rows:BuildElement(lootEvent({ link = "[new]" }))
+		local element = build(lootEvent({ link = "[new]" }))
 
 		assert.are.equal("[new]", element.textFn(0, "[first]"))
 	end)
@@ -344,7 +350,7 @@ describe("PublicEventRows", function()
 				return bags, { showSign = true }
 			end,
 		})
-		local element = Rows:BuildElement(lootEvent())
+		local element = build(lootEvent())
 
 		assert.are.same({ 2, { showSign = true } }, { element.itemCountFn() })
 		assert.are.equal(3, (element.itemCountFn(13)))
@@ -352,15 +358,112 @@ describe("PublicEventRows", function()
 		assert.are.same({ 0, 10, 10 }, seen)
 	end)
 
-	it("plays the display's sound only when the element is accepted", function()
+	it("renders nothing until a frame asks for its row", function()
+		local calls = register(totals)
+
+		local element = Rows:BuildElement(lootEvent())
+
+		assert.are.same({}, calls)
+		assert.is_nil(element.textFn)
+		element.ForFrame(1)
+		assert.are.equal(1, #calls)
+	end)
+
+	describe("two frames with different settings", function()
+		local second
+
+		before_each(function()
+			mainFrame.suffix = "main"
+			second = { features = {}, suffix = "second" }
+			ns.db.global.frames[2] = second
+			assert.is_true(API.RegisterRenderer("Other:Thing", {
+				Render = function(event, state, frameConfig)
+					local total = state.total + event.quantity
+					return {
+						text = frameConfig.suffix .. " " .. total,
+						sound = frameConfig.sound,
+						highlight = frameConfig == second and { style = "s" } or nil,
+					}
+				end,
+				ItemCount = function(_, _, frameConfig)
+					return frameConfig.suffix
+				end,
+			}))
+		end)
+
+		it("renders the same event differently for each", function()
+			local element = Rows:BuildElement(lootEvent())
+			local first, other = element.ForFrame(1), element.ForFrame(2)
+
+			assert.are.equal("main 3", first.textFn())
+			assert.are.equal("second 3", other.textFn())
+			assert.is_false(first.highlight)
+			assert.is_true(other.highlight)
+			assert.are.equal("main", first.itemCountFn())
+			assert.are.equal("second", other.itemCountFn())
+		end)
+
+		it("merges a later event with each frame's own settings and total", function()
+			local element = Rows:BuildElement(lootEvent())
+
+			assert.are.equal("main 13", element.ForFrame(1).textFn(10))
+			assert.are.equal("second 103", element.ForFrame(2).textFn(100))
+		end)
+
+		it("keeps each row's stored link apart", function()
+			local counted = {}
+			API.RegisterRenderer("Other:Linked", {
+				Render = function(_, state)
+					return { amountText = state.link }
+				end,
+				ItemCount = function(_, state)
+					table.insert(counted, state.link)
+				end,
+			})
+			local element = Rows:BuildElement(lootEvent({ type = "Other:Linked", link = "[new]" }))
+			local first, other = element.ForFrame(1), element.ForFrame(2)
+
+			first.textFn(2, "[first]")
+			other.textFn(2, "[other]")
+			first.itemCountFn()
+			other.itemCountFn()
+
+			assert.are.equal("[first]", first.amountTextFn(2))
+			assert.are.same({ "[first]", "[other]" }, counted)
+		end)
+
+		it("plays one sound per event: that of the first accepting row that has one", function()
+			second.sound = "second.ogg"
+			local element = Rows:BuildElement(lootEvent())
+
+			element.onAccepted({ element.ForFrame(1), element.ForFrame(2) })
+			assert.are.same({ "second.ogg" }, played)
+
+			mainFrame.sound = "main.ogg"
+			element = Rows:BuildElement(lootEvent())
+			element.onAccepted({ element.ForFrame(1), element.ForFrame(2) })
+			assert.are.same({ "second.ogg", "main.ogg" }, played)
+		end)
+
+		it("takes no sound from a frame that did not accept the row", function()
+			mainFrame.sound = "main.ogg"
+			local element = Rows:BuildElement(lootEvent())
+
+			element.onAccepted({ element.ForFrame(2) })
+
+			assert.are.same({}, played)
+		end)
+	end)
+
+	it("plays nothing for an empty sound", function()
 		register(function()
-			return { sound = "ding.ogg" }
+			return { sound = "" }
 		end)
 		local element = Rows:BuildElement(lootEvent())
 
+		element.onAccepted({ element.ForFrame(1) })
+
 		assert.are.same({}, played)
-		element.onAccepted()
-		assert.are.same({ "ding.ogg" }, played)
 	end)
 
 	local broken = {
@@ -369,11 +472,11 @@ describe("PublicEventRows", function()
 		end,
 		["returns nothing"] = function() end,
 	}
-	for name, build in pairs(broken) do
+	for name, broke in pairs(broken) do
 		it("falls back to the default renderer when one " .. name, function()
-			register(build)
+			register(broke)
 
-			local element = Rows:BuildElement(lootEvent({ name = "Thing" }))
+			local element = build(lootEvent({ name = "Thing" }))
 
 			assert.are.equal("Thing", element.textFn())
 			assert.are.equal("x3", element.amountTextFn(0))
@@ -390,7 +493,7 @@ describe("PublicEventRows", function()
 			end,
 		})
 
-		assert.is_nil(Rows:BuildElement(lootEvent()).itemCountFn())
+		assert.is_nil(build(lootEvent()).itemCountFn())
 		assert.are.equal(1, #errors)
 	end)
 end)

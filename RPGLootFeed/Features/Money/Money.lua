@@ -71,15 +71,18 @@ function Money:OnDisable()
 	self.soundService:ReleaseMoneyLootMute()
 end
 
---- Should the game's coin sound make way for the override? Only if a frame shows Money:
---- a module enabled just for public subscribers has nothing to play in its place.
+--- Should the game's coin sound make way for an override? Only if a frame that shows Money
+--- has one on: any of them may be the frame that plays it. A module enabled just for public
+--- subscribers has nothing to play in its place.
 ---@return boolean
 local function overrideEnabled()
-	if not Money._settings:IsShownByAnyFrame() then
-		return false
+	for _, frameId in ipairs(Money._settings:FrameIds()) do
+		local config = Money._settings:Frame(frameId)
+		if config and config.enabled and config.overrideMoneyLootSound then
+			return true
+		end
 	end
-	local moneyConfig = Money._settings:Active() or {}
-	return moneyConfig.overrideMoneyLootSound and true or false
+	return false
 end
 
 --- A loot window is opening: silence the game's coin sound so the override can replace it.

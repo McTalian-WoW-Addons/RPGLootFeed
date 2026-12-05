@@ -16,6 +16,7 @@ function G_RLF.QuestObjectives:GetSampleRows(frame, features)
 	end
 	local payload = self:BuildPayload(G_RLF.L["Sample Quest Objective"])
 	payload.key = "sample_quest_objective"
+	payload.targetFrame = frame
 	payload.isSampleRow = true
 	payload.sampleTooltipText = G_RLF.L["Quest Objectives"]
 	G_RLF.LootElementBase:fromPayload(payload):Show()

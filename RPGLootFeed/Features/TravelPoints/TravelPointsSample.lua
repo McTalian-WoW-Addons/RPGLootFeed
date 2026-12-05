@@ -34,6 +34,7 @@ function G_RLF.TravelPoints:GetSampleRows(frame, features)
 				local color = G_RLF:RGBAToHexFormat(r, g, b, a)
 				return "    " .. color .. "1250/2000|r"
 			end,
+			targetFrame = frame,
 			isSampleRow = true,
 			sampleTooltipText = G_RLF.L["Travel Points"],
 			moduleRef = self,

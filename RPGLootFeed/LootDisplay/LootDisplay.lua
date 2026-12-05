@@ -477,21 +477,54 @@ local function processFromQueue(frame)
 	end
 end
 
+--- The IDs of the live frames, ascending.
+---@return integer[]
+local function sortedFrameIds()
+	local ids = {}
+	for id in pairs(lootFrames) do
+		ids[#ids + 1] = id
+	end
+	table.sort(ids)
+	return ids
+end
+
+--- Give a frame its row for an element it accepts. An element that renders per
+--- frame is rendered here, after the frame's filters, with the frame's settings.
+---@param element RLF_BaseLootElement
+---@param frameId integer
+---@return RLF_BaseLootElement? rowElement What the frame took, nil if it took nothing
+local function showOnFrame(element, frameId)
+	local rowElement = element
+	if element.ForFrame then
+		-- Isolated: one frame's rendering error must not cost the others their row.
+		rowElement = securecallfunction(element.ForFrame, frameId)
+	end
+	if rowElement and processRow(rowElement, frameId) then
+		return rowElement
+	end
+end
+
 function LootDisplay:OnLootReady(_, element)
-	local accepted = false
-	for id, frame in pairs(lootFrames) do
-		if frame and frame:IsFeatureEnabled(element) and frame:PassesPerFrameFilters(element) then
+	local accepted = {}
+	for _, id in ipairs(sortedFrameIds()) do
+		local frame = lootFrames[id]
+		if
+			frame
+			and (element.targetFrame == nil or element.targetFrame == id)
+			and frame:IsFeatureEnabled(element)
+			and frame:PassesPerFrameFilters(element)
+		then
 			frame._testAcceptCount = (frame._testAcceptCount or 0) + 1
 			-- New loot resets any in-progress scroll sequence to avoid accidental
 			-- history activation while new items are arriving.
 			if frame.wheelState then
 				G_RLF.HistoryService:ResetWheelState(frame.wheelState)
 			end
-			accepted = processRow(element, id) or accepted
+			accepted[#accepted + 1] = showOnFrame(element, id)
 		end
 	end
-	if accepted and element.onAccepted then
-		element.onAccepted()
+	if #accepted > 0 and element.onAccepted then
+		element.onAccepted(accepted)
 	end
 end
 

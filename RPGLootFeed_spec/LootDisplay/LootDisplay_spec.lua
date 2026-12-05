@@ -239,6 +239,157 @@ describe("LootDisplay module", function()
 		assert.spy(row2.UpdateQuantity).was.called(1)
 	end)
 
+	describe("per-frame elements", function()
+		local rows, originalSecureCall
+
+		before_each(function()
+			originalSecureCall = _G.securecallfunction
+			_G.securecallfunction = function(fn, ...)
+				local ok, result = pcall(fn, ...)
+				if ok then
+					return result
+				end
+			end
+			rows = {}
+			local frames = {}
+			for id = 1, 3 do
+				frames[id], rows[id] = makeFrameWithRow()
+			end
+			local created = 0
+			_G.CreateFrame = function()
+				created = created + 1
+				return frames[created]
+			end
+			ns.db.global.frames = {
+				[1] = { features = { money = { enabled = true } } },
+				[2] = { features = { money = { enabled = true, onlyIncome = true } } },
+				[3] = { features = { money = { enabled = true } } },
+			}
+			for id = 1, 3 do
+				LootDisplayModule:InitFrame(id)
+			end
+		end)
+
+		after_each(function()
+			_G.securecallfunction = originalSecureCall
+		end)
+
+		--- A money element that renders per frame, recording what it was asked for.
+		local function perFrameElement(quantity, seen)
+			return {
+				type = ns.FeatureModule.Money,
+				key = "money",
+				quantity = quantity,
+				IsEnabled = function()
+					return true
+				end,
+				ForFrame = function(frameId)
+					table.insert(seen.rendered, frameId)
+					return {
+						key = "money",
+						frameId = frameId,
+						IsEnabled = function()
+							return true
+						end,
+					}
+				end,
+				onAccepted = function(rowElements)
+					for _, rowElement in ipairs(rowElements) do
+						table.insert(seen.accepted, rowElement.frameId)
+					end
+					seen.calls = seen.calls + 1
+				end,
+			}
+		end
+
+		local function newSeen()
+			return { rendered = {}, accepted = {}, calls = 0 }
+		end
+
+		it("renders for each accepting frame only, and reports them once, in frame order", function()
+			local seen = newSeen()
+
+			LootDisplayModule:OnLootReady(nil, perFrameElement(-1, seen))
+
+			assert.same({ 1, 3 }, seen.rendered)
+			assert.same({ 1, 3 }, seen.accepted)
+			assert.equal(1, seen.calls)
+		end)
+
+		it("gives each frame's row its own element", function()
+			LootDisplayModule:OnLootReady(nil, perFrameElement(5, newSeen()))
+
+			for id = 1, 3 do
+				assert.equal(id, rows[id].UpdateQuantity.calls[1].vals[2].frameId)
+			end
+		end)
+
+		it("gives the other frames their rows when one frame's rendering errors", function()
+			local seen = newSeen()
+			local element = perFrameElement(5, seen)
+			local render = element.ForFrame
+			element.ForFrame = function(frameId)
+				assert(frameId ~= 1, "boom")
+				return render(frameId)
+			end
+
+			LootDisplayModule:OnLootReady(nil, element)
+
+			assert.same({ 2, 3 }, seen.accepted)
+			assert.spy(rows[1].UpdateQuantity).was.called(0)
+		end)
+
+		it("reports nothing when no frame accepts", function()
+			local seen = newSeen()
+			for id = 1, 3 do
+				ns.db.global.frames[id].features.money.enabled = false
+			end
+
+			LootDisplayModule:OnLootReady(nil, perFrameElement(5, seen))
+
+			assert.same({}, seen.rendered)
+			assert.equal(0, seen.calls)
+		end)
+
+		it("gives each frame one preview row, its own (#725)", function()
+			assert(loadfile("RPGLootFeed/LootDisplay/SampleRows.lua"))("TestAddon", ns)
+			ns._featureSampleRows = {
+				money = function(frameId)
+					-- A sample factory shows its row on the shared message bus.
+					LootDisplayModule:OnLootReady(nil, {
+						type = ns.FeatureModule.Money,
+						key = "sample",
+						targetFrame = frameId,
+						IsEnabled = function()
+							return true
+						end,
+					})
+				end,
+			}
+
+			LootDisplayModule:ShowSampleRows()
+
+			for id = 1, 3 do
+				assert.spy(rows[id].UpdateQuantity).was.called(1)
+			end
+		end)
+
+		it("shows an element meant for one frame on that frame alone", function()
+			LootDisplayModule:OnLootReady(nil, {
+				type = ns.FeatureModule.Money,
+				key = "sample",
+				targetFrame = 2,
+				IsEnabled = function()
+					return true
+				end,
+			})
+
+			assert.spy(rows[1].UpdateQuantity).was.called(0)
+			assert.spy(rows[2].UpdateQuantity).was.called(1)
+			assert.spy(rows[3].UpdateQuantity).was.called(0)
+		end)
+	end)
+
 	it("ignores unknown loot element types in OnLootReady", function()
 		local frame1, row1 = makeFrameWithRow()
 

@@ -20,6 +20,7 @@ function G_RLF.Summaries:GetSampleRows(frame, features)
 	if junk.enabled then
 		local payload = self:BuildJunkPayload(14, 23510)
 		payload.key = "sample_summary_junk"
+		payload.targetFrame = frame
 		payload.isSampleRow = true
 		payload.sampleTooltipText = G_RLF.L["Junk Summary"]
 		G_RLF.LootElementBase:fromPayload(payload):Show()
@@ -27,6 +28,7 @@ function G_RLF.Summaries:GetSampleRows(frame, features)
 	if bags.enabled then
 		local payload = self:BuildBagSpacePayload(self.BagLevel.URGENT, 12, 120)
 		payload.key = "sample_summary_bag_space"
+		payload.targetFrame = frame
 		payload.isSampleRow = true
 		payload.sampleTooltipText = G_RLF.L["Bag Space"]
 		G_RLF.LootElementBase:fromPayload(payload):Show()

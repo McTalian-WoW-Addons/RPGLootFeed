@@ -122,12 +122,129 @@ describe("Money on the public stream", function()
 		assert.same({}, played)
 	end)
 
-	it("plays the override once a frame accepts the row", function()
+	--- Money on two frames: coins with no sound on the first, plain text accountant mode with
+	--- the sound override on the second.
+	local function twoFrames()
+		ns.db.global.frames = {
+			[1] = { features = { money = { enabled = true, enableIcon = true } } },
+			[2] = {
+				features = {
+					money = {
+						enabled = true,
+						plainTextMoney = true,
+						accountantMode = true,
+						overrideMoneyLootSound = true,
+						moneyLootSound = "second.ogg",
+					},
+				},
+			},
+		}
+	end
+
+	it("renders one published change with each frame's own settings", function()
+		twoFrames()
+
 		gain(12345)
+		local first, second = sent[1].ForFrame(1), sent[1].ForFrame(2)
 
-		sent[1].onAccepted()
+		assert.equal("", first.textFn())
+		assert.same({ 1, 23, 45 }, { first.coinDataFn(0) })
+		assert.is_not_nil(first.icon)
+		assert.equal("1g 23s 45c", second.textFn())
+		assert.is_nil(second.coinDataFn(0))
+		assert.is_nil(second.icon)
+		-- Spending afterwards, merged into the rows holding 12345.
+		Money.startingMoney = 20000
+		Money.moneyApi.GetMoney = function()
+			return 0
+		end
+		Money:PLAYER_MONEY("PLAYER_MONEY")
+		assert.equal("-", sent[2].ForFrame(1).textFn(12345))
+		assert.equal("(76s 55c", sent[2].ForFrame(2).textFn(12345))
+		assert.equal(")", sent[2].ForFrame(2).amountTextFn(12345))
+	end)
 
-		assert.same({ "coin.ogg" }, played)
+	it("keeps spending off an only-income frame alone", function()
+		twoFrames()
+		ns.db.global.frames[1].features.money.onlyIncome = true
+		Money.startingMoney = 100
+		Money.moneyApi.GetMoney = function()
+			return 0
+		end
+
+		Money:PLAYER_MONEY("PLAYER_MONEY")
+
+		local function frame(id)
+			return setmetatable({ frameType = id }, { __index = _G.LootDisplayFrameMixin })
+		end
+		assert.is_false(frame(1):PassesPerFrameFilters(sent[1]))
+		assert.is_true(frame(2):PassesPerFrameFilters(sent[1]))
+	end)
+
+	it("plays the override of an accepting frame, once", function()
+		twoFrames()
+
+		gain(12345)
+		assert.same({}, played)
+		sent[1].onAccepted({ sent[1].ForFrame(1), sent[1].ForFrame(2) })
+
+		assert.same({ "second.ogg" }, played)
+	end)
+
+	describe("options preview", function()
+		before_each(function()
+			ns.L = { Money = "Money" }
+			load("Features/Money/MoneySample.lua")
+		end)
+
+		local function preview(frameId)
+			Money:GetSampleRows(frameId, ns.db.global.frames[frameId].features)
+			return sent[#sent]
+		end
+
+		it("builds a row for its own frame, rendered with that frame's settings", function()
+			twoFrames()
+
+			local first, second = preview(1), preview(2)
+
+			assert.equal(1, first.targetFrame)
+			assert.equal(2, second.targetFrame)
+			assert.is_true(first.isSampleRow)
+			assert.equal("Money", first.sampleTooltipText)
+			assert.equal("", first.textFn())
+			assert.same({ 1, 23, 45 }, { first.coinDataFn(0) })
+			assert.is_not_nil(first.icon)
+			assert.equal("1g 23s 45c", second.textFn())
+			assert.is_nil(second.coinDataFn(0))
+			assert.is_nil(second.icon)
+		end)
+
+		it("writes the wallet total as plain text, with no coins (#745)", function()
+			twoFrames()
+			ns.db.global.frames[2].features.money.showMoneyTotal = true
+
+			local row = preview(2)
+
+			assert.equal("123g 45s 67c", row.secondaryTextFn(row.quantity))
+			assert.is_nil(row.secondaryCoinDataFn(0))
+		end)
+
+		it("plays no sound", function()
+			twoFrames()
+
+			local row = preview(2)
+
+			assert.is_nil(row.onAccepted)
+			assert.is_nil(row.ForFrame)
+		end)
+
+		it("shows nothing on a frame without Money", function()
+			ns.db.global.frames[1].features.money.enabled = false
+
+			Money:GetSampleRows(1, ns.db.global.frames[1].features)
+
+			assert.same({}, sent)
+		end)
 	end)
 
 	it("gives spending no sound to play", function()
@@ -138,6 +255,10 @@ describe("Money on the public stream", function()
 
 		Money:PLAYER_MONEY("PLAYER_MONEY")
 
-		assert.is_nil(sent[1].onAccepted)
+		ns.db.global.frames[1].features.money.moneyLootSound = "coin.ogg"
+		ns.db.global.frames[1].features.money.overrideMoneyLootSound = true
+		sent[1].onAccepted({ sent[1].ForFrame(1) })
+
+		assert.same({}, played)
 	end)
 end)
