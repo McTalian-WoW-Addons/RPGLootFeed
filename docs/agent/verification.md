@@ -11,8 +11,9 @@ One runner suite named **Verify**, about a minute for `all`. Steps: the integrat
 test, the item probe, test rows with the edge audit and options render (all `core`), then highlight
 styles and corner indicators, junk coin, quest and quest-starter highlights (`highlights`), summaries
 and keep rows until dismissed (`rows`), secondary text on the same line (`text`), the icon skins
-(`icons`), the Party Loot minimum quality (`party`), Item public events (`items`), Money public events (`money`), money sound controls
-(`sound`).
+(`icons`), the Party Loot minimum quality (`party`), item loot from the chat line to the row (`items`:
+public events, merging, gear and price lines, quest color, upgrades, sounds, quality filtering, test
+mode), Money public events (`money`), money sound controls (`sound`).
 
 | Command (own chat line each) | Meaning                                                             |
 | ---------------------------- | ------------------------------------------------------------------- |
@@ -33,6 +34,16 @@ and keep rows until dismissed (`rows`), secondary text on the same line (`text`)
 - It cannot judge how a row looks or how a sound sounds. Check those by eye on one flavor.
 - To add a check, add a step with its tags to `buildSteps()` in `VerifyAll.lua`. Hard-coded strings in that file
   need a trailing `-- nocheck` for `check_translations`.
+
+## What each feature PR adds (`public-api` epic)
+
+- Add verify steps for the PR's own changes, tagged with their area and `recent`.
+- Drive the module's own entry point (an event handler, `OnItemReadyToShow`) where practical, so the
+  module-to-row path is covered.
+- Record calls to a service (sound, a message listener) with a stand-in set through the step's undo
+  helper, and leave no made-up data behind.
+- Where a client lacks an item, API or atlas, note SKIPPED instead of failing.
+- List as manual in the PR only what a script cannot check.
 
 ## The per-flavor flow
 
