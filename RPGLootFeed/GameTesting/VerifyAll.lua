@@ -213,7 +213,6 @@ local HIGHLIGHT_ROWS = {
 local function verifyHighlightRows(done)
 	runScenario("Highlights", 3, function(_, ctx)
 		ctx.keys = {}
-		local itemModule = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot)
 		withItem(25, function(info)
 			ctx.loaded = info ~= nil
 			if not info then
@@ -221,21 +220,18 @@ local function verifyHighlightRows(done)
 			end
 			local colors = features().itemLoot.itemHighlightColors
 			for index, spec in ipairs(HIGHLIGHT_ROWS) do
-				local payload = itemModule:BuildPayload(info, 1)
-				if payload then
-					payload.highlight = true
-					payload.highlightStyle = spec.style
-					payload.highlightColor = colors[spec.reason]
-					if spec.style == "indicator" then
-						payload.highlightIndicator = {
-							atlas = G_RLF.HighlightIndicatorAtlases[spec.reason],
-							corner = spec.corner,
-						}
-					end
-					payload.key = "VERIFY_HIGHLIGHT_" .. index
-					ctx.keys[index] = payload.key
-					G_RLF.LootElementBase:fromPayload(payload):Show(info.itemName, info.itemQuality)
+				ctx.keys[index] = "VERIFY_HIGHLIGHT_" .. index
+				local element = TestMode:ItemElement(info, 1, ctx.keys[index])
+				element.highlight = true
+				element.highlightStyle = spec.style
+				element.highlightColor = colors[spec.reason]
+				if spec.style == "indicator" then
+					element.highlightIndicator = {
+						atlas = G_RLF.HighlightIndicatorAtlases[spec.reason],
+						corner = spec.corner,
+					}
 				end
+				element:Show(info.itemName, info.itemQuality)
 			end
 		end)
 	end, function(ctx)
@@ -285,23 +281,19 @@ local function verifyJunkCoin(done)
 	runScenario("Junk coin", 2.5, function(undo, ctx)
 		undo.set(features().itemLoot, "junkIndicator", { enabled = true, corner = "TOPRIGHT" })
 		ctx.key = "VERIFY_JUNK_COIN"
-		local itemModule = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot)
 		withItem(36, function(info)
 			ctx.loaded = info ~= nil
 			if not info then
 				return
 			end
 			info.itemQuality = G_RLF.ItemQualEnum.Poor
-			local payload = itemModule:BuildPayload(info, 1)
-			ctx.hasIndicator = payload and payload.junkIndicator ~= nil
-			if payload then
-				payload.key = ctx.key
-				G_RLF.LootElementBase:fromPayload(payload):Show(info.itemName, info.itemQuality)
-			end
+			local element = TestMode:ItemElement(info, 1, ctx.key)
+			ctx.hasIndicator = element.junkIndicator ~= nil
+			element:Show(info.itemName, info.itemQuality)
 		end)
 	end, function(ctx)
 		isTrue(ctx.loaded, "Junk coin: the test item loaded")
-		isTrue(ctx.hasIndicator, "Junk coin: a poor quality item's payload asks for the coin")
+		isTrue(ctx.hasIndicator, "Junk coin: a poor quality item's row asks for the coin")
 		local row = mainFrame():GetRow(ctx.key)
 		isTrue(row, "Junk coin: the row is on screen")
 		if row then
@@ -330,13 +322,12 @@ local function verifyQuestHighlights(done)
 			if not info then
 				return
 			end
-			local itemModule = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot)
 			local undo = newUndo()
 			local highlights = features().itemLoot.itemHighlights
 			local colors = features().itemLoot.itemHighlightColors
 			local function highlightColor()
-				local payload = itemModule:BuildPayload(info, 1)
-				return payload and payload.highlight, payload and payload.highlightColor
+				local element = TestMode:ItemElement(info, 1)
+				return element.highlight, element.highlightColor
 			end
 			-- Only the other reasons that could win are switched off, so the item's own reason shows.
 			for _, reason in ipairs({ "mounts", "legendary", "betterThanEquipped" }) do
@@ -504,17 +495,12 @@ local function verifyInlineSecondaryText(done)
 		undo.set(styling(), "enabledSecondaryRowText", true)
 		undo.set(styling(), "secondaryRowTextInline", true)
 		ctx.key = "VERIFY_INLINE_SECONDARY"
-		local itemModule = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot)
 		withItem(36, function(info)
 			ctx.loaded = info ~= nil
 			if not info then
 				return
 			end
-			local payload = itemModule:BuildPayload(info, 1)
-			if payload then
-				payload.key = ctx.key
-				G_RLF.LootElementBase:fromPayload(payload):Show(info.itemName, info.itemQuality)
-			end
+			TestMode:ItemElement(info, 1, ctx.key):Show(info.itemName, info.itemQuality)
 		end)
 	end, function(ctx)
 		isTrue(ctx.loaded, "Same-line text: the test item loaded")
@@ -573,18 +559,13 @@ local function verifyIconSkin(skin, done)
 		undo.set(styling(), "iconSkin", skin)
 		undo.set(styling(), "enableIconQualityBorder", true)
 		ctx.key = "VERIFY_ICON_SKIN"
-		local itemModule = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot)
 		withItem(36, function(info)
 			ctx.loaded = info ~= nil
 			if not info then
 				return
 			end
 			info.itemQuality = G_RLF.ItemQualEnum.Rare
-			local payload = itemModule:BuildPayload(info, 1)
-			if payload then
-				payload.key = ctx.key
-				G_RLF.LootElementBase:fromPayload(payload):Show(info.itemName, info.itemQuality)
-			end
+			TestMode:ItemElement(info, 1, ctx.key):Show(info.itemName, info.itemQuality)
 		end)
 	end, function(ctx)
 		isTrue(ctx.loaded, label .. ": the test item loaded")
@@ -632,13 +613,10 @@ local function verifyIconSkinOff(done)
 	runScenario("Icon skin off", 2.5, function(undo, ctx)
 		undo.set(styling(), "iconSkin", G_RLF.IconSkin.NONE)
 		ctx.key = "VERIFY_ICON_SKIN_OFF"
-		local itemModule = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot)
 		withItem(36, function(info)
 			ctx.loaded = info ~= nil
-			local payload = info and itemModule:BuildPayload(info, 1)
-			if payload then
-				payload.key = ctx.key
-				G_RLF.LootElementBase:fromPayload(payload):Show(info.itemName, info.itemQuality)
+			if info then
+				TestMode:ItemElement(info, 1, ctx.key):Show(info.itemName, info.itemQuality)
 			end
 		end)
 	end, function(ctx)
@@ -738,6 +716,354 @@ local function verifyMoneyEvents(done)
 	end)
 end
 
+--- Item rows come from public events: the row keeps the event's own link, and each frame's
+--- quality filter applies to it.
+local function verifyItemEvents(done)
+	local items = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot) --[[@as RLF_ItemLoot]]
+	if not items:IsEnabled() or not features().itemLoot.enabled then
+		note("Item events: SKIPPED, Item Loot is not on the main frame")
+		done()
+		return
+	end
+	runScenario("Item events", 3, function(undo, ctx)
+		withItem(36, function(info)
+			ctx.loaded = info ~= nil
+			if not info then
+				return
+			end
+			local tier = features().itemLoot.itemQualitySettings[info.itemQuality]
+			undo.set(tier, "enabled", true)
+			local shown = items:BuildEvent(info, 2)
+			shown.key = "VERIFY_ITEM_EVENT"
+			ctx.link = shown.link
+			ctx.published = G_RLF.PublicStream:Publish(shown)
+			-- A quality the frame has turned off: still published, never a row.
+			info.itemQuality = G_RLF.ItemQualEnum.Legendary
+			undo.set(features().itemLoot.itemQualitySettings[info.itemQuality], "enabled", false)
+			local hidden = items:BuildEvent(info, 1)
+			hidden.key = "VERIFY_ITEM_FILTERED"
+			ctx.filteredPublished = G_RLF.PublicStream:Publish(hidden)
+		end)
+	end, function(ctx)
+		isTrue(ctx.loaded, "Item events: the test item loaded")
+		isTrue(ctx.published, "Item events: the event is published")
+		isTrue(ctx.filteredPublished, "Item events: an event a frame filters out is still published")
+		local row = mainFrame():GetRow("VERIFY_ITEM_EVENT")
+		isTrue(row, "Item events: the row is on screen")
+		if row then
+			check(row.amount, 2, "Item events: the row holds the event's quantity")
+			check(row.link, ctx.link, "Item events: the row keeps the event's link")
+		end
+		check(mainFrame():GetRow("VERIFY_ITEM_FILTERED"), nil, "Item events: the filtered quality has no row")
+	end, done)
+end
+
+-- ── Item loot, from the chat line to the row ─────────────────────────────────
+
+--- A sound path no setting would hold, so only these steps' requests are counted.
+local VERIFY_SOUND = "RLF_VERIFY_SOUND"
+--- Items every flavor has: a sellable trade good, a plain weapon, and a better shield.
+local CLOTH_ID, SWORD_ID, SHIELD_ID = 2589, 25, 1168
+
+--- Hand ItemLoot a loot chat line about the player.
+---@param items RLF_ItemLoot
+---@param link string
+---@param quantity number
+---@param fromLink? string The item an upgrade replaced
+local function lootChat(items, link, quantity, fromLink)
+	local api = items.itemLootApi
+	local message = "Verify loot: "
+		.. (fromLink and (fromLink .. " ") or "")
+		.. link
+		.. (quantity > 1 and ("x" .. quantity) or "")
+		.. "."
+	local name, guid = api.UnitName("player"), api.GetPlayerGuid()
+	items:CHAT_MSG_LOOT("CHAT_MSG_LOOT", message, "", "", "", name, "", 0, 0, "", 0, 0, guid)
+end
+
+--- Show or hide a quality: shown on the main frame, hidden on every frame.
+local function setQualityShown(undo, quality, shown)
+	for id, frame in pairs(G_RLF.db.global.frames) do
+		local itemLoot = frame.features and frame.features.itemLoot
+		if itemLoot and (not shown or id == MAIN) then
+			undo.set(itemLoot.itemQualitySettings[quality], "enabled", shown)
+		end
+	end
+end
+
+--- Settings the item steps rely on, and stand-ins that keep the made-up loot silent and out of
+--- the junk summary. What was asked of them is recorded in ctx.sounds and ctx.summaries.
+local function itemStage(undo, ctx)
+	G_RLF.LootDisplay:HideLoot()
+	ctx.sounds, ctx.summaries = {}, {}
+	undo.set(G_RLF.SoundService, "PlaySound", function(_, sound)
+		if sound == VERIFY_SOUND then
+			table.insert(ctx.sounds, sound)
+		end
+		return true
+	end)
+	local summaries = G_RLF.RLF:GetModule(G_RLF.FeatureModule.Summaries)
+	undo.set(summaries, "OnItemLooted", function(_, _, itemId, quality, key)
+		table.insert(ctx.summaries, { itemId = itemId, quality = quality, key = key })
+	end)
+	local itemLoot = features().itemLoot
+	undo.set(itemLoot, "enableIcon", true)
+	undo.set(itemLoot, "ignoreItemIds", {})
+	undo.set(itemLoot, "pricesForSellableItems", G_RLF.PricesEnum.Vendor)
+	undo.set(itemLoot, "plainTextPrices", false)
+	undo.set(itemLoot, "plainTextPricesColored", false)
+	undo.set(G_RLF.db.global.misc, "hideAllIcons", false)
+	undo.set(G_RLF.db.global.misc, "showBagBankCounts", false)
+	undo.set(styling(), "enabledSecondaryRowText", true)
+	undo.set(styling(), "enableTopLeftIconText", true)
+end
+
+--- Run a scenario on real items. Skipped, not failed, where the client does not load them.
+---@param name string
+---@param itemIds number[]
+---@param setup fun(undo: table, ctx: table, items: RLF_ItemLoot, ...: RLF_ItemInfo)
+---@param verify fun(ctx: table, ...: RLF_ItemInfo)
+---@param done fun()
+local function itemScenario(name, itemIds, setup, verify, done)
+	local items = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot) --[[@as RLF_ItemLoot]]
+	if not items:IsEnabled() or not features().itemLoot.enabled then
+		note(name .. ": SKIPPED, Item Loot is not on the main frame")
+		done()
+		return
+	end
+	runScenario(name, 3.5, function(undo, ctx)
+		itemStage(undo, ctx)
+		-- Added last, so undone first: an item that loads too late must not start anything.
+		undo.add(function()
+			ctx.closed = true
+		end)
+		local infos = {}
+		local function load(index)
+			if index > #itemIds then
+				ctx.infos = infos
+				local ok, err = pcall(setup, undo, ctx, items, unpack(infos))
+				ctx.ready = ok
+				if not ok then
+					check(false, true, name .. ": setup failed: " .. tostring(err))
+				end
+				return
+			end
+			withItem(itemIds[index], function(info)
+				if info and not ctx.closed then
+					infos[index] = info
+					load(index + 1)
+				end
+			end)
+		end
+		load(1)
+	end, function(ctx)
+		if not ctx.infos then
+			note(name .. ": SKIPPED, the test items did not load on this client")
+		elseif ctx.ready then
+			verify(ctx, unpack(ctx.infos))
+		end
+	end, done)
+end
+
+--- Text without its color codes, whose hex digits would answer a search for a number.
+local function uncolored(text)
+	return ((text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+end
+
+local function shownText(fontString)
+	return fontString and fontString:IsShown() and fontString:GetText() or ""
+end
+
+local function coinsShown(row)
+	return row.SecondaryCoinDisplay ~= nil and row.SecondaryCoinDisplay:IsShown()
+end
+
+--- The same item looted twice: one row with the item's link, the summed quantity, the price of
+--- the whole stack as coins, and the item count.
+local function verifyItemMerge(done)
+	itemScenario("Item merge", { CLOTH_ID }, function(undo, ctx, items, info)
+		setQualityShown(undo, info.itemQuality, true)
+		undo.set(features().itemLoot, "itemCountTextEnabled", true)
+		undo.set(items.itemLootApi, "GetItemCount", function()
+			return 7
+		end)
+		lootChat(items, info.itemLink, 1)
+		C_Timer.After(1.2, function()
+			if not ctx.closed then
+				lootChat(items, info.itemLink, 2)
+			end
+		end)
+	end, function(_, info)
+		local row = mainFrame():GetRow(info.itemLink)
+		isTrue(row, "Item merge: the row is on screen")
+		if not row then
+			return
+		end
+		check(mainFrame():getNumberOfRows(), 1, "Item merge: both loots share one row")
+		check(row.link, info.itemLink, "Item merge: the row has the item's link")
+		check(row.amount, 3, "Item merge: the quantities add up")
+		check(shownText(row.AmountText), "x3", "Item merge: the amount suffix")
+		isTrue(uncolored(shownText(row.ItemCountText)):find("7", 1, true), "Item merge: the item count is shown")
+		if (info.sellPrice or 0) <= 0 then
+			note("Item merge: price SKIPPED, the item does not sell on this client")
+			return
+		end
+		isTrue(coinsShown(row), "Item merge: the second line shows price coins")
+		local coins = row._secondaryCoinData or {}
+		check(
+			(coins[1] or 0) * 10000 + (coins[2] or 0) * 100 + (coins[3] or 0),
+			info.sellPrice * 3,
+			"Item merge: the coins price the whole stack"
+		)
+	end, done)
+end
+
+--- Gear shows its item level on the icon and its type on the second line; with plain-text
+--- prices a sellable item shows its price as text instead of coins.
+local function verifyItemGearAndPlainPrices(done)
+	itemScenario("Item gear and plain prices", { SWORD_ID, CLOTH_ID }, function(undo, _, items, sword, cloth)
+		setQualityShown(undo, sword.itemQuality, true)
+		setQualityShown(undo, cloth.itemQuality, true)
+		undo.set(features().itemLoot, "plainTextPrices", true)
+		lootChat(items, sword.itemLink, 1)
+		lootChat(items, cloth.itemLink, 2)
+	end, function(_, sword, cloth)
+		local gear = mainFrame():GetRow(sword.itemLink)
+		isTrue(gear, "Item gear: the row is on screen")
+		if gear then
+			check(shownText(gear.Icon.topLeftText), tostring(sword.itemLevel), "Item gear: item level on the icon")
+			local text = gear.secondaryText or ""
+			isTrue(
+				text:find(sword.itemSubType, 1, true) or text:find(_G[sword.itemEquipLoc] or "?", 1, true),
+				"Item gear: the second line names the equipment type: " .. text
+			)
+			check(coinsShown(gear), false, "Item gear: no price coins")
+		end
+		local goods = mainFrame():GetRow(cloth.itemLink)
+		isTrue(goods, "Plain prices: the row is on screen")
+		if not goods then
+			return
+		end
+		if (cloth.sellPrice or 0) <= 0 then
+			note("Plain prices: SKIPPED, the item does not sell on this client")
+			return
+		end
+		local copper = (cloth.sellPrice * 2) % 100 .. G_RLF.WoWAPI.ItemLoot.GetCopperAmountSymbol()
+		local text = goods.secondaryText or ""
+		isTrue(text:find(copper, 1, true), "Plain prices: the stack's price as text: " .. text)
+		check(coinsShown(goods), false, "Plain prices: no price coins")
+	end, done)
+end
+
+--- With the quest color override on, only the displayed text is recolored: the row keeps the
+--- item's own link, which is what hovering and shift-clicking use.
+local function verifyItemQuestColor(done)
+	local color = { 0, 1, 0.5, 1 }
+	itemScenario("Item quest color", { questStarterItemId() }, function(undo, ctx, items, info)
+		ctx.isQuestItem = info:IsQuestItem()
+		if not ctx.isQuestItem then
+			return
+		end
+		setQualityShown(undo, info.itemQuality, true)
+		undo.set(features().itemLoot.textStyleOverrides, "quest", { enabled = true, color = color })
+		lootChat(items, info.itemLink, 1)
+	end, function(ctx, info)
+		if not ctx.isQuestItem then
+			note("Item quest color: SKIPPED, the test item is not a quest item on this client")
+			return
+		end
+		local row = mainFrame():GetRow(info.itemLink)
+		isTrue(row, "Item quest color: the row is on screen")
+		if not row then
+			return
+		end
+		local hex = G_RLF:RGBAToHexFormat(unpack(color))
+		isTrue((row.rawPrimaryText or ""):find(hex, 1, true), "Item quest color: the displayed text is recolored")
+		check(row.link, info.itemLink, "Item quest color: the row keeps the item's own link")
+	end, done)
+end
+
+--- An upgrade's second line goes from the replaced item's level to the new one's.
+local function verifyItemUpgrade(done)
+	itemScenario("Item upgrade", { SWORD_ID, SHIELD_ID }, function(undo, _, items, old, new)
+		setQualityShown(undo, new.itemQuality, true)
+		lootChat(items, new.itemLink, 1, old.itemLink)
+	end, function(_, old, new)
+		if old.itemLevel == new.itemLevel then
+			note("Item upgrade: SKIPPED, the two test items share an item level on this client")
+			return
+		end
+		local row = mainFrame():GetRow("UPGRADE_" .. new.itemLink)
+		isTrue(row, "Item upgrade: the row is on screen")
+		if not row then
+			return
+		end
+		-- Colors aside, the line reads "<old level> --> <new level>".
+		local text = uncolored(row.secondaryText)
+		isTrue(
+			text:find(old.itemLevel .. " --> " .. new.itemLevel, 1, true),
+			"Item upgrade: the second line shows the level change: " .. text
+		)
+	end, done)
+end
+
+--- Loot a made-up legendary with a legendary item sound set.
+local function lootSoundItem(undo, items, info)
+	info.itemQuality = G_RLF.ItemQualEnum.Legendary
+	undo.set(features().itemLoot.sounds, "legendary", { enabled = true, sound = VERIFY_SOUND })
+	items:OnItemReadyToShow(info, 1)
+end
+
+--- A shown item asks for its sound exactly once.
+local function verifyItemSoundShown(done)
+	itemScenario("Item sound, shown", { SWORD_ID }, function(undo, _, items, info)
+		setQualityShown(undo, G_RLF.ItemQualEnum.Legendary, true)
+		lootSoundItem(undo, items, info)
+	end, function(ctx, info)
+		isTrue(mainFrame():GetRow(info.itemLink), "Item sound: the row is on screen")
+		check(#ctx.sounds, 1, "Item sound: requested exactly once for a shown item")
+	end, done)
+end
+
+--- A quality every frame hides: no row and no sound, but Summaries still hears of the item.
+local function verifyItemFiltered(done)
+	itemScenario("Item filtered everywhere", { SWORD_ID }, function(undo, _, items, info)
+		-- Undone last: the module state follows the setting, so it is updated after the setting is back.
+		undo.add(function()
+			G_RLF.DbAccessor:UpdateFeatureModuleState("summaries")
+		end)
+		undo.set(features().summaries, "enabled", true)
+		G_RLF.DbAccessor:UpdateFeatureModuleState("summaries")
+		setQualityShown(undo, G_RLF.ItemQualEnum.Legendary, false)
+		lootSoundItem(undo, items, info)
+	end, function(ctx, info)
+		for id in pairs(G_RLF.db.global.frames) do
+			local frame = G_RLF.LootDisplay:GetFrame(id)
+			if frame then
+				check(frame:GetRow(info.itemLink), nil, "Item filtered: no row on frame " .. id)
+			end
+		end
+		check(#ctx.sounds, 0, "Item filtered: no sound")
+		local told = ctx.summaries[1] or {}
+		check(#ctx.summaries, 1, "Item filtered: Summaries is told once")
+		check(told.itemId, info.itemId, "Item filtered: Summaries gets the item")
+		check(told.key, info.itemLink, "Item filtered: Summaries gets the row key")
+	end, done)
+end
+
+--- Test mode's item rows ask for no sound, even for an item that has one.
+local function verifyItemTestModeSilent(done)
+	itemScenario("Item test mode", { SWORD_ID }, function(undo, _, _, info)
+		setQualityShown(undo, G_RLF.ItemQualEnum.Legendary, true)
+		info.itemQuality = G_RLF.ItemQualEnum.Legendary
+		undo.set(features().itemLoot.sounds, "legendary", { enabled = true, sound = VERIFY_SOUND })
+		TestMode:ItemElement(info, 1):Show(info.itemName, info.itemQuality)
+	end, function(ctx, info)
+		isTrue(mainFrame():GetRow(info.itemLink), "Item test mode: the row is on screen")
+		check(#ctx.sounds, 0, "Item test mode: no sound requested")
+	end, done)
+end
+
 -- ── Running it all ───────────────────────────────────────────────────────────
 
 --- Wait for the existing suites and probes, which do their own recording.
@@ -818,6 +1144,19 @@ local function buildSteps()
 		},
 		{ name = "Icon skin off", tags = { "icons", "recent" }, timeout = 25, run = verifyIconSkinOff }, -- nocheck
 		{ name = "Party Loot minimum quality", tags = { "party" }, run = verifyPartyLootFilter }, -- nocheck
+		{ name = "Item events", tags = { "items", "recent" }, timeout = 25, run = verifyItemEvents }, -- nocheck
+		{ name = "Item merge", tags = { "items", "recent" }, timeout = 25, run = verifyItemMerge }, -- nocheck
+		{
+			name = "Item gear and plain prices", -- nocheck
+			tags = { "items", "recent" },
+			timeout = 25,
+			run = verifyItemGearAndPlainPrices,
+		}, -- nocheck
+		{ name = "Item quest color", tags = { "items", "recent" }, timeout = 25, run = verifyItemQuestColor }, -- nocheck
+		{ name = "Item upgrade", tags = { "items", "recent" }, timeout = 25, run = verifyItemUpgrade }, -- nocheck
+		{ name = "Item sound, shown", tags = { "items", "recent" }, timeout = 25, run = verifyItemSoundShown }, -- nocheck
+		{ name = "Item filtered everywhere", tags = { "items", "recent" }, timeout = 25, run = verifyItemFiltered }, -- nocheck
+		{ name = "Item test mode sound", tags = { "items", "recent" }, timeout = 25, run = verifyItemTestModeSilent }, -- nocheck
 		{ name = "Money events", tags = { "money", "recent" }, timeout = 25, run = verifyMoneyEvents }, -- nocheck
 		{ name = "Money sound controls", tags = { "sound" }, run = verifySoundControls }, -- nocheck
 	}

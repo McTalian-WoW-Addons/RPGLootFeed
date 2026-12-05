@@ -4,6 +4,7 @@
 ..\FrameXML\UI.xsd">
     <Script file="ItemLootSettings.lua"/>
     <Script file="ItemLoot.lua"/>
+    <Script file="ItemLootRenderer.lua"/>
     <Script file="ItemLootConfig.lua"/>
     <Script file="ItemLootSample.lua"/>
     <Script file="AuctionIntegrations.lua"/>

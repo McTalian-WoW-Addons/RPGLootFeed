@@ -520,10 +520,10 @@ it so far, and it is **not a global**: #713 publishes `G_RLF.PublicAPI` as
 
 ### Publishing modules
 
-A module that publishes builds a pure-data event (`Money:BuildEvent`), sends it
-through its `publicStream` seam, and registers a renderer from its own folder
-(`MoneyRenderer.lua`). Its registration sets `publishesEvents = true` until every
-public type does (#707).
+A module that publishes (ItemLoot, Money) builds a pure-data event
+(`Money:BuildEvent`), sends it through its `publicStream` seam, and registers a
+renderer from its own folder (`MoneyRenderer.lua`). Its registration sets
+`publishesEvents = true` until every public type does (#707).
 
 - It runs when a frame shows the feature **or** a public subscriber wants its type
   (`Handle:IsNeeded`). Use `Handle:IsShownByAnyFrame` for side effects that only
@@ -532,6 +532,10 @@ public type does (#707).
   `LootDisplayFrame:PassesPerFrameFilters`, Money's "only income" among them.
 - Made-up rows (Test Mode, in-game checks) use `PublicEventRows:BuildElement` so
   they never reach subscribers. Options preview rows are still direct payloads.
+- ItemLoot still sends the internal `RLF_ITEM_LOOTED` message for Summaries until
+  #708, whether or not any frame shows the item.
+- `ItemLootRenderer.lua` reads the item back from the client by the event's link
+  for what the event does not carry (equipment type, upgrade text).
 
 ### Renderers
 

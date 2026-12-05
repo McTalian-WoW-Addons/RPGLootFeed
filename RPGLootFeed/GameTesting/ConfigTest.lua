@@ -73,16 +73,11 @@ end
 ---@return integer
 local function fireTestItem(idx)
 	idx = idx or 2
-	local module = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot) --[[@as RLF_ItemLoot]]
 	local info = TestMode.testItems[idx]
 	if not info or not info.itemName then
 		return 0
 	end
-	local payload = module:BuildPayload(info, 1)
-	if not payload then
-		return 0
-	end
-	G_RLF.LootElementBase:fromPayload(payload):Show()
+	TestMode:ItemElement(info, 1):Show()
 	return 1
 end
 
@@ -137,19 +132,15 @@ do
 				end
 			end
 			-- If no Epic item is cached, fire item[1] with an override quality
-			-- so the payload reaches the pipeline regardless.
+			-- so a row reaches the pipeline regardless.
 			local rows = 0
-			local module = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot) --[[@as RLF_ItemLoot]]
 			local info = TestMode.testItems[idx or 1]
 			if not info or not info.itemName then
 				runner:assertEqual(true, true, "Config: Quality Duration Override (skipped — item not cached)")
 				return 0
 			end
-			local payload = module:BuildPayload(info, 1)
-			if payload then
-				G_RLF.LootElementBase:fromPayload(payload):Show()
-				rows = 1
-			end
+			TestMode:ItemElement(info, 1):Show()
+			rows = 1
 			return rows
 		end,
 		teardown = function()
@@ -191,14 +182,9 @@ do
 				runner:assertEqual(true, true, "Config: Item Quality Filter (skipped — no Uncommon item cached)")
 				return 0
 			end
-			local module = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot) --[[@as RLF_ItemLoot]]
 			local info = TestMode.testItems[idx]
-			local payload = module:BuildPayload(info, 1)
-			-- payload should still be built (filtering is per-frame); the element
-			-- should be rejected at OnLootReady time by PassesPerFrameFilters.
-			if payload then
-				G_RLF.LootElementBase:fromPayload(payload):Show()
-			end
+			-- Filtering is per frame: the row is built, and the frame rejects it.
+			TestMode:ItemElement(info, 1):Show()
 			-- Returns 0 because we expect 0 rows to be accepted by the main frame.
 			return 0
 		end,
@@ -240,16 +226,13 @@ do
 				runner:assertEqual(true, true, "Config: Item Deny List (skipped — no test item available)")
 				return 0
 			end
-			local module = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot) --[[@as RLF_ItemLoot]]
 			local info = TestMode.testItems[1]
 			if not info or not info.itemName then
 				runner:assertEqual(true, true, "Config: Item Deny List (skipped — item not cached)")
 				return 0
 			end
-			local payload = module:BuildPayload(info, 1)
-			if payload then
-				G_RLF.LootElementBase:fromPayload(payload):Show()
-			end
+			-- Filtering is per frame: the row is built, and the frame rejects it.
+			TestMode:ItemElement(info, 1):Show()
 			-- Expects 0 rows because the item is on the deny list
 			return 0
 		end,
