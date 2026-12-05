@@ -20,4 +20,6 @@ jobs:
   release-checks:
     # trunk-ignore(pinact/unpinned-action)
     uses: McTalian-WoW-Addons/wow-build-tools/.github/workflows/release-checks.yml@v1
+    with:
+      release-validator: wbt
     secrets: inherit
