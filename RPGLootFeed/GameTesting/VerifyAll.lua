@@ -1077,12 +1077,29 @@ local function deepCopy(value)
 	return out
 end
 
+--- Saved on a temporary frame only, so no frame a player made can be mistaken for one.
+local TEMP_FRAME_MARKER = "rlfVerifyTemporary"
+
+--- Remove temporary frames that a reload or crash mid-step left in the saved settings.
+local function destroyLeftoverTempFrames()
+	local leftovers = {}
+	for id, frame in pairs(G_RLF.db.global.frames) do
+		if rawget(frame, TEMP_FRAME_MARKER) == true then
+			table.insert(leftovers, id)
+		end
+	end
+	for _, id in ipairs(leftovers) do
+		G_RLF.LootDisplay:DestroyFrame(id)
+	end
+end
+
 --- Money on the main frame and on a temporary second frame, and on no other, with settings
 --- that make the two look different. The second frame is destroyed again by the undo.
 ---@param undo table
 ---@return integer frameId The temporary frame
 local function moneyOnTwoFrames(undo)
 	G_RLF.LootDisplay:HideLoot()
+	destroyLeftoverTempFrames()
 	local frames = G_RLF.db.global.frames
 	for id, frame in pairs(frames) do
 		if id ~= MAIN and frame.features and frame.features.money then
@@ -1095,6 +1112,7 @@ local function moneyOnTwoFrames(undo)
 	end
 	local second = deepCopy(frames[MAIN])
 	second.name = "RLF Verify" -- nocheck
+	second[TEMP_FRAME_MARKER] = true
 	for _, feature in pairs(second.features) do
 		feature.enabled = false
 	end
