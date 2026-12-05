@@ -209,6 +209,21 @@ function TestMode:IntegrationTestReady()
 	self.integrationTestReady = true
 end
 
+--- A row for a made-up item. It goes straight to the feed, not the public stream, so
+--- subscribers never see made-up loot, and it plays no sound.
+---@param info RLF_ItemInfo
+---@param quantity number
+---@param key? string Replaces the item's own key, so a test row cannot merge with another
+---@return RLF_BaseLootElement
+function TestMode:ItemElement(info, quantity, key)
+	local module = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot) --[[@as RLF_ItemLoot]]
+	local event = module:BuildEvent(info, quantity)
+	event.key = key or event.key
+	local element = G_RLF.PublicEventRows:BuildElement(event)
+	element.onAccepted = nil
+	return element
+end
+
 function TestMode:OnLootDisplayReady()
 	isLootDisplayReady = true
 	signalIntegrationTestReady()
@@ -280,15 +295,8 @@ local function generateRandomLoot()
 		if rng > 0.2 and rng <= 0.7 then
 			local info = TestMode.testItems[math.random(#TestMode.testItems)]
 			local amountLooted = math.random(1, 5)
-			local module = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot) --[[@as RLF_ItemLoot]]
-			local payload = module:BuildPayload(info, amountLooted)
-			if payload then
-				G_RLF.LootElementBase:fromPayload(payload):Show(info.itemName, info.itemQuality)
-				if module.PlaySoundIfEnabled then
-					module:PlaySoundIfEnabled(payload)
-				end
-				G_RLF:LogDebug("Item looted: " .. info.itemName, addonName)
-			end
+			TestMode:ItemElement(info, amountLooted):Show(info.itemName, info.itemQuality)
+			G_RLF:LogDebug("Item looted: " .. info.itemName, addonName)
 
 			-- 10% chance of item loot to show up as a party member
 			if rng < 0.3 then

@@ -138,7 +138,6 @@ local function fireTestRow(index)
 		return fireTestRow(index + 1)
 	end
 	local itemApi = G_RLF.WoWAPI.ItemLoot
-	local itemModule = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot) --[[@as RLF_ItemLoot]]
 	local itemId = itemApi.GetItemIDForItemInfo(link)
 	Item:CreateFromItemID(itemId):ContinueOnItemLoad(function()
 		local info = G_RLF.ItemInfo:new(itemId, itemApi.GetItemInfo(link))
@@ -148,16 +147,11 @@ local function fireTestRow(index)
 			if row.quality then
 				info.itemQuality = row.quality
 			end
-			local payload = itemModule:BuildPayload(info, 1)
-			if payload then
-				rowsEmit(index .. ". " .. row.label)
-				-- The feed merges rows that share a key, and several test rows are the same
-				-- item; give each its own.
-				payload.key = tostring(payload.key) .. "#debugrow" .. index
-				G_RLF.LootElementBase:fromPayload(payload):Show(info.itemName, info.itemQuality)
-			else
-				rowsEmit(index .. ". no row built (Item Loot disabled or filtered): " .. row.label)
-			end
+			rowsEmit(index .. ". " .. row.label)
+			-- The feed merges rows that share a key, and several test rows are the same
+			-- item; give each its own.
+			local key = info.itemLink .. "#debugrow" .. index
+			TestMode:ItemElement(info, 1, key):Show(info.itemName, info.itemQuality)
 		end
 		C_Timer.After(0.4, function()
 			fireTestRow(index + 1)
@@ -193,7 +187,6 @@ function TestMode:FireStyleRows()
 	TestMode:BeginTestRun("Debug Styles", { notesOnly = true })
 	local emit = emitter("Debug Styles")
 	local itemApi = G_RLF.WoWAPI.ItemLoot
-	local itemModule = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot) --[[@as RLF_ItemLoot]]
 	local itemConfig = G_RLF.db.global.frames[G_RLF.Frames.MAIN].features.itemLoot
 	local itemId = 25
 	Item:CreateFromItemID(itemId):ContinueOnItemLoad(function()
@@ -203,29 +196,26 @@ function TestMode:FireStyleRows()
 			return
 		end
 		for index, spec in ipairs(STYLE_ROWS) do
-			local payload = itemModule:BuildPayload(info, 1)
-			if payload then
-				payload.highlight = true
-				payload.highlightStyle = spec.style
-				payload.highlightColor = itemConfig.itemHighlightColors[spec.reason]
-				if spec.style == "indicator" then
-					payload.highlightIndicator = {
-						atlas = G_RLF.HighlightIndicatorAtlases[spec.reason],
-						corner = spec.corner,
-					}
-				end
-				payload.key = tostring(payload.key) .. "#debugstyle" .. index
-				emit(
-					index
-						.. ". "
-						.. spec.style
-						.. " in the "
-						.. spec.reason
-						.. " color"
-						.. (spec.corner and (", " .. spec.corner) or "")
-				) -- nocheck
-				G_RLF.LootElementBase:fromPayload(payload):Show(info.itemName, info.itemQuality)
+			local element = TestMode:ItemElement(info, 1, info.itemLink .. "#debugstyle" .. index)
+			element.highlight = true
+			element.highlightStyle = spec.style
+			element.highlightColor = itemConfig.itemHighlightColors[spec.reason]
+			if spec.style == "indicator" then
+				element.highlightIndicator = {
+					atlas = G_RLF.HighlightIndicatorAtlases[spec.reason],
+					corner = spec.corner,
+				}
 			end
+			emit(
+				index
+					.. ". "
+					.. spec.style
+					.. " in the "
+					.. spec.reason
+					.. " color"
+					.. (spec.corner and (", " .. spec.corner) or "")
+			) -- nocheck
+			element:Show(info.itemName, info.itemQuality)
 		end
 		emit("Style rows done") -- nocheck
 	end)

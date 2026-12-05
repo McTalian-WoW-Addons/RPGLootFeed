@@ -144,32 +144,21 @@ local function runTravelPointsIntegrationTest()
 	return 1
 end
 
---- Exercises the ItemLoot BuildPayload → fromPayload → Show pipeline directly.
+--- Exercises ItemLoot's event → row pipeline: a new row, then a quantity update.
 local function runItemLootIntegrationTest()
-	local module = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot) --[[@as RLF_ItemLoot]]
-	local LootElementBase = G_RLF.LootElementBase
 	local info = TestMode.testItems[2]
 	local amountLooted = 1
-	local rowsShown = 0
-	local payload = module:BuildPayload(info, amountLooted)
-	if not payload then
-		note("Item not cached or filtered, skipping ItemLoot test")
-	elseif info.itemName == nil then
+	if info.itemName == nil then
 		note("Item not cached, skipping ItemLoot test")
-	else
-		payload.highlight = true
-		local e = LootElementBase:fromPayload(payload)
-		runner:runTestSafely(e.Show, "LootDisplay: Item", e, info.itemName, info.itemQuality)
-		rowsShown = rowsShown + 1
-		local payload2 = module:BuildPayload(info, amountLooted)
-		if payload2 then
-			payload2.highlight = true
-			local e2 = LootElementBase:fromPayload(payload2)
-			runner:runTestSafely(e2.Show, "LootDisplay: Item Quantity Update", e2, info.itemName, info.itemQuality)
-			rowsShown = rowsShown + 1
-		end
+		return 0
 	end
-	return rowsShown
+	local e = TestMode:ItemElement(info, amountLooted)
+	e.highlight = true
+	runner:runTestSafely(e.Show, "LootDisplay: Item", e, info.itemName, info.itemQuality)
+	local e2 = TestMode:ItemElement(info, amountLooted)
+	e2.highlight = true
+	runner:runTestSafely(e2.Show, "LootDisplay: Item Quantity Update", e2, info.itemName, info.itemQuality)
+	return 2
 end
 
 --- Checks the newer Item Loot features against a real item on this client. Fires no
@@ -184,7 +173,7 @@ local function runItemFeatureChecks()
 
 	-- Bag and bank counts: ask for 5 of an item the player does not hold, so everything
 	-- beyond the bags is "elsewhere" and must show up as a warband or folded bank figure.
-	local text = module:FormatBagBankCounts(info.itemLink, 5)
+	local text = G_RLF.ItemLootRenderer.FormatBagBankCounts(info.itemLink, 5)
 	runner:assertEqual(type(text), "string", "BagBank: FormatBagBankCounts returns text")
 	if type(text) == "string" then
 		runner:assertEqual(text:find("Icons/BagCount", 1, true) ~= nil, true, "BagBank: shows the bag icon")
@@ -207,23 +196,30 @@ local function runItemFeatureChecks()
 		end, "QuestStart: ItemInfo:StartsQuest on a real item")
 	end
 
-	-- A highlight color rides the payload onto the element the row reads.
-	local payload = module:BuildPayload(info, 1)
-	if payload then
-		payload.highlightColor = { 0.64, 0.21, 0.93 }
-		local e = G_RLF.LootElementBase:fromPayload(payload)
+	-- A highlight color and style travel from the settings, through the renderer, onto the
+	-- element the row reads.
+	local itemConfig = G_RLF.db.global.frames[G_RLF.Frames.MAIN].features.itemLoot
+	local highlights, colors, styles =
+		itemConfig.itemHighlights, itemConfig.itemHighlightColors, itemConfig.itemHighlightStyles
+	local saved = { highlights.mounts, colors.mounts, styles.mounts }
+	highlights.mounts, colors.mounts, styles.mounts = true, { 0.64, 0.21, 0.93 }, G_RLF.HighlightStyle.ROW_TINT
+	local ok, err = pcall(function()
+		local event = module:BuildEvent(info, 1)
+		event.item.isMount = true
+		local e = G_RLF.PublicEventRows:BuildElement(event)
 		runner:assertEqual(
 			e.highlightColor ~= nil and e.highlightColor[1] == 0.64 and e.highlightColor[3] == 0.93,
 			true,
-			"Highlight: color carried from payload to element"
+			"Highlight: color carried from settings to element"
 		)
-		payload.highlightStyle = G_RLF.HighlightStyle.ROW_TINT
 		runner:assertEqual(
-			G_RLF.LootElementBase:fromPayload(payload).highlightStyle,
+			e.highlightStyle,
 			G_RLF.HighlightStyle.ROW_TINT,
-			"Highlight: style carried from payload to element"
+			"Highlight: style carried from settings to element"
 		)
-	end
+	end)
+	highlights.mounts, colors.mounts, styles.mounts = saved[1], saved[2], saved[3]
+	runner:assertEqual(ok, true, "Highlight: building the element did not error: " .. tostring(err))
 end
 
 --- Exercises the PartyLoot BuildPayload → fromPayload → Show pipeline directly.

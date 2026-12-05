@@ -459,21 +459,20 @@ local function testElementConstructors()
 		end
 	end
 
-	-- ItemLoot — only if test data is already cached (migrated: BuildPayload → fromPayload)
+	-- ItemLoot — only if test data is already cached (public event → row element)
 	local itemModule = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot, true)
 	if itemModule and itemModule:IsEnabled() and #TestMode.testItems > 0 then
 		local info = TestMode.testItems[1]
-		local payload = itemModule:BuildPayload(info, 1)
-		runner:assertEqual(payload ~= nil, true, "BuildPayload: ItemLoot created")
-		if payload then
-			runner:assertEqual(payload.type, "ItemLoot", "BuildPayload: ItemLoot.type")
-			runner:assertEqual(payload.isLink, true, "BuildPayload: ItemLoot.isLink")
-			runner:assertEqual(payload.quantity, 1, "BuildPayload: ItemLoot.quantity")
-			runner:assertEqual(type(payload.textFn), "function", "BuildPayload: ItemLoot.textFn")
-			runner:assertEqual(type(payload.moduleRef), "table", "BuildPayload: ItemLoot.moduleRef")
-			local e = G_RLF.LootElementBase:fromPayload(payload)
-			runner:assertEqual(type(e.Show), "function", "BuildPayload: ItemLoot.Show")
-		end
+		local event = itemModule:BuildEvent(info, 1)
+		runner:assertEqual(event.type, "ItemLoot", "BuildEvent: ItemLoot.type")
+		runner:assertEqual(event.link, info.itemLink, "BuildEvent: ItemLoot.link")
+		runner:assertEqual(event.quantity, 1, "BuildEvent: ItemLoot.quantity")
+		runner:assertEqual(type(event.item), "table", "BuildEvent: ItemLoot.item")
+		runner:assertEqual(type(event.filter), "table", "BuildEvent: ItemLoot.filter")
+		local e = G_RLF.PublicEventRows:BuildElement(event)
+		runner:assertEqual(e.isLink, true, "BuildElement: ItemLoot.isLink")
+		runner:assertEqual(type(e.textFn), "function", "BuildElement: ItemLoot.textFn")
+		runner:assertEqual(type(e.Show), "function", "BuildElement: ItemLoot.Show")
 	end
 
 	-- Currency — only if test data is already cached (migrated: BuildPayload → fromPayload)
@@ -610,11 +609,10 @@ local function testClientDependentFeatures()
 	local hasWarbandAtlas = itemLootApi.HasAtlas("warbands-icon")
 	runner:assertEqual(type(hasWarbandAtlas), "boolean", "BagBank: HasAtlas returns a boolean")
 	note("Client has the warband atlas: " .. tostring(hasWarbandAtlas))
-	local itemLootModule = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot, true)
 	runner:assertEqual(
-		itemLootModule ~= nil and type(itemLootModule.FormatBagBankCounts) == "function",
+		G_RLF.ItemLootRenderer ~= nil and type(G_RLF.ItemLootRenderer.FormatBagBankCounts) == "function",
 		true,
-		"BagBank: ItemLoot:FormatBagBankCounts"
+		"BagBank: ItemLootRenderer.FormatBagBankCounts"
 	)
 
 	-- Highlight glow tinting: the row desaturates the glow texture and tints it.

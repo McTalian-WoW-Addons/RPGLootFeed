@@ -213,7 +213,6 @@ local HIGHLIGHT_ROWS = {
 local function verifyHighlightRows(done)
 	runScenario("Highlights", 3, function(_, ctx)
 		ctx.keys = {}
-		local itemModule = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot)
 		withItem(25, function(info)
 			ctx.loaded = info ~= nil
 			if not info then
@@ -221,21 +220,18 @@ local function verifyHighlightRows(done)
 			end
 			local colors = features().itemLoot.itemHighlightColors
 			for index, spec in ipairs(HIGHLIGHT_ROWS) do
-				local payload = itemModule:BuildPayload(info, 1)
-				if payload then
-					payload.highlight = true
-					payload.highlightStyle = spec.style
-					payload.highlightColor = colors[spec.reason]
-					if spec.style == "indicator" then
-						payload.highlightIndicator = {
-							atlas = G_RLF.HighlightIndicatorAtlases[spec.reason],
-							corner = spec.corner,
-						}
-					end
-					payload.key = "VERIFY_HIGHLIGHT_" .. index
-					ctx.keys[index] = payload.key
-					G_RLF.LootElementBase:fromPayload(payload):Show(info.itemName, info.itemQuality)
+				ctx.keys[index] = "VERIFY_HIGHLIGHT_" .. index
+				local element = TestMode:ItemElement(info, 1, ctx.keys[index])
+				element.highlight = true
+				element.highlightStyle = spec.style
+				element.highlightColor = colors[spec.reason]
+				if spec.style == "indicator" then
+					element.highlightIndicator = {
+						atlas = G_RLF.HighlightIndicatorAtlases[spec.reason],
+						corner = spec.corner,
+					}
 				end
+				element:Show(info.itemName, info.itemQuality)
 			end
 		end)
 	end, function(ctx)
@@ -285,23 +281,19 @@ local function verifyJunkCoin(done)
 	runScenario("Junk coin", 2.5, function(undo, ctx)
 		undo.set(features().itemLoot, "junkIndicator", { enabled = true, corner = "TOPRIGHT" })
 		ctx.key = "VERIFY_JUNK_COIN"
-		local itemModule = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot)
 		withItem(36, function(info)
 			ctx.loaded = info ~= nil
 			if not info then
 				return
 			end
 			info.itemQuality = G_RLF.ItemQualEnum.Poor
-			local payload = itemModule:BuildPayload(info, 1)
-			ctx.hasIndicator = payload and payload.junkIndicator ~= nil
-			if payload then
-				payload.key = ctx.key
-				G_RLF.LootElementBase:fromPayload(payload):Show(info.itemName, info.itemQuality)
-			end
+			local element = TestMode:ItemElement(info, 1, ctx.key)
+			ctx.hasIndicator = element.junkIndicator ~= nil
+			element:Show(info.itemName, info.itemQuality)
 		end)
 	end, function(ctx)
 		isTrue(ctx.loaded, "Junk coin: the test item loaded")
-		isTrue(ctx.hasIndicator, "Junk coin: a poor quality item's payload asks for the coin")
+		isTrue(ctx.hasIndicator, "Junk coin: a poor quality item's row asks for the coin")
 		local row = mainFrame():GetRow(ctx.key)
 		isTrue(row, "Junk coin: the row is on screen")
 		if row then
@@ -330,13 +322,12 @@ local function verifyQuestHighlights(done)
 			if not info then
 				return
 			end
-			local itemModule = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot)
 			local undo = newUndo()
 			local highlights = features().itemLoot.itemHighlights
 			local colors = features().itemLoot.itemHighlightColors
 			local function highlightColor()
-				local payload = itemModule:BuildPayload(info, 1)
-				return payload and payload.highlight, payload and payload.highlightColor
+				local element = TestMode:ItemElement(info, 1)
+				return element.highlight, element.highlightColor
 			end
 			-- Only the other reasons that could win are switched off, so the item's own reason shows.
 			for _, reason in ipairs({ "mounts", "legendary", "betterThanEquipped" }) do
@@ -504,17 +495,12 @@ local function verifyInlineSecondaryText(done)
 		undo.set(styling(), "enabledSecondaryRowText", true)
 		undo.set(styling(), "secondaryRowTextInline", true)
 		ctx.key = "VERIFY_INLINE_SECONDARY"
-		local itemModule = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot)
 		withItem(36, function(info)
 			ctx.loaded = info ~= nil
 			if not info then
 				return
 			end
-			local payload = itemModule:BuildPayload(info, 1)
-			if payload then
-				payload.key = ctx.key
-				G_RLF.LootElementBase:fromPayload(payload):Show(info.itemName, info.itemQuality)
-			end
+			TestMode:ItemElement(info, 1, ctx.key):Show(info.itemName, info.itemQuality)
 		end)
 	end, function(ctx)
 		isTrue(ctx.loaded, "Same-line text: the test item loaded")
@@ -573,18 +559,13 @@ local function verifyIconSkin(skin, done)
 		undo.set(styling(), "iconSkin", skin)
 		undo.set(styling(), "enableIconQualityBorder", true)
 		ctx.key = "VERIFY_ICON_SKIN"
-		local itemModule = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot)
 		withItem(36, function(info)
 			ctx.loaded = info ~= nil
 			if not info then
 				return
 			end
 			info.itemQuality = G_RLF.ItemQualEnum.Rare
-			local payload = itemModule:BuildPayload(info, 1)
-			if payload then
-				payload.key = ctx.key
-				G_RLF.LootElementBase:fromPayload(payload):Show(info.itemName, info.itemQuality)
-			end
+			TestMode:ItemElement(info, 1, ctx.key):Show(info.itemName, info.itemQuality)
 		end)
 	end, function(ctx)
 		isTrue(ctx.loaded, label .. ": the test item loaded")
@@ -632,13 +613,10 @@ local function verifyIconSkinOff(done)
 	runScenario("Icon skin off", 2.5, function(undo, ctx)
 		undo.set(styling(), "iconSkin", G_RLF.IconSkin.NONE)
 		ctx.key = "VERIFY_ICON_SKIN_OFF"
-		local itemModule = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot)
 		withItem(36, function(info)
 			ctx.loaded = info ~= nil
-			local payload = info and itemModule:BuildPayload(info, 1)
-			if payload then
-				payload.key = ctx.key
-				G_RLF.LootElementBase:fromPayload(payload):Show(info.itemName, info.itemQuality)
+			if info then
+				TestMode:ItemElement(info, 1, ctx.key):Show(info.itemName, info.itemQuality)
 			end
 		end)
 	end, function(ctx)
@@ -738,6 +716,48 @@ local function verifyMoneyEvents(done)
 	end)
 end
 
+--- Item rows come from public events: the row keeps the event's own link, and each frame's
+--- quality filter applies to it.
+local function verifyItemEvents(done)
+	local items = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot) --[[@as RLF_ItemLoot]]
+	if not items:IsEnabled() or not features().itemLoot.enabled then
+		note("Item events: SKIPPED, Item Loot is not on the main frame")
+		done()
+		return
+	end
+	runScenario("Item events", 3, function(undo, ctx)
+		withItem(36, function(info)
+			ctx.loaded = info ~= nil
+			if not info then
+				return
+			end
+			local tier = features().itemLoot.itemQualitySettings[info.itemQuality]
+			undo.set(tier, "enabled", true)
+			local shown = items:BuildEvent(info, 2)
+			shown.key = "VERIFY_ITEM_EVENT"
+			ctx.link = shown.link
+			ctx.published = G_RLF.PublicStream:Publish(shown)
+			-- A quality the frame has turned off: still published, never a row.
+			info.itemQuality = G_RLF.ItemQualEnum.Legendary
+			undo.set(features().itemLoot.itemQualitySettings[info.itemQuality], "enabled", false)
+			local hidden = items:BuildEvent(info, 1)
+			hidden.key = "VERIFY_ITEM_FILTERED"
+			ctx.filteredPublished = G_RLF.PublicStream:Publish(hidden)
+		end)
+	end, function(ctx)
+		isTrue(ctx.loaded, "Item events: the test item loaded")
+		isTrue(ctx.published, "Item events: the event is published")
+		isTrue(ctx.filteredPublished, "Item events: an event a frame filters out is still published")
+		local row = mainFrame():GetRow("VERIFY_ITEM_EVENT")
+		isTrue(row, "Item events: the row is on screen")
+		if row then
+			check(row.amount, 2, "Item events: the row holds the event's quantity")
+			check(row.link, ctx.link, "Item events: the row keeps the event's link")
+		end
+		check(mainFrame():GetRow("VERIFY_ITEM_FILTERED"), nil, "Item events: the filtered quality has no row")
+	end, done)
+end
+
 -- ── Running it all ───────────────────────────────────────────────────────────
 
 --- Wait for the existing suites and probes, which do their own recording.
@@ -818,6 +838,7 @@ local function buildSteps()
 		},
 		{ name = "Icon skin off", tags = { "icons", "recent" }, timeout = 25, run = verifyIconSkinOff }, -- nocheck
 		{ name = "Party Loot minimum quality", tags = { "party" }, run = verifyPartyLootFilter }, -- nocheck
+		{ name = "Item events", tags = { "items", "recent" }, timeout = 25, run = verifyItemEvents }, -- nocheck
 		{ name = "Money events", tags = { "money", "recent" }, timeout = 25, run = verifyMoneyEvents }, -- nocheck
 		{ name = "Money sound controls", tags = { "sound" }, run = verifySoundControls }, -- nocheck
 	}
