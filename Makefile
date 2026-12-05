@@ -40,7 +40,7 @@ help:
 
 # Variables
 ROCKSBIN := $(HOME)/.luarocks/bin
-WBT_REF ?= v1-beta
+WBT_REF ?= v2
 WBT_DIR := ../wow-build-tools
 
 # Addon folders are discovered, not listed: any top-level <Name>/ holding

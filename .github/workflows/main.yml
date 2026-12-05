@@ -15,13 +15,10 @@ jobs:
       pull-requests: write
       issues: write
     # trunk-ignore(pinact/unpinned-action)
-    uses: McTalian-WoW-Addons/wow-build-tools/.github/workflows/ci.yml@v1
+    uses: McTalian-WoW-Addons/wow-build-tools/.github/workflows/ci.yml@v2
     with:
       addon-name: RPGLootFeed
       rockspec-name: rpglootfeed-1-1.rockspec
       lua-version: 5.4.4
       i18n-enabled: true
-      # Releases with "wow-build-tools release publish" (wow-build-tools#316).
-      # To go back to semantic-release, drop this line.
-      release-engine: wbt
     secrets: inherit
