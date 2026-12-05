@@ -266,12 +266,12 @@ local function generateRandomLoot()
 		if rng <= 0.2 then
 			local copper = math.random(1, 100000000)
 			local module = G_RLF.RLF:GetModule(G_RLF.FeatureModule.Money) --[[@as RLF_Money]]
-			local payload = module:BuildPayload(copper)
-			if not payload then
-				G_RLF:LogError("Failed to create Money payload", addonName)
+			local event = module:BuildEvent(copper)
+			if not event then
+				G_RLF:LogError("Failed to create Money event", addonName)
 			else
-				G_RLF.LootElementBase:fromPayload(payload):Show()
-				module:PlaySoundIfEnabled()
+				-- Straight to a row: made-up loot must not reach public subscribers.
+				G_RLF.PublicEventRows:BuildElement(event):Show()
 				G_RLF:LogDebug("Copper gained: " .. copper, addonName)
 			end
 		end

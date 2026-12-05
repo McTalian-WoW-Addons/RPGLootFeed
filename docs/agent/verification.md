@@ -11,7 +11,8 @@ One runner suite named **Verify**, about a minute for `all`. Steps: the integrat
 test, the item probe, test rows with the edge audit and options render (all `core`), then highlight
 styles and corner indicators, junk coin, quest and quest-starter highlights (`highlights`), summaries
 and keep rows until dismissed (`rows`), secondary text on the same line (`text`), the icon skins
-(`icons`), the Party Loot minimum quality (`party`), money sound controls (`sound`).
+(`icons`), the Party Loot minimum quality (`party`), Money public events (`money`), money sound controls
+(`sound`).
 
 | Command (own chat line each) | Meaning                                                             |
 | ---------------------------- | ------------------------------------------------------------------- |

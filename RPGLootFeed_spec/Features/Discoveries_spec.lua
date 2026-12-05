@@ -19,6 +19,11 @@ describe("Discoveries module", function()
 			LogDebug = function() end,
 			LogInfo = function() end,
 			db = { global = { misc = { hideAllIcons = false } } },
+			FeatureRegistry = {
+				HasPublicSubscriber = function()
+					return false
+				end,
+			},
 			DbAccessor = {
 				AnyFeatureConfig = function()
 					return config

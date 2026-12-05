@@ -41,6 +41,7 @@ describe("PublicEventRows", function()
 				table.insert(sent, { message = message, element = element })
 			end,
 			FeatureRegistry = { features = {} },
+			FeatureKeyForType = {},
 			Frames = { MAIN = 1 },
 			ItemQualEnum = { Common = 1 },
 			db = { global = { misc = { showOneQuantity = false }, frames = { mainFrame } } },
@@ -275,6 +276,23 @@ describe("PublicEventRows", function()
 		assert.is_nil(element.onAccepted)
 		assert.is_nil(element.replacesTotal)
 		assert.is_nil(element.unitKey)
+	end)
+
+	it("drops a row whose registered module has been turned off", function()
+		local enabled = true
+		ns.FeatureKeyForType["Other:Thing"] = "thing"
+		ns.FeatureRegistry.features.thing = {
+			module = {
+				IsEnabled = function()
+					return enabled
+				end,
+			},
+		}
+		local element = Rows:BuildElement(lootEvent())
+
+		assert.is_true(element.IsEnabled())
+		enabled = false
+		assert.is_false(element.IsEnabled())
 	end)
 
 	it("maps the filter inputs", function()

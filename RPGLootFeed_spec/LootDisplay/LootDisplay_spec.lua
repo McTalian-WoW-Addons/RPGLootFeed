@@ -701,6 +701,22 @@ describe("LootDisplay module", function()
 			assert.spy(frame.LeaseRow).was.called_with(frame, "Player-1-A_item")
 		end)
 
+		it("filters spending per frame by each frame's only income", function()
+			local incomeOnly = addFrame(ns.Frames.MAIN, true)
+			local everything = addFrame(2, true)
+			ns.db.global.frames[ns.Frames.MAIN].features.money = { enabled = true, onlyIncome = true }
+			ns.db.global.frames[2].features.money = { enabled = true, onlyIncome = false }
+
+			LootDisplayModule:OnLootReady(nil, element({ type = ns.FeatureModule.Money, quantity = -50 }))
+
+			assert.spy(incomeOnly.LeaseRow).was_not.called()
+			assert.spy(everything.LeaseRow).was.called(1)
+
+			LootDisplayModule:OnLootReady(nil, element({ type = ns.FeatureModule.Money, quantity = 50 }))
+
+			assert.spy(incomeOnly.LeaseRow).was.called(1)
+		end)
+
 		it("shows a direct element that has no onAccepted", function()
 			local frame = addFrame(ns.Frames.MAIN, true)
 

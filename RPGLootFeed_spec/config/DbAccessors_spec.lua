@@ -189,10 +189,16 @@ describe("DbAccessors module", function()
 	end)
 
 	describe("UpdateFeatureModuleState", function()
-		local enabled, disabled
+		local enabled, disabled, subscribed
 
 		before_each(function()
-			ns.FeatureRegistry = { features = { profession = { module = { moduleName = "Professions" } } } }
+			subscribed = false
+			ns.FeatureRegistry = {
+				features = { profession = { module = { moduleName = "Professions" } } },
+				HasPublicSubscriber = function()
+					return subscribed
+				end,
+			}
 			enabled, disabled = {}, {}
 			ns.RLF = {
 				EnableModule = function(_, name)
@@ -214,6 +220,13 @@ describe("DbAccessors module", function()
 			ns.db.global.frames[1].features.profession.enabled = false
 			DbAccessor:UpdateFeatureModuleState("profession")
 			assert.same({ "Professions" }, disabled)
+		end)
+
+		it("keeps it enabled for a public subscriber alone", function()
+			ns.db.global.frames[1].features.profession.enabled = false
+			subscribed = true
+			DbAccessor:UpdateFeatureModuleState("profession")
+			assert.same({ "Professions" }, enabled)
 		end)
 
 		it("ignores a key nothing registered", function()

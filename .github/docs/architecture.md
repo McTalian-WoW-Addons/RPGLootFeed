@@ -66,6 +66,7 @@ RPGLootFeed/
 │       ├── PublicAPI.lua             # Public loot event registry and Core publish side
 │       ├── PublicRenderers.lua       # Renderer registry and the default renderer
 │       ├── PublicEventRows.lua       # Core's consumer: public event to row element
+│       ├── PublicEnablement.lua      # Enables publishing modules for public subscribers
 │       ├── RLF_Notifications.lua
 │       └── RLF_Communications.lua
 ├── LootDisplay/             # UI display layer
@@ -487,8 +488,8 @@ All direct WoW API calls (`C_*`, `_G["STRING_KEY"]`) are consolidated in `utils/
 ## Public Event API
 
 `Features/_Internals/PublicAPI.lua` holds the registry other addons will
-subscribe through. It is pre-release (`API_VERSION = 0`), no module publishes to
-it yet, and it is **not a global**: #713 publishes `G_RLF.PublicAPI` as
+subscribe through. It is pre-release (`API_VERSION = 0`), only Money publishes to
+it so far, and it is **not a global**: #713 publishes `G_RLF.PublicAPI` as
 `RPGLootFeedAPI` when version 1 ships.
 
 | Call                                                | Side           | Purpose                                                |
@@ -516,6 +517,21 @@ it yet, and it is **not a global**: #713 publishes `G_RLF.PublicAPI` as
   event that is invalid or secret in `type`, `key` or `quantity`.
 - A feature is public by being registered in `FeatureRegistry`. Opt out with
   `publicEvents = false`; gate it by flavor with a `Module:IsSupported()` method.
+
+### Publishing modules
+
+A module that publishes builds a pure-data event (`Money:BuildEvent`), sends it
+through its `publicStream` seam, and registers a renderer from its own folder
+(`MoneyRenderer.lua`). Its registration sets `publishesEvents = true` until every
+public type does (#707).
+
+- It runs when a frame shows the feature **or** a public subscriber wants its type
+  (`Handle:IsNeeded`). Use `Handle:IsShownByAnyFrame` for side effects that only
+  make sense with a row, such as muting a game sound.
+- It publishes what happened. Per-frame filters live in
+  `LootDisplayFrame:PassesPerFrameFilters`, Money's "only income" among them.
+- Made-up rows (Test Mode, in-game checks) use `PublicEventRows:BuildElement` so
+  they never reach subscribers. Options preview rows are still direct payloads.
 
 ### Renderers
 
@@ -565,7 +581,7 @@ The load order is defined in `RPGLootFeed.toc` and is critical:
 5. **Config base** (ConfigOptions)
 6. **Config modules** (General, Positioning, Sizing, Styling, Animations, Loot Feeds features, etc.)
 7. **BlizzOverrides**
-8. **Feature internals** (`_Internals/`: PublicAPI → TextTemplateEngine → LootElementBase → PublicRenderers → PublicEventRows → FeatureBase → LootDisplayProperties → ...)
+8. **Feature internals** (`_Internals/`: PublicAPI → TextTemplateEngine → LootElementBase → PublicRenderers → PublicEventRows → PublicEnablement → FeatureBase → LootDisplayProperties → ...)
 9. **Feature implementations** (ItemLoot, Currency, Money, TravelPoints, etc.)
 10. **LootDisplay** (Frame mixins, display manager, history)
 11. **TestMode** (Test Mode module)

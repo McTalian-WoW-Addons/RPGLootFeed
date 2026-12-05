@@ -355,11 +355,11 @@ do
 				return 0
 			end
 			local module = G_RLF.RLF:GetModule(G_RLF.FeatureModule.Money) --[[@as RLF_Money]]
-			local payload = module:BuildPayload(12345)
-			if not payload then
+			local event = module:BuildEvent(12345)
+			if not event then
 				return 0
 			end
-			G_RLF.LootElementBase:fromPayload(payload):Show()
+			G_RLF.PublicEventRows:BuildElement(event):Show()
 			return 1 -- expected to land on second frame, contributing 1 total accept
 		end,
 		teardown = function()

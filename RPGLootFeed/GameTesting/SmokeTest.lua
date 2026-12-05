@@ -205,7 +205,7 @@ end
 
 local function testFeatureEnabledState()
 	for moduleName, featureKey in pairs(featureDbKeyMap) do
-		local dbEnabled = G_RLF.DbAccessor:IsFeatureNeededByAnyFrame(featureKey)
+		local dbEnabled = G_RLF.ModuleSettings:Get(featureKey):IsNeeded()
 		local module = G_RLF.RLF:GetModule(moduleName, true)
 		if module then
 			local moduleEnabled = module:IsEnabled()
@@ -408,10 +408,13 @@ local function testElementConstructors()
 	-- Money
 	local moneyModule = G_RLF.RLF:GetModule(G_RLF.FeatureModule.Money, true)
 	if moneyModule and moneyModule:IsEnabled() then
-		local payload = moneyModule:BuildPayload(12345)
-		runner:assertEqual(payload ~= nil, true, "BuildPayload: Money created")
-		if payload then
-			local e = G_RLF.LootElementBase:fromPayload(payload)
+		local event = moneyModule:BuildEvent(12345)
+		runner:assertEqual(event ~= nil, true, "BuildEvent: Money created")
+		if event then
+			runner:assertEqual(event.source, "PLAYER_MONEY", "Event: Money.source")
+			runner:assertEqual(event.isPlayer, true, "Event: Money.isPlayer")
+			runner:assertEqual(type(event.money.total), "number", "Event: Money.money.total")
+			local e = G_RLF.PublicEventRows:BuildElement(event)
 			runner:assertEqual(e.type, "Money", "Element: Money.type")
 			runner:assertEqual(e.key, "MONEY_LOOT", "Element: Money.key")
 			runner:assertEqual(e.quantity, 12345, "Element: Money.quantity")
