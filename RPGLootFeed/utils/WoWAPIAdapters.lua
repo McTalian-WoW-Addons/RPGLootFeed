@@ -622,6 +622,9 @@ G_RLF.WoWAPI.LootRolls = {
 	GetActiveLootRollIDs = function()
 		return GetActiveLootRollIDs()
 	end,
+	After = function(seconds, fn)
+		return C_Timer.After(seconds, fn)
+	end,
 	RollOnLoot = function(rollID, rollType)
 		return RollOnLoot(rollID, rollType)
 	end,

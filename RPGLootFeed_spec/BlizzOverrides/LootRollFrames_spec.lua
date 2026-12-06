@@ -57,6 +57,9 @@ describe("LootRollFrames override", function()
 		_G.NUM_GROUP_LOOT_FRAMES = 1
 		_G.GroupLootFrame1 = rollFrame
 
+		ns.WoWAPI = ns.WoWAPI or {}
+		ns.WoWAPI.LootRolls = { After = function() end }
+
 		Override = assert(loadfile("RPGLootFeed/BlizzOverrides/LootRollFrames.lua"))("TestAddon", ns)
 	end)
 
@@ -75,7 +78,9 @@ describe("LootRollFrames override", function()
 
 			Override:OnInitialize()
 
-			assert.stub(Override.SecureHook).was.called_with(Override, "GroupLootContainer_OpenNewFrame", "Refresh")
+			assert
+				.stub(Override.SecureHook).was
+				.called_with(Override, "GroupLootContainer_OpenNewFrame", "OnBlizzardFrameOpened")
 		end)
 
 		it("post-hooks the Classic open function", function()
@@ -85,7 +90,62 @@ describe("LootRollFrames override", function()
 
 			Override:OnInitialize()
 
-			assert.stub(Override.SecureHook).was.called_with(Override, "GroupLootFrame_OpenNewFrame", "Refresh")
+			assert
+				.stub(Override.SecureHook).was
+				.called_with(Override, "GroupLootFrame_OpenNewFrame", "OnBlizzardFrameOpened")
+		end)
+	end)
+
+	describe("OnBlizzardFrameOpened", function()
+		local timers
+		before_each(function()
+			timers = {}
+			stub(ns.WoWAPI.LootRolls, "After", function(_, fn)
+				table.insert(timers, fn)
+			end)
+			ns.DbAccessor = ns.DbAccessor or {}
+			ns.DbAccessor.GlobalInteractionAllowed = function()
+				return true
+			end
+		end)
+
+		it("hides the frame before the feed row exists, so it never flashes", function()
+			Override:OnBlizzardFrameOpened()
+
+			assert.are.equal(0, rollFrame._alpha)
+			assert.is_false(button._mouse)
+		end)
+
+		it("gives Blizzard's frame back after the grace window when no row appeared", function()
+			Override:OnBlizzardFrameOpened()
+			for _, fn in ipairs(timers) do
+				fn()
+			end
+
+			assert.are.equal(1, rollFrame._alpha)
+			assert.is_true(button._mouse)
+		end)
+
+		it("keeps the frame hidden after the grace window when a row appeared", function()
+			rowsByRollID[7] = { { row = {
+				IsInteractionAllowed = function()
+					return true
+				end,
+			} } }
+			Override:OnBlizzardFrameOpened()
+			for _, fn in ipairs(timers) do
+				fn()
+			end
+
+			assert.are.equal(0, rollFrame._alpha)
+		end)
+
+		it("leaves the frame alone when the option is off", function()
+			ns.db.global.blizzOverrides.hideBlizzLootRollFrames = false
+
+			Override:OnBlizzardFrameOpened()
+
+			assert.are.equal(1, rollFrame._alpha)
 		end)
 	end)
 
