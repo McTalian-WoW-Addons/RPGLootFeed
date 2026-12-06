@@ -91,6 +91,14 @@ function TestMode:ToggleResultsWindow()
 	resultsWindow:Toggle()
 end
 
+--- A LibGameTest step runner that saves into the same store, so the results window shows it.
+--- Needs LibGameTest-1.0 MINOR 4, which the .pkgmeta pin provides.
+---@param opts? table suite, printLine, printHeader, defaultTags
+---@return LibGameTestVerify
+function TestMode:NewVerify(opts)
+	return LibGameTest:NewVerify(store, opts)
+end
+
 --- Start a fresh record for a suite; call at the top of a run. A suite that only records notes
 --- (no runner, no assertions) passes `{ notesOnly = true }` so it never reads as unfinished.
 ---@param suite string
