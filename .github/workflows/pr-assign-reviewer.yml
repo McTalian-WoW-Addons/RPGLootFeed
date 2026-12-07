@@ -1,11 +1,8 @@
 name: pr assign reviewer
 
-# Assigns a PR to the maintainer when it is marked ready for review. The
-# assignment is made by the Actions bot, so the maintainer gets a notification
-# even for PRs opened and marked ready under their own account.
-#
-# pull_request_target runs this file from the base branch and gives it a write
-# token. Keep it free of a checkout step: nothing from the PR head may run here.
+# Notifies the maintainer when a PR is marked ready for review.
+# pull_request_target runs this file from the base branch, so it also covers
+# fork PRs. The shared workflow checks out nothing.
 
 on:
   pull_request_target:
@@ -19,16 +16,9 @@ concurrency:
 
 jobs:
   assign:
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
     permissions:
       pull-requests: write
-    steps:
-      # Remove first: assigning someone already assigned sends no notification.
-      - name: Assign the maintainer
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ENDPOINT: repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/assignees
-        run: |
-          gh api --silent -X DELETE "$ENDPOINT" -f 'assignees[]=McTalian'
-          gh api --silent -X POST "$ENDPOINT" -f 'assignees[]=McTalian'
+    # trunk-ignore(pinact/unpinned-action)
+    uses: McTalian-WoW-Addons/wow-build-tools/.github/workflows/assign-reviewer.yml@v2
+    with:
+      assignee: McTalian
