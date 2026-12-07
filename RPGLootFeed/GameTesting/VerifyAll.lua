@@ -5,7 +5,6 @@ local addonName, ns = ...
 local G_RLF = ns
 
 --@alpha@
--- trunk-ignore-begin(no-invalid-prints/invalid-print)
 ---@type RLF_TestMode
 local TestMode = G_RLF.RLF:GetModule(G_RLF.SupportModule.TestMode) --[[@as RLF_TestMode]]
 
@@ -13,42 +12,36 @@ local TestMode = G_RLF.RLF:GetModule(G_RLF.SupportModule.TestMode) --[[@as RLF_T
 ---
 --- It runs the existing suites and probes in order, then new checks that drive this release's
 --- features with made-up input (a looted item, a full bag, a quest-starting item) and assert on what
---- the rows actually did: which textures are shown, in which corner, with what text. Everything is
---- saved to the "Verify" suite, and the run ends with a /reload so the file is written. Nothing here
---- can hear a sound or judge how a row looks; it checks that the row has the right parts, in the
---- right places, which is what differs from one client to another.
+--- the rows actually did: which textures are shown, in which corner, with what text. LibGameTest's
+--- NewVerify picks the steps, saves everything to the "Verify" suite and ends with a Reload button,
+--- since the file is only written on a reload. Nothing here can hear a sound or judge how a row
+--- looks; it checks that the row has the right parts, in the right places, which is what differs
+--- from one client to another.
+---
+--- Searching for the steps: there is no `name =` or `tags =` per step. They are registered at the
+--- bottom of this file as step(name, { tags }, run, opts), and existing(name, start, wait) for the
+--- `core` ones that wrap another suite.
+---
+--- `t` is a step's LibGameTest context. Its calls do nothing once the step has ended, so a late
+--- callback cannot add to a later step. `ctx` is a scenario's own state.
 
 local SUITE = "Verify"
 local MAIN = G_RLF.Frames.MAIN
 
-local runner = LibStub("LibGameTest-1.0"):NewRunner(
-	SUITE,
-	TestMode:RunnerOptions({
-		printHeader = function(msg)
-			G_RLF:Print(msg)
-		end,
-		printLine = print,
-		-- A failed check must not stop the run; the failures are in the saved results.
-		raiseError = function() end,
-	})
-)
-
-local function note(text)
-	TestMode:LogDiagnostic(SUITE, text)
-end
-
-local function check(actual, expected, name)
-	runner:assertEqual(actual, expected, name)
-end
+local verify = TestMode:NewVerify({
+	suite = SUITE,
+	printHeader = function(msg)
+		G_RLF:Print(msg)
+	end,
+	printLine = function(msg)
+		G_RLF:Print(msg)
+	end,
+})
 
 --- Atlas names are case-insensitive to the client, and GetAtlas returns the name as the client
 --- stores it, so compare them lowercased.
-local function checkAtlas(actual, expected, name)
-	runner:assertEqual(type(actual) == "string" and actual:lower() or actual, expected:lower(), name)
-end
-
-local function isTrue(value, name)
-	runner:assertEqual(value and true or false, true, name)
+local function checkAtlas(t, actual, expected, name)
+	t:check(type(actual) == "string" and actual:lower() or actual, expected:lower(), name)
 end
 
 local function mainFrame()
@@ -65,34 +58,18 @@ end
 
 -- ── Putting settings back ────────────────────────────────────────────────────
 
---- Changes to settings that are always undone, in reverse order, even when a check errors.
----@return table
-local function newUndo()
-	local actions = {}
-	local undo = {}
-
-	--- Set target[key], remembering how to restore it. A key the saved settings did not hold goes
-	--- back to nil, which lets the default show through again.
-	function undo.set(target, key, value)
-		local previous = rawget(target, key)
-		target[key] = value
-		table.insert(actions, function()
-			target[key] = previous
-		end)
-	end
-
-	function undo.add(fn)
-		table.insert(actions, fn)
-	end
-
-	function undo.run()
-		for i = #actions, 1, -1 do
-			pcall(actions[i])
-		end
-		actions = {}
-	end
-
-	return undo
+--- Run `fn` when the step's settings are put back, in turn with them: registered first, it runs
+--- after they are all restored. `t.undo` only sets keys, so this sets one on a table that stores
+--- nothing and calls `fn` when the old value (nil) comes back.
+local function onUndo(t, fn)
+	local hook = setmetatable({}, {
+		__newindex = function(_, _, value)
+			if value == nil then
+				fn()
+			end
+		end,
+	})
+	t.undo:set(hook, "restore", true)
 end
 
 -- ── Items and timing ─────────────────────────────────────────────────────────
@@ -114,54 +91,55 @@ local function questStarterItemId()
 	return alliance and 18423 or 18422
 end
 
---- Run one scenario: set things up, wait for the rows to settle, check, put everything back.
---- `verify` may return { delay, verify } for a second look after more time.
+--- Run one scenario: set things up, wait for the rows to settle, check, end the step (which puts
+--- every setting back). `verifyFn`, and each later look, may return { delay, verify } to look
+--- again after more time. With `after`, it runs instead of ending the step, also when `setup` or a
+--- look errors, so a step's next scenario does not depend on this one.
+---@param t LibGameTestContext
 ---@param name string
 ---@param delay number Seconds to wait before verifying
----@param setup fun(undo: table, ctx: table)
----@param verify fun(ctx: table): table?
----@param done fun()
-local function runScenario(name, delay, setup, verify, done)
-	local undo = newUndo()
+---@param setup fun(ctx: table)
+---@param verifyFn fun(ctx: table): table?
+---@param after? fun()
+local function runScenario(t, name, delay, setup, verifyFn, after)
 	local ctx = {}
-	local ok, err = pcall(setup, undo, ctx)
+	local function finish()
+		-- An item that loads after this must not start anything.
+		ctx.closed = true
+		if after then
+			G_RLF.LootDisplay:HideLoot()
+			after()
+		else
+			t:done()
+			G_RLF.LootDisplay:HideLoot()
+		end
+	end
+	local ok, err = pcall(setup, ctx)
 	if not ok then
-		check(false, true, name .. ": setup failed: " .. tostring(err))
-		undo.run()
-		done()
+		t:check(false, true, name .. ": setup failed: " .. tostring(err))
+		finish()
 		return
 	end
-	local function finish()
-		undo.run()
-		G_RLF.LootDisplay:HideLoot()
-		done()
-	end
-	C_Timer.After(delay, function()
-		local vok, result = pcall(verify, ctx)
-		if not vok then
-			check(false, true, name .. ": " .. tostring(result))
+	local function look(wait, fn, label)
+		C_Timer.After(wait, function()
+			local fok, result = pcall(fn, ctx)
+			if not fok then
+				t:check(false, true, label .. ": " .. tostring(result))
+			elseif type(result) == "table" then
+				look(result.delay, result.verify, name .. " (later)")
+				return
+			end
 			finish()
-			return
-		end
-		if type(result) == "table" then
-			C_Timer.After(result.delay, function()
-				local fok, ferr = pcall(result.verify, ctx)
-				if not fok then
-					check(false, true, name .. " (later): " .. tostring(ferr))
-				end
-				finish()
-			end)
-			return
-		end
-		finish()
-	end)
+		end)
+	end
+	look(delay, verifyFn, name)
 end
 
 -- ── The scenarios ────────────────────────────────────────────────────────────
 
 --- Every options page renders. Opening a page builds its widgets, so a broken option or a custom
 --- widget the client cannot create shows up here as an error.
-local function verifyOptionsRender(done)
+local function verifyOptionsRender(t)
 	local acd = G_RLF.acd
 	local pages = {}
 	local function collect(group, path)
@@ -177,7 +155,7 @@ local function verifyOptionsRender(done)
 		end
 	end
 	collect(G_RLF.options, {})
-	isTrue(#pages > 5, "Options: found " .. #pages .. " pages to open")
+	t:isTrue(#pages > 5, "Options: found " .. #pages .. " pages to open")
 
 	acd:Open(addonName)
 	local failures = 0
@@ -188,12 +166,14 @@ local function verifyOptionsRender(done)
 		local ok, err = pcall(acd.SelectGroup, acd, addonName, unpack(path))
 		if not ok then
 			failures = failures + 1
-			note("Options page " .. table.concat(path, " > ") .. " failed: " .. tostring(err))
+			t:note("Options page " .. table.concat(path, " > ") .. " failed: " .. tostring(err))
 		end
 	end
-	check(failures, 0, "Options: every page opens without an error")
+	t:check(failures, 0, "Options: every page opens without an error")
 	acd:Close(addonName)
-	C_Timer.After(0.5, done)
+	C_Timer.After(0.5, function()
+		t:done()
+	end)
 end
 
 local HIGHLIGHT_ROWS = {
@@ -210,8 +190,8 @@ local HIGHLIGHT_ROWS = {
 }
 
 --- Highlight styles and corner indicators: each row shows the part its style calls for.
-local function verifyHighlightRows(done)
-	runScenario("Highlights", 3, function(_, ctx)
+local function verifyHighlightRows(t)
+	runScenario(t, "Highlights", 3, function(ctx)
 		ctx.keys = {}
 		withItem(25, function(info)
 			ctx.loaded = info ~= nil
@@ -235,51 +215,55 @@ local function verifyHighlightRows(done)
 			end
 		end)
 	end, function(ctx)
-		isTrue(ctx.loaded, "Highlights: the test item loaded")
+		t:isTrue(ctx.loaded, "Highlights: the test item loaded")
 		for index, spec in ipairs(HIGHLIGHT_ROWS) do
 			local label = ("Highlight %d (%s, %s)"):format(index, spec.style, spec.reason)
 			local row = ctx.keys[index] and mainFrame():GetRow(ctx.keys[index])
-			isTrue(row, label .. ": the row is on screen")
+			t:isTrue(row, label .. ": the row is on screen")
 			if row then
 				if spec.style == "glow" then
-					isTrue(row.glowTexture and row.glowTexture:IsShown(), label .. ": the glow is shown")
+					t:isTrue(row.glowTexture and row.glowTexture:IsShown(), label .. ": the glow is shown")
 				elseif spec.style == "iconBorder" then
-					isTrue(
+					t:isTrue(
 						row.highlightIconFrame and row.highlightIconFrame:IsShown(),
 						label .. ": the icon border is shown"
 					)
 				elseif spec.style == "rowTint" then
-					isTrue(row.highlightRowTint and row.highlightRowTint:IsShown(), label .. ": the row tint is shown")
+					t:isTrue(
+						row.highlightRowTint and row.highlightRowTint:IsShown(),
+						label .. ": the row tint is shown"
+					)
 				elseif spec.style == "none" then
-					check(row.glowTexture and row.glowTexture:IsShown() or false, false, label .. ": no glow")
-					check(
+					t:check(row.glowTexture and row.glowTexture:IsShown() or false, false, label .. ": no glow")
+					t:check(
 						row.highlightIndicatorIcon and row.highlightIndicatorIcon:IsShown() or false,
 						false,
 						label .. ": no indicator"
 					)
 				elseif spec.style == "indicator" then
 					local icon = row.highlightIndicatorIcon
-					isTrue(icon and icon:IsShown(), label .. ": the indicator is shown")
+					t:isTrue(icon and icon:IsShown(), label .. ": the indicator is shown")
 					if icon then
 						checkAtlas(
+							t,
 							icon:GetAtlas(),
 							G_RLF.HighlightIndicatorAtlases[spec.reason],
 							label .. ": the indicator's atlas"
 						)
 						local _, relativeTo, relativePoint = row.highlightIndicatorBackdrop:GetPoint(1)
-						check(relativePoint, spec.corner, label .. ": the indicator's corner")
-						check(relativeTo, row.Icon, label .. ": anchored to the icon")
+						t:check(relativePoint, spec.corner, label .. ": the indicator's corner")
+						t:check(relativeTo, row.Icon, label .. ": anchored to the icon")
 					end
 				end
 			end
 		end
-	end, done)
+	end)
 end
 
 --- The junk coin on a poor quality item's icon, and the call that adds it to a Vendor item's row.
-local function verifyJunkCoin(done)
-	runScenario("Junk coin", 2.5, function(undo, ctx)
-		undo.set(features().itemLoot, "junkIndicator", { enabled = true, corner = "TOPRIGHT" })
+local function verifyJunkCoin(t)
+	runScenario(t, "Junk coin", 2.5, function(ctx)
+		t.undo:set(features().itemLoot, "junkIndicator", { enabled = true, corner = "TOPRIGHT" })
 		ctx.key = "VERIFY_JUNK_COIN"
 		withItem(36, function(info)
 			ctx.loaded = info ~= nil
@@ -292,37 +276,36 @@ local function verifyJunkCoin(done)
 			element:Show(info.itemName, info.itemQuality)
 		end)
 	end, function(ctx)
-		isTrue(ctx.loaded, "Junk coin: the test item loaded")
-		isTrue(ctx.hasIndicator, "Junk coin: a poor quality item's row asks for the coin")
+		t:isTrue(ctx.loaded, "Junk coin: the test item loaded")
+		t:isTrue(ctx.hasIndicator, "Junk coin: a poor quality item's row asks for the coin")
 		local row = mainFrame():GetRow(ctx.key)
-		isTrue(row, "Junk coin: the row is on screen")
+		t:isTrue(row, "Junk coin: the row is on screen")
 		if row then
 			local icon = row.junkIndicatorIcon
-			isTrue(icon and icon:IsShown(), "Junk coin: the coin is shown")
+			t:isTrue(icon and icon:IsShown(), "Junk coin: the coin is shown")
 			if icon then
-				checkAtlas(icon:GetAtlas(), G_RLF.JUNK_COIN_ATLAS, "Junk coin: the atlas")
+				checkAtlas(t, icon:GetAtlas(), G_RLF.JUNK_COIN_ATLAS, "Junk coin: the atlas")
 				local point, relativeTo = icon:GetPoint(1)
-				check(point, "TOPRIGHT", "Junk coin: the corner")
-				check(relativeTo, row.Icon, "Junk coin: anchored to the icon")
+				t:check(point, "TOPRIGHT", "Junk coin: the corner")
+				t:check(relativeTo, row.Icon, "Junk coin: anchored to the icon")
 			end
 			-- What Summaries does for a Vendor item: add the coin to a row that already exists.
 			local summaries = G_RLF.RLF:GetModule(G_RLF.FeatureModule.Summaries)
 			local ok, err = pcall(summaries.MarkVendorRow, summaries, ctx.key)
-			isTrue(ok, "Junk coin: marking a Vendor item's row does not error: " .. tostring(err))
+			t:isTrue(ok, "Junk coin: marking a Vendor item's row does not error: " .. tostring(err))
 		end
-	end, done)
+	end)
 end
 
 --- Quest items and items that start a quest are separate highlights, by their own settings.
-local function verifyQuestHighlights(done)
+local function verifyQuestHighlights(t)
 	local itemId = questStarterItemId()
 	withItem(itemId, function(info)
 		local ok, err = pcall(function()
-			isTrue(info ~= nil, "Quest highlights: the quest-starting item " .. itemId .. " loaded")
+			t:isTrue(info ~= nil, "Quest highlights: the quest-starting item " .. itemId .. " loaded")
 			if not info then
 				return
 			end
-			local undo = newUndo()
 			local highlights = features().itemLoot.itemHighlights
 			local colors = features().itemLoot.itemHighlightColors
 			local function highlightColor()
@@ -331,57 +314,56 @@ local function verifyQuestHighlights(done)
 			end
 			-- Only the other reasons that could win are switched off, so the item's own reason shows.
 			for _, reason in ipairs({ "mounts", "legendary", "betterThanEquipped" }) do
-				undo.set(highlights, reason, false)
+				t.undo:set(highlights, reason, false)
 			end
 			local started = pcall(function()
-				undo.set(highlights, "quest", true)
-				undo.set(highlights, "questStarter", true)
-				isTrue(info:StartsQuest(), "Quest highlights: the item starts a quest")
+				t.undo:set(highlights, "quest", true)
+				t.undo:set(highlights, "questStarter", true)
+				t:isTrue(info:StartsQuest(), "Quest highlights: the item starts a quest")
 				local on, color = highlightColor()
-				isTrue(on, "Quest highlights: both on, the item is highlighted")
-				check(
+				t:isTrue(on, "Quest highlights: both on, the item is highlighted")
+				t:check(
 					color and color[1],
 					colors.questStarter[1],
 					"Quest highlights: a quest starter uses the starter color"
 				)
-				check(color and color[3], colors.questStarter[3], "Quest highlights: (blue channel)")
+				t:check(color and color[3], colors.questStarter[3], "Quest highlights: (blue channel)")
 
-				undo.set(highlights, "questStarter", false)
+				t.undo:set(highlights, "questStarter", false)
 				if info:IsQuestClassItem() then
 					local on2, color2 = highlightColor()
-					isTrue(on2, "Quest highlights: starter off, the quest item setting still highlights it")
-					check(color2 and color2[1], colors.quest[1], "Quest highlights: and uses the quest item color")
+					t:isTrue(on2, "Quest highlights: starter off, the quest item setting still highlights it")
+					t:check(color2 and color2[1], colors.quest[1], "Quest highlights: and uses the quest item color")
 				end
 
-				undo.set(highlights, "quest", false)
+				t.undo:set(highlights, "quest", false)
 				local on3 = highlightColor()
-				check(on3 or false, false, "Quest highlights: both off, no highlight")
+				t:check(on3 or false, false, "Quest highlights: both off, no highlight")
 			end)
-			undo.run()
-			isTrue(started, "Quest highlights: the checks ran without an error")
+			t:isTrue(started, "Quest highlights: the checks ran without an error")
 		end)
 		if not ok then
-			check(false, true, "Quest highlights: " .. tostring(err))
+			t:check(false, true, "Quest highlights: " .. tostring(err))
 		end
-		done()
+		t:done()
 	end)
 end
 
 --- Summary rows: a bag space warning, and a junk summary built from a made-up bag.
-local function verifySummaries(done)
-	runScenario("Summaries", 3, function(undo, ctx)
+local function verifySummaries(t)
+	runScenario(t, "Summaries", 3, function(ctx)
 		local summaries = G_RLF.RLF:GetModule(G_RLF.FeatureModule.Summaries)
 		-- Undone last: the module state follows the setting, so it is updated after the setting is back.
-		undo.add(function()
+		onUndo(t, function()
 			G_RLF.DbAccessor:UpdateFeatureModuleState("summaries")
 		end)
-		undo.set(features().summaries, "enabled", true)
+		t.undo:set(features().summaries, "enabled", true)
 		G_RLF.DbAccessor:UpdateFeatureModuleState("summaries")
-		isTrue(summaries:IsEnabled(), "Summaries: the module turns on with the setting")
+		t:isTrue(summaries:IsEnabled(), "Summaries: the module turns on with the setting")
 
 		-- A full bag.
 		local free, total = summaries:ScanBagSpace()
-		isTrue(
+		t:isTrue(
 			type(free) == "number" and type(total) == "number" and total > 0,
 			"Summaries: the real bags can be scanned"
 		)
@@ -393,60 +375,56 @@ local function verifySummaries(done)
 		-- A junk summary, from one made-up junk stack in the first bag slot and the grey rules (so the
 		-- same path runs on every client, whether or not the Vendor addon is there).
 		local api = summaries.summariesApi
-		local original = {
-			GetContainerItemInfo = api.GetContainerItemInfo,
-			IsVendorAvailable = api.IsVendorAvailable,
-		}
-		undo.add(function()
-			api.GetContainerItemInfo = original.GetContainerItemInfo
-			api.IsVendorAvailable = original.IsVendorAvailable
-		end)
-		api.IsVendorAvailable = function()
+		local getContainerItemInfo = api.GetContainerItemInfo
+		t.undo:set(api, "IsVendorAvailable", function()
 			return false
-		end
-		api.GetContainerItemInfo = function(bag, slot)
+		end)
+		t.undo:set(api, "GetContainerItemInfo", function(bag, slot)
 			if bag == 0 and slot == 1 then
 				return { itemID = 36, quality = G_RLF.ItemQualEnum.Poor, stackCount = 3 }
 			end
-			return original.GetContainerItemInfo(bag, slot)
-		end
+			return getContainerItemInfo(bag, slot)
+		end)
 		summaries:OnItemLooted("RLF_ITEM_LOOTED", 36, G_RLF.ItemQualEnum.Poor, "VERIFY_JUNK_SUMMARY_ITEM")
 		summaries:CheckJunk()
 		ctx.junkKey = "SUMMARY_JUNK"
 	end, function(ctx)
 		local bagRow = mainFrame():GetRow(ctx.bagKey)
-		isTrue(bagRow, "Summaries: the bag space row is on screen")
+		t:isTrue(bagRow, "Summaries: the bag space row is on screen")
 		if bagRow then
-			check(bagRow.rawPrimaryText, G_RLF.L["BagsFull"], "Summaries: the bag row says the bags are full")
+			t:check(bagRow.rawPrimaryText, G_RLF.L["BagsFull"], "Summaries: the bag row says the bags are full")
 			if ctx.bagShowFor then
-				check(bagRow.showForSeconds, ctx.bagShowFor, "Summaries: the bag row stays for the set time")
+				t:check(bagRow.showForSeconds, ctx.bagShowFor, "Summaries: the bag row stays for the set time")
 			end
 		end
 		local junkRow = mainFrame():GetRow(ctx.junkKey)
-		isTrue(junkRow, "Summaries: the junk summary row is on screen")
+		t:isTrue(junkRow, "Summaries: the junk summary row is on screen")
 		if junkRow then
-			isTrue(
+			t:isTrue(
 				(junkRow.rawPrimaryText or ""):find("^" .. G_RLF.L["JunkSummary"]) ~= nil,
 				"Summaries: the junk row says 'Junk to sell'"
 			)
-			isTrue(junkRow.CoinDisplay and junkRow.CoinDisplay:IsShown(), "Summaries: the junk row shows a coin total")
+			t:isTrue(
+				junkRow.CoinDisplay and junkRow.CoinDisplay:IsShown(),
+				"Summaries: the junk row shows a coin total"
+			)
 		end
-	end, done)
+	end)
 end
 
 --- A row kept until dismissed: it never fades, shows no countdown bar, and a right-click clears it.
-local function verifyKeepRows(done)
-	runScenario("Keep rows", 2, function(undo, ctx)
+local function verifyKeepRows(t)
+	runScenario(t, "Keep rows", 2, function(ctx)
 		-- Rows are only kept where a right-click can dismiss them. Give the main frame that for the
 		-- length of the step, whatever the player's own settings are (disable all interaction too).
 		local interactions = G_RLF.DbAccessor:Interactions(MAIN)
-		undo.set(interactions, "override", true)
-		undo.set(interactions, "rightClickDismiss", true)
-		isTrue(
+		t.undo:set(interactions, "override", true)
+		t.undo:set(interactions, "rightClickDismiss", true)
+		t:isTrue(
 			G_RLF.DbAccessor:InteractionAllowed(MAIN, "rightClickDismiss"),
 			"Keep rows: right-click dismissal is on for the main frame (it must be, for this to work)"
 		)
-		undo.set(features().experience, "keepUntilDismissed", true)
+		t.undo:set(features().experience, "keepUntilDismissed", true)
 		local module = G_RLF.RLF:GetModule(G_RLF.FeatureModule.Experience)
 		local payload = module:BuildPayload(1336)
 		ctx.key = payload and payload.key
@@ -455,45 +433,45 @@ local function verifyKeepRows(done)
 		end
 	end, function(ctx)
 		local row = ctx.key and mainFrame():GetRow(ctx.key)
-		isTrue(row, "Keep rows: the experience row is on screen")
+		t:isTrue(row, "Keep rows: the experience row is on screen")
 		if not row then
 			return
 		end
-		isTrue(row.keepsUntilDismissed, "Keep rows: the row is marked as kept")
-		isTrue(row.showForSeconds >= 2 ^ 19, "Keep rows: the row never fades")
-		check(row.TimerBar and row.TimerBar:IsShown() or false, false, "Keep rows: no countdown bar")
+		t:isTrue(row.keepsUntilDismissed, "Keep rows: the row is marked as kept")
+		t:isTrue(row.showForSeconds >= 2 ^ 19, "Keep rows: the row never fades")
+		t:check(row.TimerBar and row.TimerBar:IsShown() or false, false, "Keep rows: no countdown bar")
 		local onMouseUp = row:GetScript("OnMouseUp")
-		isTrue(onMouseUp, "Keep rows: the row handles a right-click")
+		t:isTrue(onMouseUp, "Keep rows: the row handles a right-click")
 		if onMouseUp then
 			onMouseUp(row, "RightButton")
 		end
 		return {
 			delay = 3,
 			verify = function()
-				check(mainFrame():GetRow(ctx.key) == nil, true, "Keep rows: a right-click clears the row")
+				t:check(mainFrame():GetRow(ctx.key) == nil, true, "Keep rows: a right-click clears the row")
 			end,
 		}
-	end, done)
+	end)
 end
 
 --- The secondary text sits on the item name's line: its vertical middle is the name's, within
 --- half a pixel. Reported as skipped when the client has not resolved the rows' positions yet.
-local function checkCentered(row, name)
+local function checkCentered(t, row, name)
 	local pTop, pBottom = row.PrimaryText:GetTop(), row.PrimaryText:GetBottom()
 	local sTop, sBottom = row.SecondaryText:GetTop(), row.SecondaryText:GetBottom()
 	if not (pTop and pBottom and sTop and sBottom) then
-		note(name .. ": SKIPPED, the row has no resolved position")
+		t:skip(name, "the row has no resolved position")
 		return
 	end
 	local offset = ((sTop + sBottom) - (pTop + pBottom)) / 2
-	isTrue(math.abs(offset) <= 0.5, name .. " (off by " .. ("%.2f"):format(offset) .. ")")
+	t:isTrue(math.abs(offset) <= 0.5, name .. " (off by " .. ("%.2f"):format(offset) .. ")")
 end
 
 --- Secondary text on the same line: it sits in the primary line, level with the item name.
-local function verifyInlineSecondaryText(done)
-	runScenario("Same-line secondary text", 2.5, function(undo, ctx)
-		undo.set(styling(), "enabledSecondaryRowText", true)
-		undo.set(styling(), "secondaryRowTextInline", true)
+local function verifyInlineSecondaryText(t)
+	runScenario(t, "Same-line secondary text", 2.5, function(ctx)
+		t.undo:set(styling(), "enabledSecondaryRowText", true)
+		t.undo:set(styling(), "secondaryRowTextInline", true)
 		ctx.key = "VERIFY_INLINE_SECONDARY"
 		withItem(36, function(info)
 			ctx.loaded = info ~= nil
@@ -503,30 +481,30 @@ local function verifyInlineSecondaryText(done)
 			TestMode:ItemElement(info, 1, ctx.key):Show(info.itemName, info.itemQuality)
 		end)
 	end, function(ctx)
-		isTrue(ctx.loaded, "Same-line text: the test item loaded")
+		t:isTrue(ctx.loaded, "Same-line text: the test item loaded")
 		local row = mainFrame():GetRow(ctx.key)
-		isTrue(row, "Same-line text: the row is on screen")
+		t:isTrue(row, "Same-line text: the row is on screen")
 		if not row then
 			return
 		end
-		isTrue(row.secondaryText and row.secondaryText ~= "", "Same-line text: the row has secondary text")
-		check(
+		t:isTrue(row.secondaryText and row.secondaryText ~= "", "Same-line text: the row has secondary text")
+		t:check(
 			row.SecondaryText:GetParent() == row.PrimaryLineLayout,
 			true,
 			"Same-line text: it is part of the primary line"
 		)
-		check(row.SecondaryLineLayout:IsShown(), false, "Same-line text: the second line is not used")
+		t:check(row.SecondaryLineLayout:IsShown(), false, "Same-line text: the second line is not used")
 		local secondaryTop, primaryBottom = row.SecondaryText:GetTop(), row.PrimaryText:GetBottom()
 		if secondaryTop and primaryBottom then
-			isTrue(secondaryTop > primaryBottom, "Same-line text: it is level with the item name, not below it")
+			t:isTrue(secondaryTop > primaryBottom, "Same-line text: it is level with the item name, not below it")
 		end
-		checkCentered(row, "Same-line text: centered on the item name")
+		checkCentered(t, row, "Same-line text: centered on the item name")
 
 		-- The indent meant for the second line must not widen the gap after the item name.
 		row.secondaryText = "    (indented)"
 		row.SecondaryText:Show()
 		row:LayoutPrimaryLine()
-		check(row.SecondaryText:GetText(), "(indented)", "Same-line text: leading spaces are trimmed")
+		t:check(row.SecondaryText:GetText(), "(indented)", "Same-line text: leading spaces are trimmed")
 
 		-- A smaller secondary font drops by half the difference; look again once it has settled.
 		local path, size, flags = row.SecondaryText:GetFont()
@@ -537,27 +515,27 @@ local function verifyInlineSecondaryText(done)
 		return {
 			delay = 0.3,
 			verify = function()
-				checkCentered(row, "Same-line text: still centered with a smaller secondary font")
+				checkCentered(t, row, "Same-line text: still centered with a smaller secondary font")
 			end,
 		}
-	end, done)
+	end)
 end
 
 --- The Square and EllesmereUI icon skins crop the icon and draw the quality border. WoW Forever masks
 --- the item button's icon, which used to stop both, so the scenario puts a mask back on the icon and
 --- checks that the skin takes it off again, which holds on every client, masked or not.
 ---@param skin string
----@param done fun()
-local function verifyIconSkin(skin, done)
+---@param t LibGameTestContext
+local function verifyIconSkin(skin, t)
 	local label = "Icon skin " .. skin
 	if G_RLF.IconSkinResolver:Resolve(skin) ~= skin then
-		note(label .. ": SKIPPED, it is not available on this client (EllesmereUI not loaded?)")
-		done()
+		t:skip(label, "it is not available on this client (EllesmereUI not loaded?)")
+		t:done()
 		return
 	end
-	runScenario(label, 2.5, function(undo, ctx)
-		undo.set(styling(), "iconSkin", skin)
-		undo.set(styling(), "enableIconQualityBorder", true)
+	runScenario(t, label, 2.5, function(ctx)
+		t.undo:set(styling(), "iconSkin", skin)
+		t.undo:set(styling(), "enableIconQualityBorder", true)
 		ctx.key = "VERIFY_ICON_SKIN"
 		withItem(36, function(info)
 			ctx.loaded = info ~= nil
@@ -568,26 +546,26 @@ local function verifyIconSkin(skin, done)
 			TestMode:ItemElement(info, 1, ctx.key):Show(info.itemName, info.itemQuality)
 		end)
 	end, function(ctx)
-		isTrue(ctx.loaded, label .. ": the test item loaded")
+		t:isTrue(ctx.loaded, label .. ": the test item loaded")
 		local row = mainFrame():GetRow(ctx.key)
-		isTrue(row, label .. ": the row is on screen")
+		t:isTrue(row, label .. ": the row is on screen")
 		if not row then
 			return
 		end
 		local icon = row.Icon.icon
-		note(("%s: Forever %s"):format(label, tostring(G_RLF:IsForever())))
-		check(icon:GetNumMaskTextures(), 0, label .. ": the icon has no mask")
-		check(row.squareCropApplied, true, label .. ": the icon is cropped")
+		t:note(("%s: Forever %s"):format(label, tostring(G_RLF:IsForever())))
+		t:check(icon:GetNumMaskTextures(), 0, label .. ": the icon has no mask")
+		t:check(row.squareCropApplied, true, label .. ": the icon is cropped")
 		local ulx, _, _, _, _, _, lrx = icon:GetTexCoord()
-		isTrue(ulx and lrx and math.abs(ulx - 0.08) < 0.001 and math.abs(lrx - 0.92) < 0.001, label .. ": crop edges")
+		t:isTrue(ulx and lrx and math.abs(ulx - 0.08) < 0.001 and math.abs(lrx - 0.92) < 0.001, label .. ": crop edges")
 		local shown = 0
 		for _, edge in ipairs(row:GetSquareBorderEdges()) do
 			if edge:IsShown() then
 				shown = shown + 1
 			end
 		end
-		check(shown, 4, label .. ": the quality border has four edges")
-		check(row.Icon.IconBorder:IsShown(), false, label .. ": Blizzard's round border is gone")
+		t:check(shown, 4, label .. ": the quality border has four edges")
+		t:check(row.Icon.IconBorder:IsShown(), false, label .. ": Blizzard's round border is gone")
 
 		-- Positive control: a masked, uncropped icon, as Forever's button hands us.
 		local mask = row.Icon:CreateMaskTexture()
@@ -596,22 +574,22 @@ local function verifyIconSkin(skin, done)
 		icon:AddMaskTexture(mask)
 		icon:SetTexCoord(0, 1, 0, 1)
 		row.squareCropApplied = false
-		check(icon:GetNumMaskTextures(), 1, label .. ": (control) the icon is masked")
+		t:check(icon:GetNumMaskTextures(), 1, label .. ": (control) the icon is masked")
 		row:UpdateIcon(row.key, row.icon, row.quality)
 		return {
 			delay = 0.5,
 			verify = function()
-				check(icon:GetNumMaskTextures(), 0, label .. ": the skin removes a mask it finds")
-				check(row.squareCropApplied, true, label .. ": and then crops the icon")
+				t:check(icon:GetNumMaskTextures(), 0, label .. ": the skin removes a mask it finds")
+				t:check(row.squareCropApplied, true, label .. ": and then crops the icon")
 			end,
 		}
-	end, done)
+	end)
 end
 
 --- With no icon skin, the icon is left as the client draws it.
-local function verifyIconSkinOff(done)
-	runScenario("Icon skin off", 2.5, function(undo, ctx)
-		undo.set(styling(), "iconSkin", G_RLF.IconSkin.NONE)
+local function verifyIconSkinOff(t)
+	runScenario(t, "Icon skin off", 2.5, function(ctx)
+		t.undo:set(styling(), "iconSkin", G_RLF.IconSkin.NONE)
 		ctx.key = "VERIFY_ICON_SKIN_OFF"
 		withItem(36, function(info)
 			ctx.loaded = info ~= nil
@@ -620,59 +598,55 @@ local function verifyIconSkinOff(done)
 			end
 		end)
 	end, function(ctx)
-		isTrue(ctx.loaded, "Icon skin off: the test item loaded")
+		t:isTrue(ctx.loaded, "Icon skin off: the test item loaded")
 		local row = mainFrame():GetRow(ctx.key)
-		isTrue(row, "Icon skin off: the row is on screen")
+		t:isTrue(row, "Icon skin off: the row is on screen")
 		if row then
-			isTrue(not row.squareCropApplied, "Icon skin off: the icon is not cropped")
+			t:isTrue(not row.squareCropApplied, "Icon skin off: the icon is not cropped")
 		end
-	end, done)
+	end)
 end
 
 --- Party Loot's minimum quality, as the frame applies it.
-local function verifyPartyLootFilter(done)
-	local undo = newUndo()
+local function verifyPartyLootFilter(t)
 	local ok, err = pcall(function()
 		local partyLoot = features().partyLoot
-		undo.set(partyLoot, "minQuality", 3)
-		undo.set(partyLoot, "raidOverride", { enabled = false, minQuality = 4 })
-		undo.set(partyLoot, "instanceOverride", { enabled = false, minQuality = 4 })
+		t.undo:set(partyLoot, "minQuality", 3)
+		t.undo:set(partyLoot, "raidOverride", { enabled = false, minQuality = 4 })
+		t.undo:set(partyLoot, "instanceOverride", { enabled = false, minQuality = 4 })
 		local function passes(quality)
 			return mainFrame():PassesPerFrameFilters({
 				type = G_RLF.FeatureModule.PartyLoot,
 				filterItemQuality = quality,
 			})
 		end
-		check(passes(2), false, "Party Loot filter: below the minimum is hidden")
-		check(passes(3), true, "Party Loot filter: the minimum itself is shown")
-		check(passes(4), true, "Party Loot filter: better than the minimum is shown")
+		t:check(passes(2), false, "Party Loot filter: below the minimum is hidden")
+		t:check(passes(3), true, "Party Loot filter: the minimum itself is shown")
+		t:check(passes(4), true, "Party Loot filter: better than the minimum is shown")
 	end)
-	undo.run()
-	isTrue(ok, "Party Loot filter: the checks ran without an error: " .. tostring(err))
-	done()
+	t:isTrue(ok, "Party Loot filter: the checks ran without an error: " .. tostring(err))
 end
 
 --- The coin sound mute only has to run without an error here; whether it is silent needs ears.
-local function verifySoundControls(done)
+local function verifySoundControls(t)
 	local ok, err = pcall(function()
 		local sound = G_RLF.SoundService
 		sound:BeginMoneyLootMute()
 		sound:EndMoneyLootMute()
 		sound:ReleaseMoneyLootMute()
 	end)
-	isTrue(ok, "Money sound: muting and releasing the coin sounds does not error: " .. tostring(err))
+	t:isTrue(ok, "Money sound: muting and releasing the coin sounds does not error: " .. tostring(err))
 	-- Always leave the game's sound as the player had it.
 	pcall(G_RLF.SoundService.ReleaseMoneyLootMute, G_RLF.SoundService)
-	done()
 end
 
 --- Money rows come from public events: published, rendered, and filtered by each frame's
 --- "only income".
-local function verifyMoneyEvents(done)
+local function verifyMoneyEvents(t)
 	local money = G_RLF.RLF:GetModule(G_RLF.FeatureModule.Money) --[[@as RLF_Money]]
 	if not money:IsEnabled() or not features().money.enabled then
-		note("Money events: SKIPPED, Money is not on the main frame")
-		done()
+		t:skip("Money events", "Money is not on the main frame")
+		t:done()
 		return
 	end
 	local function publish(key, copper)
@@ -680,82 +654,80 @@ local function verifyMoneyEvents(done)
 		event.key = key
 		return G_RLF.PublicStream:Publish(event)
 	end
-	local function onlyIncome(after)
-		runScenario("Money events, only income", 2.5, function(undo, ctx)
-			undo.set(features().money, "onlyIncome", true)
-			ctx.published = publish("VERIFY_MONEY_INCOME", 12345)
-		end, function(ctx)
-			isTrue(ctx.published, "Money events: the event is published")
-			ctx.row = mainFrame():GetRow("VERIFY_MONEY_INCOME")
-			isTrue(ctx.row, "Money events: the row is on screen")
-			if not ctx.row then
-				return
-			end
-			check(ctx.row.amount, 12345, "Money events: the row holds the event's copper")
-			publish("VERIFY_MONEY_INCOME", -100)
-			return {
-				delay = 1,
-				verify = function()
-					check(ctx.row.amount, 12345, "Money events: only income keeps spending off the frame")
-				end,
-			}
-		end, after)
-	end
-	onlyIncome(function()
-		runScenario("Money events, spending", 3, function(undo)
-			undo.set(features().money, "onlyIncome", false)
+	local function spending()
+		runScenario(t, "Money events, spending", 3, function()
+			t.undo:set(features().money, "onlyIncome", false)
 			publish("VERIFY_MONEY_SPEND", 12345)
 			publish("VERIFY_MONEY_SPEND", -100)
 		end, function()
 			local row = mainFrame():GetRow("VERIFY_MONEY_SPEND")
-			isTrue(row, "Money events: the spending row is on screen")
+			t:isTrue(row, "Money events: the spending row is on screen")
 			if row then
-				check(row.amount, 12245, "Money events: spending merges into the row without only income")
+				t:check(row.amount, 12245, "Money events: spending merges into the row without only income")
 			end
-		end, done)
-	end)
+		end)
+	end
+	runScenario(t, "Money events, only income", 2.5, function(ctx)
+		t.undo:set(features().money, "onlyIncome", true)
+		ctx.published = publish("VERIFY_MONEY_INCOME", 12345)
+	end, function(ctx)
+		t:isTrue(ctx.published, "Money events: the event is published")
+		local row = mainFrame():GetRow("VERIFY_MONEY_INCOME")
+		t:isTrue(row, "Money events: the row is on screen")
+		if not row then
+			return
+		end
+		t:check(row.amount, 12345, "Money events: the row holds the event's copper")
+		publish("VERIFY_MONEY_INCOME", -100)
+		return {
+			delay = 1,
+			verify = function()
+				t:check(row.amount, 12345, "Money events: only income keeps spending off the frame")
+			end,
+		}
+	end, spending)
 end
 
 --- Item rows come from public events: the row keeps the event's own link, and each frame's
 --- quality filter applies to it.
-local function verifyItemEvents(done)
+local function verifyItemEvents(t)
 	local items = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot) --[[@as RLF_ItemLoot]]
 	if not items:IsEnabled() or not features().itemLoot.enabled then
-		note("Item events: SKIPPED, Item Loot is not on the main frame")
-		done()
+		t:skip("Item events", "Item Loot is not on the main frame")
+		t:done()
 		return
 	end
-	runScenario("Item events", 3, function(undo, ctx)
+	runScenario(t, "Item events", 3, function(ctx)
 		withItem(36, function(info)
 			ctx.loaded = info ~= nil
 			if not info then
 				return
 			end
 			local tier = features().itemLoot.itemQualitySettings[info.itemQuality]
-			undo.set(tier, "enabled", true)
+			t.undo:set(tier, "enabled", true)
 			local shown = items:BuildEvent(info, 2)
 			shown.key = "VERIFY_ITEM_EVENT"
 			ctx.link = shown.link
 			ctx.published = G_RLF.PublicStream:Publish(shown)
 			-- A quality the frame has turned off: still published, never a row.
 			info.itemQuality = G_RLF.ItemQualEnum.Legendary
-			undo.set(features().itemLoot.itemQualitySettings[info.itemQuality], "enabled", false)
+			t.undo:set(features().itemLoot.itemQualitySettings[info.itemQuality], "enabled", false)
 			local hidden = items:BuildEvent(info, 1)
 			hidden.key = "VERIFY_ITEM_FILTERED"
 			ctx.filteredPublished = G_RLF.PublicStream:Publish(hidden)
 		end)
 	end, function(ctx)
-		isTrue(ctx.loaded, "Item events: the test item loaded")
-		isTrue(ctx.published, "Item events: the event is published")
-		isTrue(ctx.filteredPublished, "Item events: an event a frame filters out is still published")
+		t:isTrue(ctx.loaded, "Item events: the test item loaded")
+		t:isTrue(ctx.published, "Item events: the event is published")
+		t:isTrue(ctx.filteredPublished, "Item events: an event a frame filters out is still published")
 		local row = mainFrame():GetRow("VERIFY_ITEM_EVENT")
-		isTrue(row, "Item events: the row is on screen")
+		t:isTrue(row, "Item events: the row is on screen")
 		if row then
-			check(row.amount, 2, "Item events: the row holds the event's quantity")
-			check(row.link, ctx.link, "Item events: the row keeps the event's link")
+			t:check(row.amount, 2, "Item events: the row holds the event's quantity")
+			t:check(row.link, ctx.link, "Item events: the row keeps the event's link")
 		end
-		check(mainFrame():GetRow("VERIFY_ITEM_FILTERED"), nil, "Item events: the filtered quality has no row")
-	end, done)
+		t:check(mainFrame():GetRow("VERIFY_ITEM_FILTERED"), nil, "Item events: the filtered quality has no row")
+	end)
 end
 
 -- ── Item loot, from the chat line to the row ─────────────────────────────────
@@ -782,69 +754,65 @@ local function lootChat(items, link, quantity, fromLink)
 end
 
 --- Show or hide a quality: shown on the main frame, hidden on every frame.
-local function setQualityShown(undo, quality, shown)
+local function setQualityShown(t, quality, shown)
 	for id, frame in pairs(G_RLF.db.global.frames) do
 		local itemLoot = frame.features and frame.features.itemLoot
 		if itemLoot and (not shown or id == MAIN) then
-			undo.set(itemLoot.itemQualitySettings[quality], "enabled", shown)
+			t.undo:set(itemLoot.itemQualitySettings[quality], "enabled", shown)
 		end
 	end
 end
 
 --- Settings the item steps rely on, and stand-ins that keep the made-up loot silent and out of
 --- the junk summary. What was asked of them is recorded in ctx.sounds and ctx.summaries.
-local function itemStage(undo, ctx)
+local function itemStage(t, ctx)
 	G_RLF.LootDisplay:HideLoot()
 	ctx.sounds, ctx.summaries = {}, {}
-	undo.set(G_RLF.SoundService, "PlaySound", function(_, sound)
+	t.undo:set(G_RLF.SoundService, "PlaySound", function(_, sound)
 		if sound == VERIFY_SOUND then
 			table.insert(ctx.sounds, sound)
 		end
 		return true
 	end)
 	local summaries = G_RLF.RLF:GetModule(G_RLF.FeatureModule.Summaries)
-	undo.set(summaries, "OnItemLooted", function(_, _, itemId, quality, key)
+	t.undo:set(summaries, "OnItemLooted", function(_, _, itemId, quality, key)
 		table.insert(ctx.summaries, { itemId = itemId, quality = quality, key = key })
 	end)
 	local itemLoot = features().itemLoot
-	undo.set(itemLoot, "enableIcon", true)
-	undo.set(itemLoot, "ignoreItemIds", {})
-	undo.set(itemLoot, "pricesForSellableItems", G_RLF.PricesEnum.Vendor)
-	undo.set(itemLoot, "plainTextPrices", false)
-	undo.set(itemLoot, "plainTextPricesColored", false)
-	undo.set(G_RLF.db.global.misc, "hideAllIcons", false)
-	undo.set(G_RLF.db.global.misc, "showBagBankCounts", false)
-	undo.set(styling(), "enabledSecondaryRowText", true)
-	undo.set(styling(), "enableTopLeftIconText", true)
+	t.undo:set(itemLoot, "enableIcon", true)
+	t.undo:set(itemLoot, "ignoreItemIds", {})
+	t.undo:set(itemLoot, "pricesForSellableItems", G_RLF.PricesEnum.Vendor)
+	t.undo:set(itemLoot, "plainTextPrices", false)
+	t.undo:set(itemLoot, "plainTextPricesColored", false)
+	t.undo:set(G_RLF.db.global.misc, "hideAllIcons", false)
+	t.undo:set(G_RLF.db.global.misc, "showBagBankCounts", false)
+	t.undo:set(styling(), "enabledSecondaryRowText", true)
+	t.undo:set(styling(), "enableTopLeftIconText", true)
 end
 
 --- Run a scenario on real items. Skipped, not failed, where the client does not load them.
+---@param t LibGameTestContext
 ---@param name string
 ---@param itemIds number[]
----@param setup fun(undo: table, ctx: table, items: RLF_ItemLoot, ...: RLF_ItemInfo)
----@param verify fun(ctx: table, ...: RLF_ItemInfo)
----@param done fun()
-local function itemScenario(name, itemIds, setup, verify, done)
+---@param setup fun(ctx: table, items: RLF_ItemLoot, ...: RLF_ItemInfo)
+---@param verifyFn fun(ctx: table, ...: RLF_ItemInfo)
+local function itemScenario(t, name, itemIds, setup, verifyFn)
 	local items = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot) --[[@as RLF_ItemLoot]]
 	if not items:IsEnabled() or not features().itemLoot.enabled then
-		note(name .. ": SKIPPED, Item Loot is not on the main frame")
-		done()
+		t:skip(name, "Item Loot is not on the main frame")
+		t:done()
 		return
 	end
-	runScenario(name, 3.5, function(undo, ctx)
-		itemStage(undo, ctx)
-		-- Added last, so undone first: an item that loads too late must not start anything.
-		undo.add(function()
-			ctx.closed = true
-		end)
+	runScenario(t, name, 3.5, function(ctx)
+		itemStage(t, ctx)
 		local infos = {}
 		local function load(index)
 			if index > #itemIds then
 				ctx.infos = infos
-				local ok, err = pcall(setup, undo, ctx, items, unpack(infos))
+				local ok, err = pcall(setup, ctx, items, unpack(infos))
 				ctx.ready = ok
 				if not ok then
-					check(false, true, name .. ": setup failed: " .. tostring(err))
+					t:check(false, true, name .. ": setup failed: " .. tostring(err))
 				end
 				return
 			end
@@ -858,11 +826,11 @@ local function itemScenario(name, itemIds, setup, verify, done)
 		load(1)
 	end, function(ctx)
 		if not ctx.infos then
-			note(name .. ": SKIPPED, the test items did not load on this client")
+			t:skip(name, "the test items did not load on this client")
 		elseif ctx.ready then
-			verify(ctx, unpack(ctx.infos))
+			verifyFn(ctx, unpack(ctx.infos))
 		end
-	end, done)
+	end)
 end
 
 --- Text without its color codes, whose hex digits would answer a search for a number.
@@ -880,11 +848,11 @@ end
 
 --- The same item looted twice: one row with the item's link, the summed quantity, the price of
 --- the whole stack as coins, and the item count.
-local function verifyItemMerge(done)
-	itemScenario("Item merge", { CLOTH_ID }, function(undo, ctx, items, info)
-		setQualityShown(undo, info.itemQuality, true)
-		undo.set(features().itemLoot, "itemCountTextEnabled", true)
-		undo.set(items.itemLootApi, "GetItemCount", function()
+local function verifyItemMerge(t)
+	itemScenario(t, "Item merge", { CLOTH_ID }, function(ctx, items, info)
+		setQualityShown(t, info.itemQuality, true)
+		t.undo:set(features().itemLoot, "itemCountTextEnabled", true)
+		t.undo:set(items.itemLootApi, "GetItemCount", function()
 			return 7
 		end)
 		lootChat(items, info.itemLink, 1)
@@ -895,173 +863,173 @@ local function verifyItemMerge(done)
 		end)
 	end, function(_, info)
 		local row = mainFrame():GetRow(info.itemLink)
-		isTrue(row, "Item merge: the row is on screen")
+		t:isTrue(row, "Item merge: the row is on screen")
 		if not row then
 			return
 		end
-		check(mainFrame():getNumberOfRows(), 1, "Item merge: both loots share one row")
-		check(row.link, info.itemLink, "Item merge: the row has the item's link")
-		check(row.amount, 3, "Item merge: the quantities add up")
-		check(shownText(row.AmountText), "x3", "Item merge: the amount suffix")
-		isTrue(uncolored(shownText(row.ItemCountText)):find("7", 1, true), "Item merge: the item count is shown")
+		t:check(mainFrame():getNumberOfRows(), 1, "Item merge: both loots share one row")
+		t:check(row.link, info.itemLink, "Item merge: the row has the item's link")
+		t:check(row.amount, 3, "Item merge: the quantities add up")
+		t:check(shownText(row.AmountText), "x3", "Item merge: the amount suffix")
+		t:isTrue(uncolored(shownText(row.ItemCountText)):find("7", 1, true), "Item merge: the item count is shown")
 		if (info.sellPrice or 0) <= 0 then
-			note("Item merge: price SKIPPED, the item does not sell on this client")
+			t:skip("Item merge: price", "the item does not sell on this client")
 			return
 		end
-		isTrue(coinsShown(row), "Item merge: the second line shows price coins")
+		t:isTrue(coinsShown(row), "Item merge: the second line shows price coins")
 		local coins = row._secondaryCoinData or {}
-		check(
+		t:check(
 			(coins[1] or 0) * 10000 + (coins[2] or 0) * 100 + (coins[3] or 0),
 			info.sellPrice * 3,
 			"Item merge: the coins price the whole stack"
 		)
-	end, done)
+	end)
 end
 
 --- Gear shows its item level on the icon and its type on the second line; with plain-text
 --- prices a sellable item shows its price as text instead of coins.
-local function verifyItemGearAndPlainPrices(done)
-	itemScenario("Item gear and plain prices", { SWORD_ID, CLOTH_ID }, function(undo, _, items, sword, cloth)
-		setQualityShown(undo, sword.itemQuality, true)
-		setQualityShown(undo, cloth.itemQuality, true)
-		undo.set(features().itemLoot, "plainTextPrices", true)
+local function verifyItemGearAndPlainPrices(t)
+	itemScenario(t, "Item gear and plain prices", { SWORD_ID, CLOTH_ID }, function(_, items, sword, cloth)
+		setQualityShown(t, sword.itemQuality, true)
+		setQualityShown(t, cloth.itemQuality, true)
+		t.undo:set(features().itemLoot, "plainTextPrices", true)
 		lootChat(items, sword.itemLink, 1)
 		lootChat(items, cloth.itemLink, 2)
 	end, function(_, sword, cloth)
 		local gear = mainFrame():GetRow(sword.itemLink)
-		isTrue(gear, "Item gear: the row is on screen")
+		t:isTrue(gear, "Item gear: the row is on screen")
 		if gear then
-			check(shownText(gear.Icon.topLeftText), tostring(sword.itemLevel), "Item gear: item level on the icon")
+			t:check(shownText(gear.Icon.topLeftText), tostring(sword.itemLevel), "Item gear: item level on the icon")
 			local text = gear.secondaryText or ""
-			isTrue(
+			t:isTrue(
 				text:find(sword.itemSubType, 1, true) or text:find(_G[sword.itemEquipLoc] or "?", 1, true),
 				"Item gear: the second line names the equipment type: " .. text
 			)
-			check(coinsShown(gear), false, "Item gear: no price coins")
+			t:check(coinsShown(gear), false, "Item gear: no price coins")
 		end
 		local goods = mainFrame():GetRow(cloth.itemLink)
-		isTrue(goods, "Plain prices: the row is on screen")
+		t:isTrue(goods, "Plain prices: the row is on screen")
 		if not goods then
 			return
 		end
 		if (cloth.sellPrice or 0) <= 0 then
-			note("Plain prices: SKIPPED, the item does not sell on this client")
+			t:skip("Plain prices", "the item does not sell on this client")
 			return
 		end
 		local copper = (cloth.sellPrice * 2) % 100 .. G_RLF.WoWAPI.ItemLoot.GetCopperAmountSymbol()
 		local text = goods.secondaryText or ""
-		isTrue(text:find(copper, 1, true), "Plain prices: the stack's price as text: " .. text)
-		check(coinsShown(goods), false, "Plain prices: no price coins")
-	end, done)
+		t:isTrue(text:find(copper, 1, true), "Plain prices: the stack's price as text: " .. text)
+		t:check(coinsShown(goods), false, "Plain prices: no price coins")
+	end)
 end
 
 --- With the quest color override on, only the displayed text is recolored: the row keeps the
 --- item's own link, which is what hovering and shift-clicking use.
-local function verifyItemQuestColor(done)
+local function verifyItemQuestColor(t)
 	local color = { 0, 1, 0.5, 1 }
-	itemScenario("Item quest color", { questStarterItemId() }, function(undo, ctx, items, info)
+	itemScenario(t, "Item quest color", { questStarterItemId() }, function(ctx, items, info)
 		ctx.isQuestItem = info:IsQuestItem()
 		if not ctx.isQuestItem then
 			return
 		end
-		setQualityShown(undo, info.itemQuality, true)
-		undo.set(features().itemLoot.textStyleOverrides, "quest", { enabled = true, color = color })
+		setQualityShown(t, info.itemQuality, true)
+		t.undo:set(features().itemLoot.textStyleOverrides, "quest", { enabled = true, color = color })
 		lootChat(items, info.itemLink, 1)
 	end, function(ctx, info)
 		if not ctx.isQuestItem then
-			note("Item quest color: SKIPPED, the test item is not a quest item on this client")
+			t:skip("Item quest color", "the test item is not a quest item on this client")
 			return
 		end
 		local row = mainFrame():GetRow(info.itemLink)
-		isTrue(row, "Item quest color: the row is on screen")
+		t:isTrue(row, "Item quest color: the row is on screen")
 		if not row then
 			return
 		end
 		local hex = G_RLF:RGBAToHexFormat(unpack(color))
-		isTrue((row.rawPrimaryText or ""):find(hex, 1, true), "Item quest color: the displayed text is recolored")
-		check(row.link, info.itemLink, "Item quest color: the row keeps the item's own link")
-	end, done)
+		t:isTrue((row.rawPrimaryText or ""):find(hex, 1, true), "Item quest color: the displayed text is recolored")
+		t:check(row.link, info.itemLink, "Item quest color: the row keeps the item's own link")
+	end)
 end
 
 --- An upgrade's second line goes from the replaced item's level to the new one's.
-local function verifyItemUpgrade(done)
-	itemScenario("Item upgrade", { SWORD_ID, SHIELD_ID }, function(undo, _, items, old, new)
-		setQualityShown(undo, new.itemQuality, true)
+local function verifyItemUpgrade(t)
+	itemScenario(t, "Item upgrade", { SWORD_ID, SHIELD_ID }, function(_, items, old, new)
+		setQualityShown(t, new.itemQuality, true)
 		lootChat(items, new.itemLink, 1, old.itemLink)
 	end, function(_, old, new)
 		if old.itemLevel == new.itemLevel then
-			note("Item upgrade: SKIPPED, the two test items share an item level on this client")
+			t:skip("Item upgrade", "the two test items share an item level on this client")
 			return
 		end
 		local row = mainFrame():GetRow("UPGRADE_" .. new.itemLink)
-		isTrue(row, "Item upgrade: the row is on screen")
+		t:isTrue(row, "Item upgrade: the row is on screen")
 		if not row then
 			return
 		end
 		-- Colors aside, the line reads "<old level> --> <new level>".
 		local text = uncolored(row.secondaryText)
-		isTrue(
+		t:isTrue(
 			text:find(old.itemLevel .. " --> " .. new.itemLevel, 1, true),
 			"Item upgrade: the second line shows the level change: " .. text
 		)
-	end, done)
+	end)
 end
 
 --- Loot a made-up legendary with a legendary item sound set.
-local function lootSoundItem(undo, items, info)
+local function lootSoundItem(t, items, info)
 	info.itemQuality = G_RLF.ItemQualEnum.Legendary
-	undo.set(features().itemLoot.sounds, "legendary", { enabled = true, sound = VERIFY_SOUND })
+	t.undo:set(features().itemLoot.sounds, "legendary", { enabled = true, sound = VERIFY_SOUND })
 	items:OnItemReadyToShow(info, 1)
 end
 
 --- A shown item asks for its sound exactly once.
-local function verifyItemSoundShown(done)
-	itemScenario("Item sound, shown", { SWORD_ID }, function(undo, _, items, info)
-		setQualityShown(undo, G_RLF.ItemQualEnum.Legendary, true)
-		lootSoundItem(undo, items, info)
+local function verifyItemSoundShown(t)
+	itemScenario(t, "Item sound, shown", { SWORD_ID }, function(_, items, info)
+		setQualityShown(t, G_RLF.ItemQualEnum.Legendary, true)
+		lootSoundItem(t, items, info)
 	end, function(ctx, info)
-		isTrue(mainFrame():GetRow(info.itemLink), "Item sound: the row is on screen")
-		check(#ctx.sounds, 1, "Item sound: requested exactly once for a shown item")
-	end, done)
+		t:isTrue(mainFrame():GetRow(info.itemLink), "Item sound: the row is on screen")
+		t:check(#ctx.sounds, 1, "Item sound: requested exactly once for a shown item")
+	end)
 end
 
 --- A quality every frame hides: no row and no sound, but Summaries still hears of the item.
-local function verifyItemFiltered(done)
-	itemScenario("Item filtered everywhere", { SWORD_ID }, function(undo, _, items, info)
+local function verifyItemFiltered(t)
+	itemScenario(t, "Item filtered everywhere", { SWORD_ID }, function(_, items, info)
 		-- Undone last: the module state follows the setting, so it is updated after the setting is back.
-		undo.add(function()
+		onUndo(t, function()
 			G_RLF.DbAccessor:UpdateFeatureModuleState("summaries")
 		end)
-		undo.set(features().summaries, "enabled", true)
+		t.undo:set(features().summaries, "enabled", true)
 		G_RLF.DbAccessor:UpdateFeatureModuleState("summaries")
-		setQualityShown(undo, G_RLF.ItemQualEnum.Legendary, false)
-		lootSoundItem(undo, items, info)
+		setQualityShown(t, G_RLF.ItemQualEnum.Legendary, false)
+		lootSoundItem(t, items, info)
 	end, function(ctx, info)
 		for id in pairs(G_RLF.db.global.frames) do
 			local frame = G_RLF.LootDisplay:GetFrame(id)
 			if frame then
-				check(frame:GetRow(info.itemLink), nil, "Item filtered: no row on frame " .. id)
+				t:check(frame:GetRow(info.itemLink), nil, "Item filtered: no row on frame " .. id)
 			end
 		end
-		check(#ctx.sounds, 0, "Item filtered: no sound")
+		t:check(#ctx.sounds, 0, "Item filtered: no sound")
 		local told = ctx.summaries[1] or {}
-		check(#ctx.summaries, 1, "Item filtered: Summaries is told once")
-		check(told.itemId, info.itemId, "Item filtered: Summaries gets the item")
-		check(told.key, info.itemLink, "Item filtered: Summaries gets the row key")
-	end, done)
+		t:check(#ctx.summaries, 1, "Item filtered: Summaries is told once")
+		t:check(told.itemId, info.itemId, "Item filtered: Summaries gets the item")
+		t:check(told.key, info.itemLink, "Item filtered: Summaries gets the row key")
+	end)
 end
 
 --- Test mode's item rows ask for no sound, even for an item that has one.
-local function verifyItemTestModeSilent(done)
-	itemScenario("Item test mode", { SWORD_ID }, function(undo, _, _, info)
-		setQualityShown(undo, G_RLF.ItemQualEnum.Legendary, true)
+local function verifyItemTestModeSilent(t)
+	itemScenario(t, "Item test mode", { SWORD_ID }, function(_, _, info)
+		setQualityShown(t, G_RLF.ItemQualEnum.Legendary, true)
 		info.itemQuality = G_RLF.ItemQualEnum.Legendary
-		undo.set(features().itemLoot.sounds, "legendary", { enabled = true, sound = VERIFY_SOUND })
+		t.undo:set(features().itemLoot.sounds, "legendary", { enabled = true, sound = VERIFY_SOUND })
 		TestMode:ItemElement(info, 1):Show(info.itemName, info.itemQuality)
 	end, function(ctx, info)
-		isTrue(mainFrame():GetRow(info.itemLink), "Item test mode: the row is on screen")
-		check(#ctx.sounds, 0, "Item test mode: no sound requested")
-	end, done)
+		t:isTrue(mainFrame():GetRow(info.itemLink), "Item test mode: the row is on screen")
+		t:check(#ctx.sounds, 0, "Item test mode: no sound requested")
+	end)
 end
 
 -- ── Per-frame settings ───────────────────────────────────────────────────────
@@ -1094,16 +1062,16 @@ local function destroyLeftoverTempFrames()
 end
 
 --- Money on the main frame and on a temporary second frame, and on no other, with settings
---- that make the two look different. The second frame is destroyed again by the undo.
----@param undo table
+--- that make the two look different. The second frame is destroyed again when the step ends.
+---@param t LibGameTestContext
 ---@return integer frameId The temporary frame
-local function moneyOnTwoFrames(undo)
+local function moneyOnTwoFrames(t)
 	G_RLF.LootDisplay:HideLoot()
 	destroyLeftoverTempFrames()
 	local frames = G_RLF.db.global.frames
 	for id, frame in pairs(frames) do
 		if id ~= MAIN and frame.features and frame.features.money then
-			undo.set(frame.features.money, "enabled", false)
+			t.undo:set(frame.features.money, "enabled", false)
 		end
 	end
 	local secondId = 9000
@@ -1118,7 +1086,7 @@ local function moneyOnTwoFrames(undo)
 	end
 	second.positioning.yOffset = (second.positioning.yOffset or 0) + 300
 	frames[secondId] = second
-	undo.add(function()
+	onUndo(t, function()
 		G_RLF.LootDisplay:DestroyFrame(secondId)
 	end)
 	G_RLF.LootDisplay:InitFrame(secondId)
@@ -1132,29 +1100,34 @@ local function moneyOnTwoFrames(undo)
 	plain.onlyIncome = false
 
 	local main = features().money
-	undo.set(main, "plainTextMoney", false)
-	undo.set(main, "accountantMode", false)
-	undo.set(main, "enableIcon", true)
-	undo.set(main, "showMoneyTotal", true)
-	undo.set(main, "onlyIncome", false)
-	undo.set(main, "overrideMoneyLootSound", false)
-	undo.set(G_RLF.db.global.misc, "hideAllIcons", false)
-	undo.set(styling(), "enabledSecondaryRowText", true)
+	t.undo:set(main, "plainTextMoney", false)
+	t.undo:set(main, "accountantMode", false)
+	t.undo:set(main, "enableIcon", true)
+	t.undo:set(main, "showMoneyTotal", true)
+	t.undo:set(main, "onlyIncome", false)
+	t.undo:set(main, "overrideMoneyLootSound", false)
+	t.undo:set(G_RLF.db.global.misc, "hideAllIcons", false)
+	t.undo:set(styling(), "enabledSecondaryRowText", true)
 	return secondId
 end
 
 --- Run a step that needs Money on the main frame.
-local function moneyScenario(name, delay, setup, verify, done)
+---@param t LibGameTestContext
+---@param name string
+---@param delay number
+---@param setup fun(ctx: table, money: RLF_Money)
+---@param verifyFn fun(ctx: table): table?
+local function moneyScenario(t, name, delay, setup, verifyFn)
 	local money = G_RLF.RLF:GetModule(G_RLF.FeatureModule.Money) --[[@as RLF_Money]]
 	if not money:IsEnabled() or not features().money.enabled then
-		note(name .. ": SKIPPED, Money is not on the main frame")
-		done()
+		t:skip(name, "Money is not on the main frame")
+		t:done()
 		return
 	end
-	runScenario(name, delay, function(undo, ctx)
-		ctx.secondId = moneyOnTwoFrames(undo)
-		setup(undo, ctx, money)
-	end, verify, done)
+	runScenario(t, name, delay, function(ctx)
+		ctx.secondId = moneyOnTwoFrames(t)
+		setup(ctx, money)
+	end, verifyFn)
 end
 
 local function coinDisplayShown(row)
@@ -1164,14 +1137,14 @@ end
 --- Each frame renders money with its own settings: coins, icon and wallet total on the main
 --- frame; plain text, no icon and accountant parentheses on the other. Only the second frame
 --- has the sound override, which still plays once and still mutes the game's coin sound.
-local function verifyMoneyPerFrame(done)
-	moneyScenario("Money per frame", 2, function(undo, ctx, money)
+local function verifyMoneyPerFrame(t)
+	moneyScenario(t, "Money per frame", 2, function(ctx, money)
 		ctx.sounds, ctx.mutes = {}, 0
-		undo.set(G_RLF.SoundService, "PlaySound", function(_, sound)
+		t.undo:set(G_RLF.SoundService, "PlaySound", function(_, sound)
 			table.insert(ctx.sounds, sound)
 			return true
 		end)
-		undo.set(G_RLF.SoundService, "BeginMoneyLootMute", function()
+		t.undo:set(G_RLF.SoundService, "BeginMoneyLootMute", function()
 			ctx.mutes = ctx.mutes + 1
 		end)
 		local second = G_RLF.db.global.frames[ctx.secondId].features.money
@@ -1182,7 +1155,7 @@ local function verifyMoneyPerFrame(done)
 		local api = money.moneyApi
 		-- High enough that the spending below never takes the made-up wallet under zero.
 		local wallet = api.GetMoney() + 100000
-		undo.set(money, "startingMoney", money.startingMoney)
+		t.undo:set(money, "startingMoney", money.startingMoney)
 		local function change(copper)
 			local getMoney = api.GetMoney
 			money.startingMoney = wallet
@@ -1198,327 +1171,153 @@ local function verifyMoneyPerFrame(done)
 	end, function(ctx)
 		local main = mainFrame():GetRow("MONEY_LOOT")
 		local other = G_RLF.LootDisplay:GetFrame(ctx.secondId):GetRow("MONEY_LOOT")
-		isTrue(main, "Money per frame: the main frame has the row")
-		isTrue(other, "Money per frame: the second frame has the row")
-		check(ctx.mutes, 1, "Money per frame: the second frame's override mutes the coin sound")
-		check(#ctx.sounds, 1, "Money per frame: the override is requested once")
-		check(ctx.sounds[1], VERIFY_SOUND, "Money per frame: it is the second frame's sound")
+		t:isTrue(main, "Money per frame: the main frame has the row")
+		t:isTrue(other, "Money per frame: the second frame has the row")
+		t:check(ctx.mutes, 1, "Money per frame: the second frame's override mutes the coin sound")
+		t:check(#ctx.sounds, 1, "Money per frame: the override is requested once")
+		t:check(ctx.sounds[1], VERIFY_SOUND, "Money per frame: it is the second frame's sound")
 		if not (main and other) then
 			return
 		end
 		local copper = "45" .. G_RLF.WoWAPI.Money.GetCopperAmountSymbol()
-		check(coinDisplayShown(main), true, "Money per frame: coins on the main frame")
-		check(coinDisplayShown(other), false, "Money per frame: no coins on the plain text frame")
-		isTrue(
+		t:check(coinDisplayShown(main), true, "Money per frame: coins on the main frame")
+		t:check(coinDisplayShown(other), false, "Money per frame: no coins on the plain text frame")
+		t:isTrue(
 			uncolored(other.rawPrimaryText):find(copper, 1, true),
 			"Money per frame: the second frame writes the amount: " .. tostring(other.rawPrimaryText)
 		)
-		isTrue(main.icon, "Money per frame: an icon on the main frame")
-		check(other.icon, nil, "Money per frame: no icon on the second frame")
-		isTrue(main.secondaryText, "Money per frame: the wallet total on the main frame")
-		check(other.secondaryText, nil, "Money per frame: no wallet total on the second frame")
+		t:isTrue(main.icon, "Money per frame: an icon on the main frame")
+		t:check(other.icon, nil, "Money per frame: no icon on the second frame")
+		t:isTrue(main.secondaryText, "Money per frame: the wallet total on the main frame")
+		t:check(other.secondaryText, nil, "Money per frame: no wallet total on the second frame")
 		ctx.change(-20000)
 		return {
 			delay = 1,
 			verify = function()
-				check(main.amount, -7655, "Money per frame: the main frame's total")
-				check(other.amount, -7655, "Money per frame: the second frame's total")
-				check(shownText(main.AmountText), "", "Money per frame: no parentheses on the main frame")
-				check(shownText(other.AmountText), ")", "Money per frame: the second frame closes the parenthesis")
-				isTrue(
+				t:check(main.amount, -7655, "Money per frame: the main frame's total")
+				t:check(other.amount, -7655, "Money per frame: the second frame's total")
+				t:check(shownText(main.AmountText), "", "Money per frame: no parentheses on the main frame")
+				t:check(shownText(other.AmountText), ")", "Money per frame: the second frame closes the parenthesis")
+				t:isTrue(
 					uncolored(other.rawPrimaryText):sub(1, 1) == "(",
 					"Money per frame: the second frame opens the parenthesis: " .. tostring(other.rawPrimaryText)
 				)
 			end,
 		}
-	end, done)
+	end)
 end
 
 --- The options preview: one Money row on each frame, in that frame's format.
-local function verifyMoneyPreview(done)
-	moneyScenario("Money preview", 1.5, function(undo)
+local function verifyMoneyPreview(t)
+	moneyScenario(t, "Money preview", 1.5, function()
 		-- Only Money on the main frame, so a short feed cannot leave its preview row queued.
 		for key, feature in pairs(features()) do
 			if key ~= "money" then
-				undo.set(feature, "enabled", false)
+				t.undo:set(feature, "enabled", false)
 			end
 		end
 		-- Added last, so undone first: the preview must be off before the frame is destroyed.
-		undo.add(function()
+		onUndo(t, function()
 			G_RLF.LootDisplay:HideSampleRows()
 		end)
 		G_RLF.LootDisplay:ShowSampleRows()
 	end, function(ctx)
 		local main = mainFrame():GetRow("sample_money_loot")
 		local other = G_RLF.LootDisplay:GetFrame(ctx.secondId):GetRow("sample_money_loot")
-		isTrue(main, "Money preview: the main frame has the row")
-		isTrue(other, "Money preview: the second frame has the row")
+		t:isTrue(main, "Money preview: the main frame has the row")
+		t:isTrue(other, "Money preview: the second frame has the row")
 		if not (main and other) then
 			return
 		end
-		check(main.amount, 12345, "Money preview: the main frame's row was filled once")
-		check(other.amount, 12345, "Money preview: the second frame's row was filled once")
-		check(coinDisplayShown(main), true, "Money preview: coins on the main frame")
-		check(coinDisplayShown(other), false, "Money preview: no coins with plain text")
-		check(coinsShown(other), false, "Money preview: no wallet coins with the total off")
-	end, done)
-end
-
--- ── Running it all ───────────────────────────────────────────────────────────
-
---- Wait for the existing suites and probes, which do their own recording.
-local function existing(name, start, wait)
-	return {
-		name = name,
-		tags = { "core" },
-		run = function(done)
-			start()
-			C_Timer.After(wait, done)
-		end,
-	}
-end
-
---- Every check, with the tags that pick it. `core` always runs. `recent` marks the checks written
---- for the release being verified: a plain /rlf verify runs core plus recent, and when that release
---- ships its checks lose `recent` and stay available under their area tags and `all`.
-local function buildSteps()
-	return {
-		existing("Integration test", function()
-			TestMode:IntegrationTest()
-		end, 3.5),
-		existing("Config test", function()
-			TestMode:ConfigTest()
-		end, 5),
-		existing("Item probe", function()
-			TestMode:DebugProbe()
-		end, 3),
-		{
-			name = "Test rows, then the edge audit", -- nocheck
-			tags = { "core" },
-			timeout = 20,
-			run = function(done)
-				TestMode:FireTestRows()
-				C_Timer.After(5, function()
-					TestMode:AuditRowEdges()
-					C_Timer.After(1, done)
-				end)
-			end,
-		},
-		{ name = "Options render", tags = { "core" }, run = verifyOptionsRender }, -- nocheck
-		{
-			name = "Highlight styles and corner indicators", -- nocheck
-			tags = { "highlights" },
-			timeout = 25,
-			run = verifyHighlightRows,
-		},
-		{ name = "Junk coin", tags = { "highlights" }, timeout = 25, run = verifyJunkCoin }, -- nocheck
-		{
-			name = "Quest item and quest starter highlights", -- nocheck
-			tags = { "highlights" },
-			timeout = 25,
-			run = verifyQuestHighlights,
-		},
-		{ name = "Summaries", tags = { "rows" }, timeout = 25, run = verifySummaries }, -- nocheck
-		{ name = "Keep rows until dismissed", tags = { "rows" }, timeout = 25, run = verifyKeepRows }, -- nocheck
-		{
-			name = "Secondary text on the same line", -- nocheck
-			tags = { "text" },
-			timeout = 25,
-			run = verifyInlineSecondaryText,
-		},
-		{
-			name = "Icon skin Square", -- nocheck
-			tags = { "icons" },
-			timeout = 25,
-			run = function(done)
-				verifyIconSkin(G_RLF.IconSkin.SQUARE, done)
-			end,
-		},
-		{
-			name = "Icon skin EllesmereUI", -- nocheck
-			tags = { "icons" },
-			timeout = 25,
-			run = function(done)
-				verifyIconSkin(G_RLF.IconSkin.ELLESMERE, done)
-			end,
-		},
-		{ name = "Icon skin off", tags = { "icons" }, timeout = 25, run = verifyIconSkinOff }, -- nocheck
-		{ name = "Party Loot minimum quality", tags = { "party" }, run = verifyPartyLootFilter }, -- nocheck
-		{ name = "Item events", tags = { "items" }, timeout = 25, run = verifyItemEvents }, -- nocheck
-		{ name = "Item merge", tags = { "items" }, timeout = 25, run = verifyItemMerge }, -- nocheck
-		{
-			name = "Item gear and plain prices", -- nocheck
-			tags = { "items" },
-			timeout = 25,
-			run = verifyItemGearAndPlainPrices,
-		}, -- nocheck
-		{ name = "Item quest color", tags = { "items" }, timeout = 25, run = verifyItemQuestColor }, -- nocheck
-		{ name = "Item upgrade", tags = { "items" }, timeout = 25, run = verifyItemUpgrade }, -- nocheck
-		{ name = "Item sound, shown", tags = { "items" }, timeout = 25, run = verifyItemSoundShown }, -- nocheck
-		{ name = "Item filtered everywhere", tags = { "items" }, timeout = 25, run = verifyItemFiltered }, -- nocheck
-		{ name = "Item test mode sound", tags = { "items" }, timeout = 25, run = verifyItemTestModeSilent }, -- nocheck
-		{ name = "Money events", tags = { "money" }, timeout = 25, run = verifyMoneyEvents }, -- nocheck
-		{ name = "Money per frame", tags = { "money", "recent" }, timeout = 25, run = verifyMoneyPerFrame }, -- nocheck
-		{ name = "Money preview", tags = { "money", "recent" }, timeout = 25, run = verifyMoneyPreview }, -- nocheck
-		{ name = "Money sound controls", tags = { "sound" }, run = verifySoundControls }, -- nocheck
-	}
-end
-
---- Every tag the steps carry, sorted, for /rlf verify list and the unknown-tag message.
-local function allTags(steps)
-	local seen, list = {}, {}
-	for _, step in ipairs(steps) do
-		for _, tag in ipairs(step.tags or {}) do
-			if not seen[tag] then
-				seen[tag] = true
-				table.insert(list, tag)
-			end
-		end
-	end
-	table.sort(list)
-	return list
-end
-
-local function hasTag(step, wanted)
-	for _, tag in ipairs(step.tags or {}) do
-		if wanted[tag] then
-			return true
-		end
-	end
-	return false
-end
-
---- Split what was typed after "verify" into words: `noreload`, `all`, `list`, and tags.
----@param args string?
----@return table
-local function parseArgs(args)
-	local parsed = { tags = {}, tagCount = 0 }
-	for word in (args or ""):lower():gmatch("%S+") do
-		if word == "noreload" then
-			parsed.noReload = true
-		elseif word == "all" then
-			parsed.all = true
-		elseif word == "list" then
-			parsed.list = true
-		else
-			parsed.tags[word] = true
-			parsed.tagCount = parsed.tagCount + 1
-		end
-	end
-	return parsed
-end
-
---- The steps a run covers. Nothing named: core and recent. Tags named: core and those tags.
---- `all`: everything. Also returns the tags nobody carries, so a typo is reported rather than
---- quietly running less than was asked for.
----@return table[] selected, string[] unknown, table[] skipped
-local function selectSteps(steps, parsed)
-	local known = {}
-	for _, tag in ipairs(allTags(steps)) do
-		known[tag] = true
-	end
-	local unknown = {}
-	for tag in pairs(parsed.tags) do
-		if not known[tag] then
-			table.insert(unknown, tag)
-		end
-	end
-	table.sort(unknown)
-
-	local wanted = { core = true }
-	if parsed.tagCount == 0 then
-		wanted.recent = true
-	else
-		for tag in pairs(parsed.tags) do
-			wanted[tag] = true
-		end
-	end
-
-	local selected, skipped = {}, {}
-	for _, step in ipairs(steps) do
-		if parsed.all or hasTag(step, wanted) then
-			table.insert(selected, step)
-		else
-			table.insert(skipped, step)
-		end
-	end
-	return selected, unknown, skipped
-end
-
-local function stepNames(steps)
-	local names = {}
-	for _, step in ipairs(steps) do
-		table.insert(names, step.name)
-	end
-	return table.concat(names, ", ")
-end
-
-local function printList(steps)
-	G_RLF:Print("Verify steps (tag: steps). A plain /rlf verify runs core and recent.") -- nocheck
-	for _, step in ipairs(steps) do
-		G_RLF:Print(("  %s [%s]"):format(step.name, table.concat(step.tags or {}, ", "))) -- nocheck
-	end
-end
-
-local function runSequence(steps, index, onDone)
-	local step = steps[index]
-	if not step then
-		onDone()
-		return
-	end
-	note("-- " .. step.name)
-	G_RLF.LootDisplay:HideLoot()
-	local finished = false
-	local function proceed()
-		if finished then
-			return
-		end
-		finished = true
-		runSequence(steps, index + 1, onDone)
-	end
-	local ok, err = pcall(step.run, proceed)
-	if not ok then
-		check(false, true, step.name .. ": " .. tostring(err))
-		proceed()
-		return
-	end
-	-- A step that never says it is done must not stall the whole run.
-	C_Timer.After(step.timeout or 15, function()
-		if not finished then
-			check(false, true, step.name .. ": did not finish in time")
-			proceed()
-		end
+		t:check(main.amount, 12345, "Money preview: the main frame's row was filled once")
+		t:check(other.amount, 12345, "Money preview: the second frame's row was filled once")
+		t:check(coinDisplayShown(main), true, "Money preview: coins on the main frame")
+		t:check(coinDisplayShown(other), false, "Money preview: no coins with plain text")
+		t:check(coinsShown(other), false, "Money preview: no wallet coins with the total off")
 	end)
 end
 
---- ReloadUI is protected: it only works from a click. Blizzard's StaticPopup code touches a
---- protected gamepad function when it is shown from addon code, so this is a small frame of our own.
-local reloadPrompt
-local function showReloadPrompt()
-	if not reloadPrompt then
-		reloadPrompt = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
-		reloadPrompt:SetSize(320, 90)
-		reloadPrompt:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
-		reloadPrompt:SetFrameStrata("DIALOG")
-		reloadPrompt:SetBackdrop({
-			bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-			edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-			edgeSize = 16,
-			insets = { left = 4, right = 4, top = 4, bottom = 4 },
-		})
-		local label = reloadPrompt:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-		label:SetPoint("TOP", 0, -16)
-		label:SetText("RPGLootFeed Verify finished. Reload to save the results.") -- nocheck
-		local button = CreateFrame("Button", nil, reloadPrompt, "UIPanelButtonTemplate")
-		button:SetSize(120, 26)
-		button:SetPoint("BOTTOM", 0, 14)
-		button:SetText(RELOADUI)
-		button:SetScript("OnClick", function()
-			ReloadUI()
-		end)
-	end
-	reloadPrompt:Show()
+-- ── The steps ────────────────────────────────────────────────────────────────
+
+--- Register a step. Every step starts with no rows on screen.
+--- `core` always runs. `recent` marks the checks written for the release being verified: a plain
+--- /rlf verify runs core plus recent, and when that release ships its checks lose `recent` and
+--- stay available under their area tags and `all`.
+---@param name string
+---@param tags string[]
+---@param run fun(t: LibGameTestContext)
+---@param opts? { sync?: boolean, timeout?: number } A step lasts until `t:done()` unless `sync`
+local function step(name, tags, run, opts)
+	opts = opts or {}
+	verify:Step({
+		name = name,
+		tags = tags,
+		async = not opts.sync,
+		timeout = opts.timeout,
+		run = function(t)
+			G_RLF.LootDisplay:HideLoot()
+			run(t)
+		end,
+	})
 end
+
+--- Wait for the existing suites and probes, which do their own recording.
+local function existing(name, start, wait)
+	step(name, { "core" }, function(t)
+		start()
+		C_Timer.After(wait, function()
+			t:done()
+		end)
+	end)
+end
+
+existing("Integration test", function() -- nocheck
+	TestMode:IntegrationTest()
+end, 3.5)
+existing("Config test", function() -- nocheck
+	TestMode:ConfigTest()
+end, 5)
+existing("Item probe", function() -- nocheck
+	TestMode:DebugProbe()
+end, 3)
+step("Test rows, then the edge audit", { "core" }, function(t) -- nocheck
+	TestMode:FireTestRows()
+	C_Timer.After(5, function()
+		TestMode:AuditRowEdges()
+		C_Timer.After(1, function()
+			t:done()
+		end)
+	end)
+end, { timeout = 20 })
+step("Options render", { "core" }, verifyOptionsRender) -- nocheck
+step("Highlight styles and corner indicators", { "highlights" }, verifyHighlightRows) -- nocheck
+step("Junk coin", { "highlights" }, verifyJunkCoin) -- nocheck
+step("Quest item and quest starter highlights", { "highlights" }, verifyQuestHighlights) -- nocheck
+step("Summaries", { "rows" }, verifySummaries) -- nocheck
+step("Keep rows until dismissed", { "rows" }, verifyKeepRows) -- nocheck
+step("Secondary text on the same line", { "text" }, verifyInlineSecondaryText) -- nocheck
+step("Icon skin Square", { "icons" }, function(t) -- nocheck
+	verifyIconSkin(G_RLF.IconSkin.SQUARE, t)
+end)
+step("Icon skin EllesmereUI", { "icons" }, function(t) -- nocheck
+	verifyIconSkin(G_RLF.IconSkin.ELLESMERE, t)
+end)
+step("Icon skin off", { "icons" }, verifyIconSkinOff) -- nocheck
+step("Party Loot minimum quality", { "party" }, verifyPartyLootFilter, { sync = true }) -- nocheck
+step("Item events", { "items" }, verifyItemEvents) -- nocheck
+step("Item merge", { "items" }, verifyItemMerge) -- nocheck
+step("Item gear and plain prices", { "items" }, verifyItemGearAndPlainPrices) -- nocheck
+step("Item quest color", { "items" }, verifyItemQuestColor) -- nocheck
+step("Item upgrade", { "items" }, verifyItemUpgrade) -- nocheck
+step("Item sound, shown", { "items" }, verifyItemSoundShown) -- nocheck
+step("Item filtered everywhere", { "items" }, verifyItemFiltered) -- nocheck
+step("Item test mode sound", { "items" }, verifyItemTestModeSilent) -- nocheck
+step("Money events", { "money" }, verifyMoneyEvents) -- nocheck
+step("Money per frame", { "money", "recent" }, verifyMoneyPerFrame) -- nocheck
+step("Money preview", { "money", "recent" }, verifyMoneyPreview) -- nocheck
+step("Money sound controls", { "sound" }, verifySoundControls, { sync = true }) -- nocheck
+
+-- ── Running them ─────────────────────────────────────────────────────────────
 
 --- Check this build on the client it is running on, with nobody playing. Ends by asking for a click
 --- on Reload, which saves the results to disk, unless `noreload` is among the words.
@@ -1526,38 +1325,35 @@ end
 --- `list`) and pick the steps beside core.
 ---@param args? string
 function TestMode:VerifyAll(args)
-	local parsed = parseArgs(args)
-	local steps = buildSteps()
-	if parsed.list then
-		printList(steps)
-		return
+	local words, has, named = {}, {}, false
+	for word in (args or ""):lower():gmatch("%S+") do
+		table.insert(words, word)
+		has[word] = true
+		named = named or (word ~= "all" and word ~= "list" and word ~= "noreload")
 	end
-	local selected, unknown, skipped = selectSteps(steps, parsed)
-	if #unknown > 0 then
-		G_RLF:Print( -- nocheck
-			("Verify: no step has the tag %s. Tags: %s, all, noreload."):format(
-				table.concat(unknown, ", "),
-				table.concat(allTags(steps), ", ")
-			)
-		)
+	if has.list then
+		G_RLF:Print("Verify steps (name [tags]). A plain /rlf verify runs core and recent.") -- nocheck
+		verify:Run(words)
 		return
 	end
 	if not self.integrationTestReady then
-		note("Verify: the loot display is not ready yet; try again in a moment")
-		G_RLF:Print("Verify: the loot display is not ready yet; try again in a moment") -- nocheck
+		verify.store:Note(SUITE, "Verify: the loot display is not ready yet; try again in a moment") -- nocheck
 		return
 	end
-	if self.verifying then
-		G_RLF:Print("Verify is already running") -- nocheck
+	-- NewVerify picks only the tags it is given; core runs beside them here.
+	local asked = { unpack(words) }
+	if named then
+		table.insert(asked, "core")
+	end
+	if not verify:Run(asked) then
 		return
 	end
-	self.verifying = true
-
-	runner:reset()
-	TestMode:BeginTestRun(SUITE)
+	local selection = verify.selection
+	selection.words = words
 	local _, _, _, interface = GetBuildInfo()
-	note(
-		("Verify on %s, interface %s, Forever: %s, project %s, Vendor addon: %s"):format(
+	verify.store:Note(
+		SUITE,
+		("Verify on %s, interface %s, Forever: %s, project %s, Vendor addon: %s"):format( -- nocheck
 			tostring(G_RLF.addonVersion),
 			tostring(interface),
 			tostring(G_RLF:IsForever()),
@@ -1565,30 +1361,12 @@ function TestMode:VerifyAll(args)
 			tostring(G_RLF.WoWAPI.Summaries.IsVendorAvailable())
 		)
 	)
-	note(("Verify ran %d of %d steps: %s"):format(#selected, #steps, stepNames(selected)))
-	if #skipped > 0 then
-		note("Verify did not run: " .. stepNames(skipped))
-	end
 	G_RLF:Print( -- nocheck
-		("Verify started (%d of %d steps); it takes up to a minute, then asks you to click Reload."):format(
-			#selected,
-			#steps
+		("Verify started (%d of %d steps); it takes up to a minute, then asks you to click Reload."):format( -- nocheck
+			#verify.steps - #selection.notRun,
+			#verify.steps
 		)
 	)
-
-	runSequence(selected, 1, function()
-		G_RLF.LootDisplay:HideLoot()
-		runner:displayResults()
-		self.verifying = false
-		if parsed.noReload then
-			G_RLF:Print("Verify done. /reload to save the results.") -- nocheck
-			return
-		end
-		-- ReloadUI is protected: it only works from a click, so ask for one.
-		G_RLF:Print("Verify done. Click Reload to save the results.") -- nocheck
-		showReloadPrompt()
-	end)
 end
 
--- trunk-ignore-end(no-invalid-prints/invalid-print)
 --@end-alpha@

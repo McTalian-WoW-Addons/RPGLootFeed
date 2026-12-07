@@ -31,8 +31,8 @@ local store = LibGameTest:NewResultsStore({
 })
 
 --- The window that lists each suite's last run and the runs before it, with a button per suite
---- that /rlf verify runs. It is built on first use. LibGameTest releases before MINOR 2 have no
---- window, so the addon still loads against them and says so when asked.
+--- that /rlf verify runs. It is built on first use. VerifyAll.lua needs LibGameTest MINOR 4 when it
+--- loads, which the .pkgmeta pin provides.
 ---@type table?
 local resultsWindow
 
@@ -89,6 +89,14 @@ function TestMode:ToggleResultsWindow()
 		return
 	end
 	resultsWindow:Toggle()
+end
+
+--- A LibGameTest step runner that saves into the same store, so the results window shows it.
+--- Needs LibGameTest-1.0 MINOR 4, which the .pkgmeta pin provides.
+---@param opts? table suite, printLine, printHeader, defaultTags
+---@return LibGameTestVerify
+function TestMode:NewVerify(opts)
+	return LibGameTest:NewVerify(store, opts)
 end
 
 --- Start a fresh record for a suite; call at the top of a run. A suite that only records notes

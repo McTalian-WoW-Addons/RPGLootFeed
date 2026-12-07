@@ -1,0 +1,24 @@
+name: pr assign reviewer
+
+# Notifies the maintainer when a PR is marked ready for review.
+# Uses pull_request: GitHub blocks pull_request_target in public repositories by
+# default. Fork PRs have a read-only token and are not assigned.
+
+on:
+  pull_request:
+    types: [ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: pr-assign-reviewer-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  assign:
+    permissions:
+      pull-requests: write
+    # trunk-ignore(pinact/unpinned-action)
+    uses: McTalian-WoW-Addons/wow-build-tools/.github/workflows/assign-reviewer.yml@v2
+    with:
+      assignee: McTalian
