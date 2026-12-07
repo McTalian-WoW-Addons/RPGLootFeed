@@ -3,7 +3,8 @@
 Alpha builds carry in-game checks. `/rlf verify` runs them on the client you are logged into, with
 nobody playing, and the results are read back over SSH from the saved variables. A plain run covers the
 `core` steps and the `recent` ones; use `/rlf verify all` before a release, and a tag after a change
-that touches one area. It is the same pass that fills the Verification table in a PR body.
+that touches one area. It is the same pass that fills the Verification table in a PR body. The command
+is declared in `.claude/repo.json` (`verify`) and runs on LibGameTest-1.0's `NewVerify`.
 
 ## What `/rlf verify` runs
 
@@ -25,24 +26,36 @@ mode), Money public events (`money`), money sound controls (`sound`).
 
 - `recent` marks the steps written for the release being verified. When that release ships, drop the
   tag from them: they stay under their area tag and `all`.
-- The saved results note which steps ran and which did not; check it before reading a pass as full.
+- Check what ran and what was skipped before reading a pass as full. `deck.py results` shows only
+  counts, failures and notes: an errored or timed-out step is a failure there, and a note says how
+  many steps ran. Skip reasons are in the saved suite's `selection`:
+
+  ```bash
+  deck.py log --flavor <name> --path global.testResults.Verify.selection.skipped --limit 0
+  ```
+
+  `selection.notRun` lists the steps the words left out. In game, `/rlf results` then **Copy text**
+  shows the skips too. `0 of 0 entries match` means none were saved.
+
 - It only exists in alpha builds (`--@alpha@` block, `GameTesting/VerifyAll.lua`).
-- **Reload is a button on purpose.** `ReloadUI` is protected and addon code may not call it; it works
-  only from a click. Do not use `StaticPopup_Show` for the prompt: on a gamepad client it made
-  Blizzard's popup code call a protected function and BugGrabber blamed the addon. The prompt is our own frame.
+- The run ends with LibGameTest's **Reload** button; click it to save the results.
+- LibGameTest-1.0 is pinned to a commit in `.pkgmeta`; move the pin to pick up a library change.
 - A step that errors is recorded and the run continues; every setting the run changes is put back.
 - It cannot judge how a row looks or how a sound sounds. Check those by eye on one flavor.
-- To add a check, add a step with its tags to `buildSteps()` in `VerifyAll.lua`. Hard-coded strings in that file
-  need a trailing `-- nocheck` for `check_translations`.
+- To add a check, register it with `step(name, tags, run)` in `VerifyAll.lua`. Assert through the
+  step's context (`t:check`, `t:isTrue`, `t:note`) and change settings with `t.undo:set`. A step ends
+  at `t:done()` (`runScenario` calls it for you) and times out after 25 seconds. The fourth argument
+  `{ sync = true }` ends it when `run` returns instead; `{ timeout = n }` changes the limit.
+  Hard-coded strings in that file need a trailing `-- nocheck` for `check_translations`.
 
 ## What each feature PR adds (`public-api` epic)
 
 - Add verify steps for the PR's own changes, tagged with their area and `recent`.
 - Drive the module's own entry point (an event handler, `OnItemReadyToShow`) where practical, so the
   module-to-row path is covered.
-- Record calls to a service (sound, a message listener) with a stand-in set through the step's undo
-  helper, and leave no made-up data behind.
-- Where a client lacks an item, API or atlas, note SKIPPED instead of failing.
+- Record calls to a service (sound, a message listener) with a stand-in set through `t.undo:set`,
+  and leave no made-up data behind.
+- Where a client lacks an item, API or atlas, `t:skip(name, reason)` instead of failing.
 - List as manual in the PR only what a script cannot check.
 
 ## The per-flavor flow

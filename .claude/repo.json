@@ -1,0 +1,13 @@
+{
+  "verify": {
+    "command": "/rlf verify",
+    "suite": "Verify",
+    "alsoRead": ["Smoke Test", "Smoke Test: Items", "Integration Test"],
+    "full": "all",
+    "list": "list",
+    "noReload": "noreload",
+    "endsWith": "reload-click",
+    "stepsFile": "RPGLootFeed/GameTesting/VerifyAll.lua",
+    "doc": "docs/agent/verification.md"
+  }
+}
