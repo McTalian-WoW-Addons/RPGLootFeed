@@ -18,6 +18,10 @@ local TestMode = G_RLF.RLF:GetModule(G_RLF.SupportModule.TestMode) --[[@as RLF_T
 --- looks; it checks that the row has the right parts, in the right places, which is what differs
 --- from one client to another.
 ---
+--- Searching for the steps: there is no `name =` or `tags =` per step. They are registered at the
+--- bottom of this file as step(name, { tags }, run, opts), and existing(name, start, wait) for the
+--- `core` ones that wrap another suite.
+---
 --- `t` is a step's LibGameTest context. Its calls do nothing once the step has ended, so a late
 --- callback cannot add to a later step. `ctx` is a scenario's own state.
 
@@ -89,22 +93,35 @@ end
 
 --- Run one scenario: set things up, wait for the rows to settle, check, end the step (which puts
 --- every setting back). `verifyFn`, and each later look, may return { delay, verify } to look
---- again after more time.
+--- again after more time. With `after`, it runs instead of ending the step, also when `setup` or a
+--- look errors, so a step's next scenario does not depend on this one.
 ---@param t LibGameTestContext
 ---@param name string
 ---@param delay number Seconds to wait before verifying
 ---@param setup fun(ctx: table)
 ---@param verifyFn fun(ctx: table): table?
-local function runScenario(t, name, delay, setup, verifyFn)
+---@param after? fun()
+local function runScenario(t, name, delay, setup, verifyFn, after)
 	local ctx = {}
+	local function finish()
+		-- An item that loads after this must not start anything.
+		ctx.closed = true
+		if after then
+			G_RLF.LootDisplay:HideLoot()
+			after()
+		else
+			t:done()
+			G_RLF.LootDisplay:HideLoot()
+		end
+	end
 	local ok, err = pcall(setup, ctx)
 	if not ok then
 		t:check(false, true, name .. ": setup failed: " .. tostring(err))
-		t:done()
+		finish()
 		return
 	end
-	local function look(after, fn, label)
-		C_Timer.After(after, function()
+	local function look(wait, fn, label)
+		C_Timer.After(wait, function()
 			local fok, result = pcall(fn, ctx)
 			if not fok then
 				t:check(false, true, label .. ": " .. tostring(result))
@@ -112,10 +129,7 @@ local function runScenario(t, name, delay, setup, verifyFn)
 				look(result.delay, result.verify, name .. " (later)")
 				return
 			end
-			-- An item that loads after this must not start anything.
-			ctx.closed = true
-			t:done()
-			G_RLF.LootDisplay:HideLoot()
+			finish()
 		end)
 	end
 	look(delay, verifyFn, name)
@@ -640,31 +654,28 @@ local function verifyMoneyEvents(t)
 		event.key = key
 		return G_RLF.PublicStream:Publish(event)
 	end
-	runScenario(t, "Money events", 2.5, function(ctx)
-		t.undo:set(features().money, "onlyIncome", true)
-		ctx.published = publish("VERIFY_MONEY_INCOME", 12345)
-	end, function(ctx)
-		local function spending()
-			G_RLF.LootDisplay:HideLoot()
+	local function spending()
+		runScenario(t, "Money events, spending", 3, function()
 			t.undo:set(features().money, "onlyIncome", false)
 			publish("VERIFY_MONEY_SPEND", 12345)
 			publish("VERIFY_MONEY_SPEND", -100)
-			return {
-				delay = 3,
-				verify = function()
-					local row = mainFrame():GetRow("VERIFY_MONEY_SPEND")
-					t:isTrue(row, "Money events: the spending row is on screen")
-					if row then
-						t:check(row.amount, 12245, "Money events: spending merges into the row without only income")
-					end
-				end,
-			}
-		end
+		end, function()
+			local row = mainFrame():GetRow("VERIFY_MONEY_SPEND")
+			t:isTrue(row, "Money events: the spending row is on screen")
+			if row then
+				t:check(row.amount, 12245, "Money events: spending merges into the row without only income")
+			end
+		end)
+	end
+	runScenario(t, "Money events, only income", 2.5, function(ctx)
+		t.undo:set(features().money, "onlyIncome", true)
+		ctx.published = publish("VERIFY_MONEY_INCOME", 12345)
+	end, function(ctx)
 		t:isTrue(ctx.published, "Money events: the event is published")
 		local row = mainFrame():GetRow("VERIFY_MONEY_INCOME")
 		t:isTrue(row, "Money events: the row is on screen")
 		if not row then
-			return spending()
+			return
 		end
 		t:check(row.amount, 12345, "Money events: the row holds the event's copper")
 		publish("VERIFY_MONEY_INCOME", -100)
@@ -672,10 +683,9 @@ local function verifyMoneyEvents(t)
 			delay = 1,
 			verify = function()
 				t:check(row.amount, 12345, "Money events: only income keeps spending off the frame")
-				return spending()
 			end,
 		}
-	end)
+	end, spending)
 end
 
 --- Item rows come from public events: the row keeps the event's own link, and each frame's

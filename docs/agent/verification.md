@@ -26,18 +26,27 @@ mode), Money public events (`money`), money sound controls (`sound`).
 
 - `recent` marks the steps written for the release being verified. When that release ships, drop the
   tag from them: they stay under their area tag and `all`.
-- The saved suite's `selection` lists the steps that ran, did not run, errored or timed out, and the
-  cases skipped; check it before reading a pass as full.
+- Check what ran and what was skipped before reading a pass as full. `deck.py results` shows only
+  counts, failures and notes: an errored or timed-out step is a failure there, and a note says how
+  many steps ran. Skip reasons are in the saved suite's `selection`:
+
+  ```bash
+  deck.py log --flavor <name> --path global.testResults.Verify.selection.skipped --limit 0
+  ```
+
+  `selection.notRun` lists the steps the words left out. In game, `/rlf results` then **Copy text**
+  shows the skips too. `0 of 0 entries match` means none were saved.
+
 - It only exists in alpha builds (`--@alpha@` block, `GameTesting/VerifyAll.lua`).
-- **Reload is a button on purpose.** `ReloadUI` is protected and works only from a click. The button
-  is LibGameTest's own frame, not a `StaticPopup`, which taints on gamepad.
+- The run ends with LibGameTest's **Reload** button; click it to save the results.
 - LibGameTest-1.0 is pinned to a commit in `.pkgmeta`; move the pin to pick up a library change.
 - A step that errors is recorded and the run continues; every setting the run changes is put back.
 - It cannot judge how a row looks or how a sound sounds. Check those by eye on one flavor.
 - To add a check, register it with `step(name, tags, run)` in `VerifyAll.lua`. Assert through the
-  step's context (`t:check`, `t:isTrue`, `t:note`), change settings with `t.undo:set`, and end with
-  `t:done()` unless the step is `sync`; `runScenario` does the ending for you. Hard-coded strings in
-  that file need a trailing `-- nocheck` for `check_translations`.
+  step's context (`t:check`, `t:isTrue`, `t:note`) and change settings with `t.undo:set`. A step ends
+  at `t:done()` (`runScenario` calls it for you) and times out after 25 seconds. The fourth argument
+  `{ sync = true }` ends it when `run` returns instead; `{ timeout = n }` changes the limit.
+  Hard-coded strings in that file need a trailing `-- nocheck` for `check_translations`.
 
 ## What each feature PR adds (`public-api` epic)
 

@@ -1,11 +1,9 @@
 local assert = require("luassert")
-local match = require("luassert.match")
 local busted = require("busted")
 local after_each = busted.after_each
 local before_each = busted.before_each
 local describe = busted.describe
 local it = busted.it
-local stub = require("luassert.stub")
 
 --- The parts of LibGameTest's step context the steps use, with the library's undo rules.
 local function newContext()
@@ -130,7 +128,7 @@ describe("VerifyAll", function()
 				return false
 			end,
 		}
-		assert(loadfile("RPGLootFeed/GameTesting/VerifyAll.lua"))("RPGLootFeed", ns)
+		assert(loadfile("RPGLootFeed/GameTesting/VerifyAll.lua"))("TestAddon", ns)
 	end)
 
 	after_each(function()
@@ -241,7 +239,9 @@ describe("VerifyAll", function()
 			assert.are.equal(1, features.partyLoot.minQuality)
 		end)
 
-		it("looks at Money events three times, then ends once with settings restored", function()
+		--- Money on, with a stand-in frame: spending merges into a row unless only income is on.
+		--- `failFor` is a row key whose publish raises.
+		local function runMoneyEvents(failFor)
 			modules.Money = {
 				IsEnabled = function()
 					return true
@@ -250,9 +250,11 @@ describe("VerifyAll", function()
 					return { copper = copper }
 				end,
 			}
-			-- Stands in for the frame: spending merges unless only income is on.
 			ns.PublicStream = {
 				Publish = function(_, event)
+					if failFor and event.key == failFor.key and (event.copper < 0) == failFor.spend then
+						error("publish failed")
+					end
 					local row = rows[event.key] or { amount = 0 }
 					rows[event.key] = row
 					if event.copper > 0 or not features.money.onlyIncome then
@@ -261,17 +263,33 @@ describe("VerifyAll", function()
 					return true
 				end,
 			}
-			local hide = stub(ns.LootDisplay, "HideLoot")
-
 			local t = newContext()
 			stepNamed("Money events").run(t)
 			flushTimers()
+			return t
+		end
 
+		local SPENDING = "Money events: spending merges into the row without only income"
+
+		it("checks only income, then spending, and ends once with settings restored", function()
+			local t = runMoneyEvents()
 			assert.is_true(t.checks["Money events: only income keeps spending off the frame"])
-			assert.is_true(t.checks["Money events: spending merges into the row without only income"])
+			assert.is_true(t.checks[SPENDING])
 			assert.are.equal(1, t.doneCount)
 			assert.is_nil(features.money.onlyIncome)
-			assert.stub(hide).was.called_with(match.is_ref(ns.LootDisplay))
+		end)
+
+		it("still checks spending when the only income setup errors", function()
+			local t = runMoneyEvents({ key = "VERIFY_MONEY_INCOME", spend = false })
+			assert.is_true(t.checks[SPENDING])
+			assert.are.equal(1, t.doneCount)
+			assert.is_nil(features.money.onlyIncome)
+		end)
+
+		it("still checks spending when an only income look errors", function()
+			local t = runMoneyEvents({ key = "VERIFY_MONEY_INCOME", spend = true })
+			assert.is_true(t.checks[SPENDING])
+			assert.are.equal(1, t.doneCount)
 		end)
 	end)
 end)
