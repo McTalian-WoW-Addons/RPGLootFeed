@@ -1,11 +1,11 @@
 name: pr assign reviewer
 
 # Notifies the maintainer when a PR is marked ready for review.
-# pull_request_target runs this file from the base branch, so it also covers
-# fork PRs. The shared workflow checks out nothing.
+# Uses pull_request: GitHub blocks pull_request_target in public repositories by
+# default. Fork PRs have a read-only token and are not assigned.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [ready_for_review]
 
 permissions: {}
