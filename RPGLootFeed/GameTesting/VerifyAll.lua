@@ -1061,35 +1061,45 @@ local function destroyLeftoverTempFrames()
 	end
 end
 
---- Money on the main frame and on a temporary second frame, and on no other, with settings
---- that make the two look different. The second frame is destroyed again when the step ends.
+--- A temporary copy of the main frame with every feature off, above it. Destroyed again when
+--- the step ends, after the settings changed from here on are put back.
 ---@param t LibGameTestContext
----@return integer frameId The temporary frame
-local function moneyOnTwoFrames(t)
+---@return integer frameId
+---@return table frame Its saved settings
+local function temporaryFrame(t)
 	G_RLF.LootDisplay:HideLoot()
 	destroyLeftoverTempFrames()
 	local frames = G_RLF.db.global.frames
-	for id, frame in pairs(frames) do
-		if id ~= MAIN and frame.features and frame.features.money then
+	local id = 9000
+	while rawget(frames, id) do
+		id = id + 1
+	end
+	local frame = deepCopy(frames[MAIN])
+	frame.name = "RLF Verify" -- nocheck
+	frame[TEMP_FRAME_MARKER] = true
+	for _, feature in pairs(frame.features) do
+		feature.enabled = false
+	end
+	frame.positioning.yOffset = (frame.positioning.yOffset or 0) + 300
+	frames[id] = frame
+	onUndo(t, function()
+		G_RLF.LootDisplay:DestroyFrame(id)
+	end)
+	G_RLF.LootDisplay:InitFrame(id)
+	return id, frame
+end
+
+--- Money on the main frame and on a temporary second frame, and on no other, with settings
+--- that make the two look different.
+---@param t LibGameTestContext
+---@return integer frameId The temporary frame
+local function moneyOnTwoFrames(t)
+	local secondId, second = temporaryFrame(t)
+	for id, frame in pairs(G_RLF.db.global.frames) do
+		if id ~= MAIN and id ~= secondId and frame.features and frame.features.money then
 			t.undo:set(frame.features.money, "enabled", false)
 		end
 	end
-	local secondId = 9000
-	while rawget(frames, secondId) do
-		secondId = secondId + 1
-	end
-	local second = deepCopy(frames[MAIN])
-	second.name = "RLF Verify" -- nocheck
-	second[TEMP_FRAME_MARKER] = true
-	for _, feature in pairs(second.features) do
-		feature.enabled = false
-	end
-	second.positioning.yOffset = (second.positioning.yOffset or 0) + 300
-	frames[secondId] = second
-	onUndo(t, function()
-		G_RLF.LootDisplay:DestroyFrame(secondId)
-	end)
-	G_RLF.LootDisplay:InitFrame(secondId)
 
 	local plain = second.features.money
 	plain.enabled = true
@@ -1134,40 +1144,51 @@ local function coinDisplayShown(row)
 	return row.CoinDisplay ~= nil and row.CoinDisplay:IsShown()
 end
 
+--- Stand-ins that keep made-up money silent, recording what was asked in ctx.sounds and ctx.mutes.
+local function recordMoneySounds(t, ctx)
+	ctx.sounds, ctx.mutes = {}, 0
+	t.undo:set(G_RLF.SoundService, "PlaySound", function(_, sound)
+		table.insert(ctx.sounds, sound)
+		return true
+	end)
+	t.undo:set(G_RLF.SoundService, "BeginMoneyLootMute", function()
+		ctx.mutes = ctx.mutes + 1
+	end)
+end
+
+--- A function that hands Money a made-up wallet change through its own event handler.
+---@param t LibGameTestContext
+---@param money RLF_Money
+---@return fun(copper: number)
+local function walletChanger(t, money)
+	local api = money.moneyApi
+	-- High enough that spending never takes the made-up wallet under zero.
+	local wallet = api.GetMoney() + 100000
+	t.undo:set(money, "startingMoney", money.startingMoney)
+	return function(copper)
+		local getMoney = api.GetMoney
+		money.startingMoney = wallet
+		api.GetMoney = function()
+			return wallet + copper
+		end
+		local ok, err = pcall(money.PLAYER_MONEY, money, "PLAYER_MONEY")
+		api.GetMoney = getMoney
+		assert(ok, err)
+	end
+end
+
 --- Each frame renders money with its own settings: coins, icon and wallet total on the main
 --- frame; plain text, no icon and accountant parentheses on the other. Only the second frame
 --- has the sound override, which still plays once and still mutes the game's coin sound.
 local function verifyMoneyPerFrame(t)
 	moneyScenario(t, "Money per frame", 2, function(ctx, money)
-		ctx.sounds, ctx.mutes = {}, 0
-		t.undo:set(G_RLF.SoundService, "PlaySound", function(_, sound)
-			table.insert(ctx.sounds, sound)
-			return true
-		end)
-		t.undo:set(G_RLF.SoundService, "BeginMoneyLootMute", function()
-			ctx.mutes = ctx.mutes + 1
-		end)
+		recordMoneySounds(t, ctx)
 		local second = G_RLF.db.global.frames[ctx.secondId].features.money
 		second.overrideMoneyLootSound = true
 		second.moneyLootSound = VERIFY_SOUND
 		money:LOOT_OPENED()
-
-		local api = money.moneyApi
-		-- High enough that the spending below never takes the made-up wallet under zero.
-		local wallet = api.GetMoney() + 100000
-		t.undo:set(money, "startingMoney", money.startingMoney)
-		local function change(copper)
-			local getMoney = api.GetMoney
-			money.startingMoney = wallet
-			api.GetMoney = function()
-				return wallet + copper
-			end
-			local ok, err = pcall(money.PLAYER_MONEY, money, "PLAYER_MONEY")
-			api.GetMoney = getMoney
-			assert(ok, err)
-		end
-		ctx.change = change
-		change(12345)
+		ctx.change = walletChanger(t, money)
+		ctx.change(12345)
 	end, function(ctx)
 		local main = mainFrame():GetRow("MONEY_LOOT")
 		local other = G_RLF.LootDisplay:GetFrame(ctx.secondId):GetRow("MONEY_LOOT")
@@ -1234,6 +1255,85 @@ local function verifyMoneyPreview(t)
 		t:check(coinDisplayShown(main), true, "Money preview: coins on the main frame")
 		t:check(coinDisplayShown(other), false, "Money preview: no coins with plain text")
 		t:check(coinsShown(other), false, "Money preview: no wallet coins with the total off")
+	end)
+end
+
+--- With the override on both frames, the lower-numbered frame's sound plays, once. An override
+--- on a frame that does not show Money mutes nothing.
+local function verifyMoneyTwoOverrides(t)
+	moneyScenario(t, "Money sounds", 2, function(ctx, money)
+		recordMoneySounds(t, ctx)
+		local main = features().money
+		t.undo:set(main, "overrideMoneyLootSound", true)
+		t.undo:set(main, "moneyLootSound", VERIFY_SOUND)
+		local second = G_RLF.db.global.frames[ctx.secondId].features.money
+		second.overrideMoneyLootSound = true
+		second.moneyLootSound = VERIFY_SOUND .. "_SECOND"
+		walletChanger(t, money)(12345)
+	end, function(ctx)
+		t:check(#ctx.sounds, 1, "Money sounds: one request with two overriding frames")
+		t:check(ctx.sounds[1], VERIFY_SOUND, "Money sounds: it is the lower-numbered frame's sound")
+		local money = G_RLF.RLF:GetModule(G_RLF.FeatureModule.Money) --[[@as RLF_Money]]
+		features().money.overrideMoneyLootSound = false
+		G_RLF.db.global.frames[ctx.secondId].features.money.enabled = false
+		ctx.mutes = 0
+		money:LOOT_OPENED()
+		t:check(ctx.mutes, 0, "Money sounds: no mute when no frame showing Money has the override")
+	end)
+end
+
+--- Preview rows of modules other than Money: each goes to the frame it was built for. A module
+--- not scoped to its frame would fill each row once per frame, so the amounts would add up.
+local function verifyPreviewRouting(t)
+	local name = "Preview routing" -- nocheck
+	local function module(featureName)
+		local found = G_RLF.RLF:GetModule(G_RLF.FeatureModule[featureName])
+		return found and found:IsEnabled()
+	end
+	local other
+	if module("Experience") then
+		other = { feature = "experience", key = "sample_xp", amount = 1500 }
+	elseif module("Currency") then
+		other = { feature = "currency", key = "sample_currency", amount = 50 }
+	end
+	if not (module("ItemLoot") and module("Money") and other) then
+		t:skip(name, "needs Item Loot, Money, and Experience or Currency")
+		t:done()
+		return
+	end
+	runScenario(t, name, 1.5, function(ctx)
+		local secondId, second = temporaryFrame(t)
+		ctx.secondId = secondId
+		-- Money is on the main frame only; the other two are on both.
+		local onMain = { itemLoot = true, money = true, [other.feature] = true }
+		for key, feature in pairs(features()) do
+			t.undo:set(feature, "enabled", onMain[key] or false)
+		end
+		second.features.itemLoot.enabled = true
+		second.features[other.feature].enabled = true
+		-- Added last, so undone first: the preview must be off before the frame is destroyed.
+		onUndo(t, function()
+			G_RLF.LootDisplay:HideSampleRows()
+		end)
+		G_RLF.LootDisplay:ShowSampleRows()
+	end, function(ctx)
+		local second = G_RLF.LootDisplay:GetFrame(ctx.secondId)
+		for label, frame in pairs({ main = mainFrame(), second = second }) do
+			local item = frame:GetRow("sample_item_loot")
+			t:check(item and item.amount, 2, name .. ": the " .. label .. " frame's item row was filled once")
+			local row = frame:GetRow(other.key)
+			t:check(
+				row and row.amount,
+				other.amount,
+				name .. ": the " .. label .. " frame's " .. other.feature .. " row was filled once"
+			)
+		end
+		t:isTrue(mainFrame():GetRow("sample_money_loot"), name .. ": the main frame has the Money row")
+		t:check(
+			second:GetRow("sample_money_loot"),
+			nil,
+			name .. ": a module off on the second frame has no preview row there"
+		)
 	end)
 end
 
@@ -1315,6 +1415,8 @@ step("Item test mode sound", { "items" }, verifyItemTestModeSilent) -- nocheck
 step("Money events", { "money" }, verifyMoneyEvents) -- nocheck
 step("Money per frame", { "money", "recent" }, verifyMoneyPerFrame) -- nocheck
 step("Money preview", { "money", "recent" }, verifyMoneyPreview) -- nocheck
+step("Money sound with two overrides", { "money", "recent" }, verifyMoneyTwoOverrides) -- nocheck
+step("Preview rows stay on their own frame", { "rows", "recent" }, verifyPreviewRouting) -- nocheck
 step("Money sound controls", { "sound" }, verifySoundControls, { sync = true }) -- nocheck
 
 -- ── Running them ─────────────────────────────────────────────────────────────
