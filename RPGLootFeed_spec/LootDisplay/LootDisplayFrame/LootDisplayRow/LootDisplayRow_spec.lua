@@ -167,7 +167,9 @@ describe("LootDisplayRowMixin", function()
 					end,
 				})
 				local function element()
-					return ns.PublicEventRows:BuildElement({ type = "Other:Thing", key = "thing", quantity = 1 })
+					return ns.PublicEventRows
+						:BuildElement({ type = "Other:Thing", key = "thing", quantity = 1 })
+						.ForFrame(1)
 				end
 				local function shownColor()
 					local c = captures.showText

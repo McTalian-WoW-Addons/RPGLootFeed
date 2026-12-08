@@ -10,17 +10,18 @@ local moneyModule = require("RPGLootFeed_spec._mocks.Internal.moneyModule")
 describe("MoneyRenderer", function()
 	---@type table, RLF_Money, table
 	local ns, Money, seen
-	local config
+	local config, frameConfig
 
 	before_each(function()
 		ns, Money, seen = moneyModule()
 		config = ns.db.global.money
+		frameConfig = { features = { money = config } }
 	end)
 
 	--- Render an event of `quantity` copper onto a row already holding `total`.
 	local function render(quantity, total)
 		local event = Money:BuildEvent(quantity)
-		return seen.renderers.Money.Render(event, { total = total or 0 }, nil)
+		return seen.renderers.Money.Render(event, { total = total or 0 }, frameConfig)
 	end
 
 	it("registers for Money events, accumulating", function()
@@ -73,7 +74,7 @@ describe("MoneyRenderer", function()
 
 		it("shows the total the event carries", function()
 			local event = Money:BuildEvent(1, 12345)
-			local display = seen.renderers.Money.Render(event, { total = 0 }, nil)
+			local display = seen.renderers.Money.Render(event, { total = 0 }, frameConfig)
 
 			assert.same({ gold = 1, silver = 23, copper = 45 }, display.secondaryCoins)
 		end)
@@ -82,7 +83,7 @@ describe("MoneyRenderer", function()
 			local event = Money:BuildEvent(1)
 			event.money = nil
 
-			assert.equal(150, seen.renderers.Money.Render(event, { total = 0 }, nil).secondaryCoins.gold)
+			assert.equal(150, seen.renderers.Money.Render(event, { total = 0 }, frameConfig).secondaryCoins.gold)
 		end)
 
 		it("is empty when the total is off", function()
@@ -243,5 +244,42 @@ describe("MoneyRenderer", function()
 
 			assert.is_nil(render(50000).sound)
 		end)
+	end)
+
+	it("renders one event differently for two frames' settings", function()
+		local plain = {
+			features = {
+				money = {
+					accountantMode = true,
+					plainTextMoney = true,
+					showMoneyTotal = false,
+					enableIcon = false,
+					overrideMoneyLootSound = true,
+					moneyLootSound = "coin.ogg",
+				},
+			},
+		}
+		local event = Money:BuildEvent(-50000)
+
+		local coins = seen.renderers.Money.Render(event, { total = 0 }, frameConfig)
+		local text = seen.renderers.Money.Render(event, { total = 0 }, plain)
+
+		assert.equal("-", coins.text)
+		assert.equal("", coins.amountText)
+		assert.is_not_nil(coins.coins)
+		assert.is_not_nil(coins.icon)
+		assert.equal("(5g 0s 0c", text.text)
+		assert.equal(")", text.amountText)
+		assert.is_nil(text.coins)
+		assert.is_nil(text.icon)
+		assert.equal("", text.secondaryText)
+	end)
+
+	it("takes nothing from a frame other than the one it renders for", function()
+		config.plainTextMoney = true
+
+		local display = seen.renderers.Money.Render(Money:BuildEvent(50000), { total = 0 }, { features = {} })
+
+		assert.is_not_nil(display.coins)
 	end)
 end)

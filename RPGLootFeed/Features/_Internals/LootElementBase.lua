@@ -50,8 +50,16 @@ function G_RLF.LootElementBase:new()
 	element.replacesTotal = nil
 	---@type string? Row key prefix for a unit row, instead of the unit token
 	element.unitKey = nil
-	---@type fun()? Called once per event if any frame accepts it
+	---@type (fun(frameId: integer): RLF_BaseLootElement)? The element rendered for one frame's row
+	element.ForFrame = nil
+	---@type string? Sound of this frame's row, for onAccepted to choose from
+	element.acceptedSound = nil
+	---@type fun(rowElements: RLF_BaseLootElement[])? Called once per event if any frame accepts it, with the accepted rows' elements in frame order
 	element.onAccepted = nil
+
+	-- ── Routing ────────────────────────────────────────────────────────────────
+	---@type integer? Only this frame may show the element (options preview rows)
+	element.targetFrame = nil
 
 	-- ── Text providers ─────────────────────────────────────────────────────────
 	element.textFn = nil
@@ -219,6 +227,7 @@ function G_RLF.LootElementBase:fromPayload(payload)
 	if payload.showForSeconds then
 		element.showForSeconds = payload.showForSeconds
 	end
+	element.targetFrame = payload.targetFrame
 	element.isSampleRow = payload.isSampleRow or false
 	element.sampleTooltipText = payload.sampleTooltipText or nil
 	if payload.logFn then
@@ -304,6 +313,7 @@ end
 ---@field filterCurrencyId? number Currency ID for per-frame deny list filtering (Currency)
 ---@field filterObjectiveKind? string Kind of objective message ("kill", "item", "other", "complete") for per-frame filtering (QuestObjectives)
 ---@field showForSeconds? number Override fade timer
+---@field targetFrame? integer Only this frame may show the element
 ---@field isSampleRow? boolean Test mode flag, never expires
 ---@field logFn? fun(text: string, amount: number, new: boolean) Logging hook
 ---@field moduleRef? table Module reference; fromPayload auto-injects IsEnabled from this when set

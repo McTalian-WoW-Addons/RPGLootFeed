@@ -1,6 +1,7 @@
 --- The options preview rows of every module that reads its settings through
---- ModuleSettings: each builds, its closures run, and the frame's icon setting
---- applies.
+--- ModuleSettings: each builds for its own frame, its closures run, and the
+--- frame's icon setting applies. Money's preview is rendered from an event and is
+--- covered in MoneyPublicFlow_spec.
 local nsMocks = require("RPGLootFeed_spec._mocks.Internal.addonNamespace")
 local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
 local assert = require("luassert")
@@ -15,7 +16,6 @@ local MODULES = {
 	{ dir = "Experience", key = "experience" },
 	{ dir = "ItemLoot", key = "itemLoot" },
 	{ dir = "LootRolls", key = "lootRolls" },
-	{ dir = "Money", key = "money" },
 	{ dir = "PartyLoot", key = "partyLoot" },
 	{ dir = "Professions", key = "profession" },
 	{ dir = "Reputation", key = "reputation" },
@@ -86,16 +86,6 @@ describe("sample rows", function()
 				}
 				module._settings = useModuleSettings(ns, entry.dir, entry.key)
 				ns[entry.dir] = module
-				if entry.dir == "Money" then
-					ns.MoneyRenderer = {
-						FormatText = function()
-							return ""
-						end,
-						FormatAmountText = function()
-							return ""
-						end,
-					}
-				end
 				ns.RepUtils = {
 					ResolveRepIcon = function()
 						return 134400
@@ -115,6 +105,7 @@ describe("sample rows", function()
 				module:GetSampleRows(ns.Frames.MAIN, features)
 
 				assert.is_true(payload.isSampleRow)
+				assert.equal(ns.Frames.MAIN, payload.targetFrame)
 				assert.equal(134400, payload.icon)
 				for _, field in ipairs({
 					"textFn",

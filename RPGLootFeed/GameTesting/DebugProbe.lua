@@ -166,6 +166,21 @@ function TestMode:FireTestRows()
 	fireTestRow(1)
 end
 
+--- Set fields on every row element rendered from an element built from a public event, to show
+--- or check a look that no setting on this character produces.
+---@param element RLF_BaseLootElement
+---@param fields table
+function TestMode:OverrideRows(element, fields)
+	local render = element.ForFrame
+	element.ForFrame = function(frameId)
+		local rowElement = render(frameId)
+		for key, value in pairs(fields) do
+			rowElement[key] = value
+		end
+		return rowElement
+	end
+end
+
 --- Rows the "RLF Styles" button fires: one per highlight style, each in a reason's own
 --- color, so the styles and colors can be compared on screen.
 local STYLE_ROWS = {
@@ -197,15 +212,15 @@ function TestMode:FireStyleRows()
 		end
 		for index, spec in ipairs(STYLE_ROWS) do
 			local element = TestMode:ItemElement(info, 1, info.itemLink .. "#debugstyle" .. index)
-			element.highlight = true
-			element.highlightStyle = spec.style
-			element.highlightColor = itemConfig.itemHighlightColors[spec.reason]
-			if spec.style == "indicator" then
-				element.highlightIndicator = {
+			TestMode:OverrideRows(element, {
+				highlight = true,
+				highlightStyle = spec.style,
+				highlightColor = itemConfig.itemHighlightColors[spec.reason],
+				highlightIndicator = spec.style == "indicator" and {
 					atlas = G_RLF.HighlightIndicatorAtlases[spec.reason],
 					corner = spec.corner,
-				}
-			end
+				} or nil,
+			})
 			emit(
 				index
 					.. ". "

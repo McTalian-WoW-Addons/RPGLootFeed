@@ -14,7 +14,9 @@ styles and corner indicators, junk coin, quest and quest-starter highlights (`hi
 and keep rows until dismissed (`rows`), secondary text on the same line (`text`), the icon skins
 (`icons`), the Party Loot minimum quality (`party`), item loot from the chat line to the row (`items`:
 public events, merging, gear and price lines, quest color, upgrades, sounds, quality filtering, test
-mode), Money public events (`money`), money sound controls (`sound`).
+mode), Money public events, two frames with different Money settings, their options preview and
+two sound overrides (`money`), preview rows staying on their own frame (`rows`), money sound
+controls (`sound`).
 
 | Command (own chat line each) | Meaning                                                             |
 | ---------------------------- | ------------------------------------------------------------------- |

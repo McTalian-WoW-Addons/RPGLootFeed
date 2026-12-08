@@ -149,6 +149,12 @@ A module with no Main frame defaults of its own registers `mainFrameInherits`.
 `FeatureRegistry:Register()` maps each element type to its settings key
 (`G_RLF.FeatureKeyForType`).
 
+A frame holds its own copy of every feature's settings: a new frame gets a copy
+of the Main frame's, with each feature off, and turning a feature on copies
+nothing. Rows built from public events render with their own frame's settings
+(Money; Item Loot follows in #725). Modules that still build payloads read the
+first frame with the feature on (`handle:Active()`) until #707.
+
 ### Decision: module settings stay in `RPGLootFeedDB` (#710)
 
 All settings and state stay in Core's SavedVariables at their existing paths.

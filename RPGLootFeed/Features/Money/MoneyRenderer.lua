@@ -100,9 +100,10 @@ end
 
 ---@param event RLF_PublicLootEvent
 ---@param state RLF_RendererState
+---@param frameConfig? RLF_FrameConfig The frame the row is for
 ---@return RLF_RendererDisplay
-function MoneyRenderer.Render(event, state)
-	local config = Money._settings:Active() or {}
+function MoneyRenderer.Render(event, state, frameConfig)
+	local config = Money._settings:In(frameConfig)
 	local total = state.total + event.quantity
 	local gold, silver, copper = decomposeCopper(math.abs(total))
 

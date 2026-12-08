@@ -115,6 +115,15 @@ function Handle:Frame(frameId)
 	return G_RLF.DbAccessor:Feature(frameId, self.key)
 end
 
+--- This module's settings in the frame config a renderer is given. Empty when
+--- there is none. Read-only for renderers.
+---@param frameConfig? RLF_FrameConfig
+---@return table
+function Handle:In(frameConfig)
+	local features = frameConfig and frameConfig.features
+	return features and features[self.key] or {}
+end
+
 --- Settings for code that builds frame-agnostic payloads: the first frame with
 --- the feature enabled, else the Main frame.
 ---@return table?
