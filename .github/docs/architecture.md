@@ -449,7 +449,7 @@ storage layout are in [multi-frame-design.md](./multi-frame-design.md#module-set
   builders and sample rows read through it.
 - A renderer reads the frame it renders for with `Module._settings:In(frameConfig)`.
   `Active()` (the first frame with the feature on) remains for modules that still
-  build payloads (#707), and for Item Loot until its half of #725.
+  build payloads (#707). `StylingIn(frameConfig)` is the frame's styling.
 - Specs load the real service and registration with
   `RPGLootFeed_spec/_mocks/Internal/moduleSettings.lua`.
 - `Register()` must run before `AceDB:New`.

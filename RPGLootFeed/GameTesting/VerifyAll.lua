@@ -1337,6 +1337,235 @@ local function verifyPreviewRouting(t)
 	end)
 end
 
+-- ── Item Loot per frame ──────────────────────────────────────────────────────
+
+--- Item Loot on the main frame and on a temporary second frame, and on no other. The main frame
+--- shows the icon, price coins and the item count; the second differs per step.
+---@param t LibGameTestContext
+---@return integer frameId The temporary frame
+---@return table itemLoot Its Item Loot settings
+---@return table styles Its styling
+local function itemLootOnTwoFrames(t)
+	local secondId, second = temporaryFrame(t)
+	for id, frame in pairs(G_RLF.db.global.frames) do
+		if id ~= MAIN and id ~= secondId and frame.features and frame.features.itemLoot then
+			t.undo:set(frame.features.itemLoot, "enabled", false)
+		end
+	end
+	local main = features().itemLoot
+	t.undo:set(main, "itemCountTextEnabled", true)
+	t.undo:set(main, "junkIndicator", { enabled = false, corner = G_RLF.HighlightCorner.BOTTOMRIGHT })
+	t.undo:set(styling(), "fontSize", 10)
+	t.undo:set(styling(), "secondaryFontSize", 8)
+
+	local itemLoot = second.features.itemLoot
+	-- The main frame's settings as the stage set them, not as the player saved them.
+	for key, value in pairs(main) do
+		itemLoot[key] = deepCopy(value)
+	end
+	itemLoot.enabled = true
+	second.styling.enabledSecondaryRowText = true
+	return secondId, itemLoot, second.styling
+end
+
+--- Show every quality's rows on both frames.
+local function showQualityOnBoth(t, quality, second)
+	setQualityShown(t, quality, true)
+	second.itemQualitySettings[quality].enabled = true
+end
+
+--- One looted item, two looks: icon, price coins and no junk coin on the main frame; no icon,
+--- the price as text, no item count and a junk coin setting on the other.
+local function verifyItemPerFrame(t)
+	local name = "Item per frame" -- nocheck
+	itemScenario(t, name, { CLOTH_ID }, function(ctx, items, info)
+		local secondId, second = itemLootOnTwoFrames(t)
+		ctx.secondId = secondId
+		second.plainTextPrices = true
+		second.itemCountTextEnabled = false
+		second.enableIcon = false
+		t.undo:set(items.itemLootApi, "GetItemCount", function()
+			return 7
+		end)
+		showQualityOnBoth(t, info.itemQuality, second)
+		items:OnItemReadyToShow(info, 2)
+	end, function(ctx, info)
+		local main = mainFrame():GetRow(info.itemLink)
+		local other = G_RLF.LootDisplay:GetFrame(ctx.secondId):GetRow(info.itemLink)
+		t:isTrue(main, name .. ": the main frame has the row")
+		t:isTrue(other, name .. ": the second frame has the row")
+		if not (main and other) then
+			return
+		end
+		t:isTrue(main.icon, name .. ": an icon on the main frame")
+		t:check(other.icon, nil, name .. ": no icon on the second frame")
+		t:isTrue(uncolored(shownText(main.ItemCountText)):find("7", 1, true), name .. ": a count on the main frame")
+		t:check(shownText(other.ItemCountText), "", name .. ": no count on the second frame")
+		if (info.sellPrice or 0) <= 0 then
+			t:skip(name .. ": price", "the item does not sell on this client")
+			return
+		end
+		t:check(coinsShown(main), true, name .. ": price coins on the main frame")
+		t:check(coinsShown(other), false, name .. ": no price coins on the plain text frame")
+		local copper = (info.sellPrice * 2) % 100 .. G_RLF.WoWAPI.ItemLoot.GetCopperAmountSymbol()
+		t:isTrue(
+			uncolored(other.secondaryText):find(copper, 1, true),
+			name .. ": the second frame writes the price: " .. tostring(other.secondaryText)
+		)
+	end)
+end
+
+--- The price icon and the bag count icons are sized from the font of the frame they are on.
+local function verifyItemFontSizes(t)
+	local name = "Item font sizes" -- nocheck
+	itemScenario(t, name, { CLOTH_ID }, function(ctx, items, info)
+		local secondId, second, secondStyling = itemLootOnTwoFrames(t)
+		ctx.secondId = secondId
+		secondStyling.fontSize = 18
+		secondStyling.secondaryFontSize = 16
+		t.undo:set(G_RLF.db.global.misc, "showBagBankCounts", true)
+		t.undo:set(items.itemLootApi, "GetItemCount", function()
+			return 7
+		end)
+		showQualityOnBoth(t, info.itemQuality, second)
+		items:OnItemReadyToShow(info, 1)
+	end, function(ctx, info)
+		local main = mainFrame():GetRow(info.itemLink)
+		local other = G_RLF.LootDisplay:GetFrame(ctx.secondId):GetRow(info.itemLink)
+		t:isTrue(main and other, name .. ": both frames have the row")
+		if not (main and other) then
+			return
+		end
+		local mainCount, otherCount = shownText(main.ItemCountText), shownText(other.ItemCountText)
+		t:isTrue(mainCount:find(":14:14|t", 1, true), name .. ": bag icon follows the main font: " .. mainCount)
+		t:isTrue(otherCount:find(":22:22|t", 1, true), name .. ": bag icon follows the second font: " .. otherCount)
+		if (info.sellPrice or 0) <= 0 then
+			t:skip(name .. ": price icon", "the item does not sell on this client")
+			return
+		end
+		local coefficient = G_RLF.AtlasIconCoefficients[features().itemLoot.vendorIconTexture] or 1
+		local mainCoins, otherCoins = main._secondaryCoinData or {}, other._secondaryCoinData or {}
+		t:check(mainCoins[5], 8 * coefficient, name .. ": price icon follows the main secondary font")
+		t:check(otherCoins[5], 16 * coefficient, name .. ": price icon follows the second secondary font")
+	end)
+end
+
+--- A junk coin on the second frame only.
+local function verifyItemJunkCoinPerFrame(t)
+	local name = "Item junk coin per frame" -- nocheck
+	itemScenario(t, name, { CLOTH_ID }, function(ctx, items, info)
+		local secondId, second = itemLootOnTwoFrames(t)
+		ctx.secondId = secondId
+		second.junkIndicator = { enabled = true, corner = G_RLF.HighlightCorner.BOTTOMRIGHT }
+		info.itemQuality = G_RLF.ItemQualEnum.Poor
+		showQualityOnBoth(t, info.itemQuality, second)
+		items:OnItemReadyToShow(info, 1)
+	end, function(ctx, info)
+		local main = mainFrame():GetRow(info.itemLink)
+		local other = G_RLF.LootDisplay:GetFrame(ctx.secondId):GetRow(info.itemLink)
+		t:isTrue(main and other, name .. ": both frames have the row")
+		if not (main and other) then
+			return
+		end
+		t:isTrue(not (main.junkIndicatorIcon and main.junkIndicatorIcon:IsShown()), name .. ": none on the main frame")
+		t:isTrue(other.junkIndicatorIcon and other.junkIndicatorIcon:IsShown(), name .. ": one on the second frame")
+	end)
+end
+
+--- Only the second frame has an item sound: it plays, once. With one on both frames, the
+--- lower-numbered frame's plays instead.
+local function verifyItemSoundPerFrame(t)
+	local name = "Item sound per frame" -- nocheck
+	itemScenario(t, name, { SWORD_ID, SHIELD_ID }, function(ctx, items, sword, shield)
+		local _, second = itemLootOnTwoFrames(t)
+		local main = features().itemLoot.sounds
+		t.undo:set(main, "legendary", { enabled = false, sound = "" })
+		second.sounds.legendary = { enabled = true, sound = VERIFY_SOUND }
+		showQualityOnBoth(t, G_RLF.ItemQualEnum.Legendary, second)
+		sword.itemQuality = G_RLF.ItemQualEnum.Legendary
+		items:OnItemReadyToShow(sword, 1)
+		ctx.first = #ctx.sounds
+		main.legendary = { enabled = true, sound = VERIFY_SOUND }
+		second.sounds.legendary = { enabled = true, sound = VERIFY_SOUND .. "_SECOND" }
+		shield.itemQuality = G_RLF.ItemQualEnum.Legendary
+		items:OnItemReadyToShow(shield, 1)
+	end, function(ctx)
+		t:check(ctx.first, 1, name .. ": the second frame's sound is requested once")
+		-- The stand-in records only VERIFY_SOUND, so the second frame's other sound adds nothing.
+		t:check(#ctx.sounds, 2, name .. ": with two, the lower-numbered frame's sound is requested")
+	end)
+end
+
+--- The options preview: one Item Loot row on each frame, in that frame's format.
+local function verifyItemPreview(t)
+	local name = "Item preview" -- nocheck
+	itemScenario(t, name, { CLOTH_ID }, function(ctx)
+		local secondId, second = itemLootOnTwoFrames(t)
+		ctx.secondId = secondId
+		second.enableIcon = false
+		second.itemCountTextEnabled = false
+		-- Only Item Loot on the main frame, so a short feed cannot leave its preview row queued.
+		for key, feature in pairs(features()) do
+			if key ~= "itemLoot" then
+				t.undo:set(feature, "enabled", false)
+			end
+		end
+		-- Added last, so undone first: the preview must be off before the frame is destroyed.
+		onUndo(t, function()
+			G_RLF.LootDisplay:HideSampleRows()
+		end)
+		G_RLF.LootDisplay:ShowSampleRows()
+	end, function(ctx)
+		local main = mainFrame():GetRow("sample_item_loot")
+		local other = G_RLF.LootDisplay:GetFrame(ctx.secondId):GetRow("sample_item_loot")
+		t:isTrue(main, name .. ": the main frame has the row")
+		t:isTrue(other, name .. ": the second frame has the row")
+		if not (main and other) then
+			return
+		end
+		t:check(main.amount, 2, name .. ": the main frame's row was filled once")
+		t:isTrue(main.icon, name .. ": an icon on the main frame")
+		t:check(other.icon, nil, name .. ": no icon on the second frame")
+		t:isTrue(uncolored(shownText(main.ItemCountText)):find("14", 1, true), name .. ": a count on the main frame")
+		t:check(shownText(other.ItemCountText), "", name .. ": no count on the second frame")
+	end)
+end
+
+--- Not a pass or fail: notes how long showing one item takes with one frame and with two.
+local function verifyItemRenderTime(t)
+	local name = "Item render time" -- nocheck
+	local ROUNDS = 5
+	itemScenario(t, name, { CLOTH_ID }, function(ctx, items, info)
+		local secondId, second = itemLootOnTwoFrames(t)
+		showQualityOnBoth(t, info.itemQuality, second)
+		local function measure(label)
+			local total = 0
+			for i = 1, ROUNDS do
+				G_RLF.LootDisplay:HideLoot()
+				local event = items:BuildEvent(info, 1)
+				event.key = "VERIFY_TIMING_" .. label .. i
+				local start = debugprofilestop()
+				G_RLF.PublicEventRows:Consume(event)
+				total = total + (debugprofilestop() - start)
+			end
+			return total / ROUNDS
+		end
+		second.enabled = false
+		ctx.one = measure("one")
+		second.enabled = true
+		ctx.two = measure("two")
+		ctx.rows = G_RLF.LootDisplay:GetFrame(secondId):getNumberOfRows()
+	end, function(ctx)
+		t:check(ctx.rows, 1, name .. ": the second frame took its row")
+		t:note(("%s: %.2f ms on 1 frame, %.2f ms on 2 frames (average of %d)"):format( -- nocheck
+			name,
+			ctx.one or 0,
+			ctx.two or 0,
+			ROUNDS
+		))
+	end)
+end
+
 -- ── The steps ────────────────────────────────────────────────────────────────
 
 --- Register a step. Every step starts with no rows on screen.
@@ -1413,10 +1642,16 @@ step("Item sound, shown", { "items" }, verifyItemSoundShown) -- nocheck
 step("Item filtered everywhere", { "items" }, verifyItemFiltered) -- nocheck
 step("Item test mode sound", { "items" }, verifyItemTestModeSilent) -- nocheck
 step("Money events", { "money" }, verifyMoneyEvents) -- nocheck
-step("Money per frame", { "money", "recent" }, verifyMoneyPerFrame) -- nocheck
-step("Money preview", { "money", "recent" }, verifyMoneyPreview) -- nocheck
-step("Money sound with two overrides", { "money", "recent" }, verifyMoneyTwoOverrides) -- nocheck
-step("Preview rows stay on their own frame", { "rows", "recent" }, verifyPreviewRouting) -- nocheck
+step("Money per frame", { "money" }, verifyMoneyPerFrame) -- nocheck
+step("Money preview", { "money" }, verifyMoneyPreview) -- nocheck
+step("Money sound with two overrides", { "money" }, verifyMoneyTwoOverrides) -- nocheck
+step("Preview rows stay on their own frame", { "rows" }, verifyPreviewRouting) -- nocheck
+step("Item per frame", { "items", "recent" }, verifyItemPerFrame) -- nocheck
+step("Item font sizes per frame", { "items", "recent" }, verifyItemFontSizes) -- nocheck
+step("Item junk coin per frame", { "items", "recent" }, verifyItemJunkCoinPerFrame) -- nocheck
+step("Item sound per frame", { "items", "recent" }, verifyItemSoundPerFrame) -- nocheck
+step("Item preview", { "items", "recent" }, verifyItemPreview) -- nocheck
+step("Item render time", { "items", "recent" }, verifyItemRenderTime) -- nocheck
 step("Money sound controls", { "sound" }, verifySoundControls, { sync = true }) -- nocheck
 
 -- ── Running them ─────────────────────────────────────────────────────────────

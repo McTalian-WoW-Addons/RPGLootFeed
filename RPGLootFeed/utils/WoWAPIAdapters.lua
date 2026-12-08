@@ -474,6 +474,9 @@ G_RLF.WoWAPI.ItemLoot = {
 	GetItemInfo = function(link)
 		return C.Item.GetItemInfo(link)
 	end,
+	GetItemIconByID = function(itemID)
+		return C_Item.GetItemIconByID(itemID)
+	end,
 	GetItemIDForItemInfo = function(link)
 		return C.Item.GetItemIDForItemInfo(link)
 	end,

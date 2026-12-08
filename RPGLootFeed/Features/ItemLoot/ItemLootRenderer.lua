@@ -13,6 +13,10 @@ local BAG_ICON = "Interface/AddOns/RPGLootFeed/Icons/BagCount"
 local BANK_ICON = "Interface/AddOns/RPGLootFeed/Icons/BankCount"
 local WARBAND_ICON_ATLAS = "warbands-icon"
 
+-- Sizes for a frame config without them.
+local DEFAULT_FONT_SIZE = 10
+local DEFAULT_SECONDARY_FONT_SIZE = 8
+
 --- How ItemLoot events become rows: the item link (recolored for quest items), the item
 --- level, highlights, and a second line with the equipment type, upgrade or sell prices.
 ---@class RLF_ItemLootRenderer: RLF_Renderer
@@ -121,9 +125,9 @@ end
 ---@param info RLF_ItemInfo
 ---@param effectiveQuantity number The row's total
 ---@param secondaryFontSize number
+---@param itemCfg table The frame's Item Loot settings
 ---@return string
-local function priceText(info, effectiveQuantity, secondaryFontSize)
-	local itemCfg = ItemLoot._settings:Active() or {}
+local function priceText(info, effectiveQuantity, secondaryFontSize, itemCfg)
 	local vendorIcon = itemCfg.vendorIconTexture
 	local auctionIcon = itemCfg.auctionHouseIconTexture
 	local vendorPrice, auctionPrice = unitPrices(info)
@@ -231,10 +235,10 @@ end
 ---@param info RLF_ItemInfo
 ---@param event RLF_PublicLootEvent
 ---@param total number
+---@param config table The frame's Item Loot settings
+---@param secondaryFontSize number
 ---@return string
-local function secondaryText(info, event, total)
-	local secondaryFontSize = ItemLoot._settings:MainStyling().secondaryFontSize
-
+local function secondaryText(info, event, total, config, secondaryFontSize)
 	local fromInfo = fromItemFor(event)
 	if fromInfo then
 		return info:GetUpgradeText(fromInfo, secondaryFontSize)
@@ -245,7 +249,7 @@ local function secondaryText(info, event, total)
 		return rollText .. (info:GetEquipmentTypeText() or "")
 	end
 
-	return priceText(info, total, secondaryFontSize)
+	return priceText(info, total, secondaryFontSize, config)
 end
 
 --- The price drawn as coins beside the second line, for the single-price modes. Nil for
@@ -253,12 +257,13 @@ end
 ---@param info RLF_ItemInfo
 ---@param total number
 ---@param quantity number The event's own quantity
+---@param itemCfg table The frame's Item Loot settings
+---@param secondaryFontSize number
 ---@return RLF_RendererSecondaryCoins?
-local function secondaryCoins(info, total, quantity)
+local function secondaryCoins(info, total, quantity, itemCfg, secondaryFontSize)
 	if ShowsEquipmentType(info) then
 		return nil
 	end
-	local itemCfg = ItemLoot._settings:Active() or {}
 	if itemCfg.plainTextPrices then
 		return nil
 	end
@@ -280,7 +285,6 @@ local function secondaryCoins(info, total, quantity)
 	if not price then
 		return nil
 	end
-	local secondaryFontSize = ItemLoot._settings:MainStyling().secondaryFontSize
 	local gold, silver, copper, atlas, atlasSize = getPriceParts(icon, secondaryFontSize, price * effectiveQuantity)
 	return { gold = gold, silver = silver, copper = copper, atlas = atlas, atlasSize = atlasSize }
 end
@@ -326,9 +330,10 @@ end
 
 ---@param event RLF_PublicLootEvent
 ---@param state RLF_RendererState
+---@param frameConfig? RLF_FrameConfig The frame the row is for
 ---@return RLF_RendererDisplay
-function ItemLootRenderer.Render(event, state)
-	local config = ItemLoot._settings:Active() or {}
+function ItemLootRenderer.Render(event, state, frameConfig)
+	local config = ItemLoot._settings:In(frameConfig)
 	local item = event.item or {}
 	local total = state.total + event.quantity
 	local info = itemFor(event)
@@ -369,8 +374,9 @@ function ItemLootRenderer.Render(event, state)
 			display.topLeftColor = { r, g, b }
 		end
 
-		local text = secondaryText(info, event, total)
-		display.secondaryCoins = secondaryCoins(info, total, event.quantity)
+		local fontSize = ItemLoot._settings:StylingIn(frameConfig).secondaryFontSize or DEFAULT_SECONDARY_FONT_SIZE
+		local text = secondaryText(info, event, total, config, fontSize)
+		display.secondaryCoins = secondaryCoins(info, total, event.quantity, config, fontSize)
 		-- A space keeps the second line, where the price coins are drawn.
 		if text:match("^%s*$") then
 			text = display.secondaryCoins and " " or ""
@@ -412,15 +418,15 @@ end
 --- into the bank number so the parts still add up to the total.
 ---@param itemLink string
 ---@param total number The total across everywhere (bags, bank, reagent bank, warband bank)
+---@param fontSize number The row's font size; the icons are a little larger
 ---@return string?
-function ItemLootRenderer.FormatBagBankCounts(itemLink, total)
+function ItemLootRenderer.FormatBagBankCounts(itemLink, total, fontSize)
 	local api = ItemLoot.itemLootApi
 	local bags = api.GetItemCount(itemLink, false, false, false, false)
 	local withBank = api.GetItemCount(itemLink, true, false, true, false)
 	local bank = math.max(withBank - bags, 0)
 	local warband = math.max(total - withBank, 0)
 
-	local fontSize = (ItemLoot._settings:MainStyling() or {}).fontSize or 10
 	local size = fontSize + 4
 	local hasWarbandIcon = api.HasAtlas(WARBAND_ICON_ATLAS)
 	if warband > 0 and not hasWarbandIcon then
@@ -438,11 +444,23 @@ function ItemLootRenderer.FormatBagBankCounts(itemLink, total)
 	return table.concat(parts, "  ")
 end
 
+--- How a frame draws the item count.
+---@param itemDb table The frame's Item Loot settings
+---@return RLF_ItemCountOptions
+function ItemLootRenderer.ItemCountOptions(itemDb)
+	return {
+		color = G_RLF:RGBAToHexFormat(unpack(itemDb.itemCountTextColor)),
+		wrapChar = itemDb.itemCountTextWrapChar,
+	}
+end
+
 --- The count of the item the player holds.
 ---@param event RLF_PublicLootEvent
+---@param _ RLF_RendererState
+---@param frameConfig? RLF_FrameConfig The frame the row is for
 ---@return (number|string)?, RLF_ItemCountOptions?
-function ItemLootRenderer.ItemCount(event)
-	local itemDb = ItemLoot._settings:Active() or {}
+function ItemLootRenderer.ItemCount(event, _, frameConfig)
+	local itemDb = ItemLoot._settings:In(frameConfig)
 	if not itemDb.itemCountTextEnabled or not event.link then
 		return nil
 	end
@@ -456,13 +474,10 @@ function ItemLootRenderer.ItemCount(event)
 	if itemCount > 1 and ItemLoot._settings:CoreOption("showBagBankCounts") then
 		-- Same visibility rule as the plain total (only shown above 1), but split by
 		-- where the items are. A nil breakdown (nothing to split) keeps the total.
-		itemCount = ItemLootRenderer.FormatBagBankCounts(event.link, itemCount) or itemCount
+		local fontSize = ItemLoot._settings:StylingIn(frameConfig).fontSize or DEFAULT_FONT_SIZE
+		itemCount = ItemLootRenderer.FormatBagBankCounts(event.link, itemCount, fontSize) or itemCount
 	end
-	return itemCount,
-		{
-			color = G_RLF:RGBAToHexFormat(unpack(itemDb.itemCountTextColor)),
-			wrapChar = itemDb.itemCountTextWrapChar,
-		}
+	return itemCount, ItemLootRenderer.ItemCountOptions(itemDb)
 end
 
 G_RLF.PublicAPI.RegisterRenderer(ItemLoot.moduleName, ItemLootRenderer)
