@@ -625,6 +625,12 @@ G_RLF.WoWAPI.LootRolls = {
 	After = function(seconds, fn)
 		return C_Timer.After(seconds, fn)
 	end,
+	--- Blizzard's roll window number `index`, or nil.
+	---@param index number
+	---@return Frame?
+	GetGroupLootFrame = function(index)
+		return _G["GroupLootFrame" .. index]
+	end,
 	RollOnLoot = function(rollID, rollType)
 		return RollOnLoot(rollID, rollType)
 	end,
