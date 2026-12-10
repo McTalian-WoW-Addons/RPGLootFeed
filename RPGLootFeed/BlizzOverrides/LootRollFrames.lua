@@ -7,6 +7,8 @@ local G_RLF = ns
 ---@class LootRollFramesOverride: RLF_Module, AceEvent-3.0, AceHook-3.0
 local LootRollFramesOverride = G_RLF.RLF:NewModule(G_RLF.BlizzModule.LootRollFrames, "AceEvent-3.0", "AceHook-3.0")
 
+LootRollFramesOverride._lootRollsAdapter = G_RLF.WoWAPI.LootRolls
+
 --- Blizzard's roll frames are opened by its own START_LOOT_ROLL dispatcher,
 --- which addons can't unregister, and removed through GroupLootContainer's
 --- layout, which calls into the managed bottom frame container. Calling that
@@ -22,15 +24,41 @@ function LootRollFramesOverride:OnInitialize()
 	-- GroupLootContainer_OpenNewFrame; Classic flavors through
 	-- GroupLootFrame_OpenNewFrame.
 	if GroupLootContainer_OpenNewFrame then
-		self:SecureHook("GroupLootContainer_OpenNewFrame", "Refresh")
+		self:SecureHook("GroupLootContainer_OpenNewFrame", "OnBlizzardFrameOpened")
 	elseif GroupLootFrame_OpenNewFrame then
-		self:SecureHook("GroupLootFrame_OpenNewFrame", "Refresh")
+		self:SecureHook("GroupLootFrame_OpenNewFrame", "OnBlizzardFrameOpened")
 	end
 end
 
+--- Roll ids Blizzard has opened a frame for: true inside the grace window, false
+--- once it has ended. Ended ids are kept so a roll gets only one grace window.
+---@type table<number, boolean>
+local pendingRolls = {}
+local PENDING_GRACE_SECONDS = 0.5
+
+--- Is any frame set up to show this player clickable roll buttons? Used before a
+--- roll's row exists, with the same per-frame settings the row will follow.
+---@return boolean
+local function anyFrameOffersRollButtons()
+	local accessor = G_RLF.DbAccessor
+	for frameId in pairs(G_RLF.db.global.frames) do
+		local config = accessor:Feature(frameId, "lootRolls")
+		if
+			config
+			and config.enabled
+			and config.showRollButtons ~= false
+			and accessor:InteractionAllowed(frameId, "rollButtons")
+		then
+			return true
+		end
+	end
+	return false
+end
+
 --- Should Blizzard's frame for this roll be concealed? Only while the option is
---- on, row interaction is possible, and a feed row for the roll exists, so a
---- roll the feed filtered out or failed to show keeps Blizzard's window.
+--- on and a feed row for the roll has clickable buttons, or one is still expected
+--- (the grace window), so a roll the feed filtered out or failed to show keeps
+--- Blizzard's window.
 ---@param rollID number?
 ---@return boolean
 function LootRollFramesOverride:ShouldConceal(rollID)
@@ -41,8 +69,15 @@ function LootRollFramesOverride:ShouldConceal(rollID)
 	if not lootRolls or not lootRolls:IsEnabled() then
 		return false
 	end
+	local rows = lootRolls:FindRollRows(rollID)
+	-- Blizzard opens its frame the moment the roll starts, a frame or more before
+	-- RLF's row exists. Hold the frame hidden for that short window so it does not
+	-- flash on screen.
+	if #rows == 0 then
+		return pendingRolls[rollID] == true and anyFrameOffersRollButtons()
+	end
 	-- Only conceal when a row that shows this roll lets the player click its buttons.
-	for _, entry in ipairs(lootRolls:FindRollRows(rollID)) do
+	for _, entry in ipairs(rows) do
 		local row = entry.row
 		-- A results-only row has no buttons to click, so Blizzard's window stays.
 		local hasButtons = row.ShowsRollButtons == nil or row:ShowsRollButtons()
@@ -103,7 +138,7 @@ end
 ---@param rollID number
 function LootRollFramesOverride:MarkRolled(rollID)
 	for i = 1, NUM_GROUP_LOOT_FRAMES or 4 do
-		local frame = _G["GroupLootFrame" .. i]
+		local frame = self._lootRollsAdapter.GetGroupLootFrame(i)
 		if frame and frame.rollID == rollID then
 			rolledIds[frame] = rollID
 		end
@@ -143,12 +178,31 @@ function LootRollFramesOverride:IsStale(frame)
 	return lootRolls ~= nil and lootRolls.IsRollOpen ~= nil and lootRolls:IsRollOpen(rollID) == false
 end
 
+--- Blizzard opened a roll frame. Hide it right away if RLF is expected to show the
+--- roll, then re-check once RLF's row has had time to appear: a roll the feed
+--- filtered out or failed to show gets Blizzard's window back.
+---@param ... any
+function LootRollFramesOverride:OnBlizzardFrameOpened(...)
+	for i = 1, NUM_GROUP_LOOT_FRAMES or 4 do
+		local frame = self._lootRollsAdapter.GetGroupLootFrame(i)
+		local rollID = frame and frame:IsShown() and frame.rollID
+		if rollID and pendingRolls[rollID] == nil then
+			pendingRolls[rollID] = true
+			self._lootRollsAdapter.After(PENDING_GRACE_SECONDS, function()
+				pendingRolls[rollID] = false
+				self:Refresh()
+			end)
+		end
+	end
+	self:Refresh()
+end
+
 --- Re-evaluate every Blizzard roll frame. Called after Blizzard opens one,
 --- after RLF creates or releases a roll row, and when the option changes, so
 --- it is correct whichever side of START_LOOT_ROLL runs first.
 function LootRollFramesOverride:Refresh()
 	for i = 1, NUM_GROUP_LOOT_FRAMES or 4 do
-		local frame = _G["GroupLootFrame" .. i]
+		local frame = self._lootRollsAdapter.GetGroupLootFrame(i)
 		if frame then
 			if frame:IsShown() and self:ShouldConceal(frame.rollID) then
 				self:Conceal(frame)
