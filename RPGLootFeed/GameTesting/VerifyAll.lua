@@ -1552,6 +1552,10 @@ local function verifyItemRenderTime(t)
 	itemScenario(t, name, { CLOTH_ID }, function(ctx, items, info)
 		local secondId, second = itemLootOnTwoFrames(t)
 		showQualityOnBoth(t, info.itemQuality, second)
+		-- Added first, so undone last: show the history tab again once history is back on.
+		onUndo(t, function()
+			G_RLF.LootDisplay:RefreshLootHistory()
+		end)
 		-- Rows cleared between rounds have no text yet, so keep them out of loot history.
 		for _, id in ipairs({ MAIN, secondId }) do
 			t.undo:set(G_RLF.DbAccessor:LootHistory(id), "enabled", false)
