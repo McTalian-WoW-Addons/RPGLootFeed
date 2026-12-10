@@ -1484,11 +1484,23 @@ local function verifyItemSoundPerFrame(t)
 		showQualityOnBoth(t, G_RLF.ItemQualEnum.Legendary, second)
 		sword.itemQuality = G_RLF.ItemQualEnum.Legendary
 		items:OnItemReadyToShow(sword, 1)
-		ctx.first = #ctx.sounds
-		main.legendary = { enabled = true, sound = VERIFY_SOUND }
-		second.sounds.legendary = { enabled = true, sound = VERIFY_SOUND .. "_SECOND" }
-		shield.itemQuality = G_RLF.ItemQualEnum.Legendary
-		items:OnItemReadyToShow(shield, 1)
+		-- A row is delivered a frame later and its sound is read from the settings then, so
+		-- change them only after the sword's is in.
+		C_Timer.After(1.2, function()
+			if ctx.closed then
+				return
+			end
+			local ok, err = pcall(function()
+				ctx.first = #ctx.sounds
+				main.legendary = { enabled = true, sound = VERIFY_SOUND }
+				second.sounds.legendary = { enabled = true, sound = VERIFY_SOUND .. "_SECOND" }
+				shield.itemQuality = G_RLF.ItemQualEnum.Legendary
+				items:OnItemReadyToShow(shield, 1)
+			end)
+			if not ok then
+				t:check(false, true, name .. ": the second loot failed: " .. tostring(err))
+			end
+		end)
 	end, function(ctx)
 		t:check(ctx.first, 1, name .. ": the second frame's sound is requested once")
 		-- The stand-in records only VERIFY_SOUND, so the second frame's other sound adds nothing.
@@ -1531,13 +1543,23 @@ local function verifyItemPreview(t)
 	end)
 end
 
---- Not a pass or fail: notes how long showing one item takes with one frame and with two.
+--- Not a timing pass or fail: notes how long delivering one item takes with one frame and with
+--- two. Timed: building the element, the frames' filters, rendering for each frame and leasing its
+--- row. Not timed: the row's layout, which runs a frame later.
 local function verifyItemRenderTime(t)
 	local name = "Item render time" -- nocheck
 	local ROUNDS = 5
 	itemScenario(t, name, { CLOTH_ID }, function(ctx, items, info)
 		local secondId, second = itemLootOnTwoFrames(t)
 		showQualityOnBoth(t, info.itemQuality, second)
+		-- Rows cleared between rounds have no text yet, so keep them out of loot history.
+		for _, id in ipairs({ MAIN, secondId }) do
+			t.undo:set(G_RLF.DbAccessor:LootHistory(id), "enabled", false)
+		end
+		-- Added last, so undone first: the last rows must be cleared while history is still off.
+		onUndo(t, function()
+			G_RLF.LootDisplay:HideLoot()
+		end)
 		local function measure(label)
 			local total = 0
 			for i = 1, ROUNDS do
@@ -1545,7 +1567,8 @@ local function verifyItemRenderTime(t)
 				local event = items:BuildEvent(info, 1)
 				event.key = "VERIFY_TIMING_" .. label .. i
 				local start = debugprofilestop()
-				G_RLF.PublicEventRows:Consume(event)
+				-- Consume would only schedule the delivery.
+				G_RLF.LootDisplay:OnLootReady(nil, G_RLF.PublicEventRows:BuildElement(event))
 				total = total + (debugprofilestop() - start)
 			end
 			return total / ROUNDS
@@ -1557,7 +1580,7 @@ local function verifyItemRenderTime(t)
 		ctx.rows = G_RLF.LootDisplay:GetFrame(secondId):getNumberOfRows()
 	end, function(ctx)
 		t:check(ctx.rows, 1, name .. ": the second frame took its row")
-		t:note(("%s: %.2f ms on 1 frame, %.2f ms on 2 frames (average of %d)"):format( -- nocheck
+		t:note(("%s: %.2f ms on 1 frame, %.2f ms on 2 frames, without row layout (average of %d)"):format( -- nocheck
 			name,
 			ctx.one or 0,
 			ctx.two or 0,
