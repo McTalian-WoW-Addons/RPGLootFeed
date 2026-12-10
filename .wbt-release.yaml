@@ -1,0 +1,13 @@
+# A config replaces the defaults as a whole; apart from github.draft these are
+# the shared addon rules of wow-build-tools.
+source: commits
+rules: { feat: minor, fix: patch, perf: patch, locale: patch, toc: patch }
+sections:
+  - { type: feat, heading: ✨ Features }
+  - { type: fix, heading: 🪲 Bug Fixes }
+  - { type: perf, heading: ⚡ Performance }
+  - { type: locale, heading: 🌏 i18n Translations }
+  - { type: toc, heading: 📋 TOC Version Changes }
+branches: [main]
+github:
+  draft: true
