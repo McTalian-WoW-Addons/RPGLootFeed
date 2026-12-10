@@ -795,7 +795,7 @@ end
 ---@param name string
 ---@param itemIds number[]
 ---@param setup fun(ctx: table, items: RLF_ItemLoot, ...: RLF_ItemInfo)
----@param verifyFn fun(ctx: table, ...: RLF_ItemInfo)
+---@param verifyFn fun(ctx: table, ...: RLF_ItemInfo): table?
 local function itemScenario(t, name, itemIds, setup, verifyFn)
 	local items = G_RLF.RLF:GetModule(G_RLF.FeatureModule.ItemLoot) --[[@as RLF_ItemLoot]]
 	if not items:IsEnabled() or not features().itemLoot.enabled then
@@ -828,7 +828,7 @@ local function itemScenario(t, name, itemIds, setup, verifyFn)
 		if not ctx.infos then
 			t:skip(name, "the test items did not load on this client")
 		elseif ctx.ready then
-			verifyFn(ctx, unpack(ctx.infos))
+			return verifyFn(ctx, unpack(ctx.infos))
 		end
 	end)
 end
@@ -1500,11 +1500,22 @@ local function verifyItemSoundPerFrame(t)
 			if not ok then
 				t:check(false, true, name .. ": the second loot failed: " .. tostring(err))
 			end
+			ctx.secondSent = true
 		end)
 	end, function(ctx)
-		t:check(ctx.first, 1, name .. ": the second frame's sound is requested once")
-		-- The stand-in records only VERIFY_SOUND, so the second frame's other sound adds nothing.
-		t:check(#ctx.sounds, 2, name .. ": with two, the lower-numbered frame's sound is requested")
+		local function checks()
+			t:check(ctx.first, 1, name .. ": the second frame's sound is requested once")
+			-- The stand-in records only VERIFY_SOUND, so the second frame's other sound adds nothing.
+			t:check(#ctx.sounds, 2, name .. ": with two, the lower-numbered frame's sound is requested")
+		end
+		-- The second loot is sent after the items load, which can be late in the first wait.
+		local function awaitSecond()
+			if not ctx.secondSent then
+				return { delay = 0.5, verify = awaitSecond }
+			end
+			return { delay = 1.2, verify = checks }
+		end
+		return awaitSecond()
 	end)
 end
 
