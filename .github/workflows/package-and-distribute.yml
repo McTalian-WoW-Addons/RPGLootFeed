@@ -16,4 +16,5 @@ jobs:
     with:
       addon-name: RPGLootFeed
       avatar-url: https://raw.githubusercontent.com/McTalian-WoW-Addons/RPGLootFeed/refs/heads/main/RPGLootFeed_logo.png
+      per-channel-jobs: true
     secrets: inherit
