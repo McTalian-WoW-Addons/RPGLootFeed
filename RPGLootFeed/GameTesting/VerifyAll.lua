@@ -1604,6 +1604,278 @@ local function verifyItemRenderTime(t)
 	end)
 end
 
+-- ── Currency ─────────────────────────────────────────────────────────────────
+
+--- No client has this currency, so made-up gains never merge with a real one.
+local VERIFY_CURRENCY_ID = 999999
+local ETHEREAL_STRANDS_ID = 3278
+
+--- Run a step that needs Currency on the main frame.
+---@param t LibGameTestContext
+---@param name string
+---@param delay number
+---@param setup fun(ctx: table, currency: RLF_Currency)
+---@param verifyFn fun(ctx: table): table?
+local function currencyScenario(t, name, delay, setup, verifyFn)
+	local currency = G_RLF.RLF:GetModule(G_RLF.FeatureModule.Currency) --[[@as RLF_Currency]]
+	if not currency:IsSupported() then
+		t:skip(name, "this client has no currencies")
+		t:done()
+		return
+	end
+	if not currency:IsEnabled() or not features().currency.enabled then
+		t:skip(name, "Currency is not on the main frame")
+		t:done()
+		return
+	end
+	runScenario(t, name, delay, function(ctx)
+		local main = features().currency
+		t.undo:set(main, "enableIcon", true)
+		t.undo:set(main, "currencyTotalTextEnabled", true)
+		t.undo:set(main, "ignoreCurrencyIds", {})
+		t.undo:set(main, "lowerThreshold", 0.7)
+		t.undo:set(main, "upperThreshold", 0.9)
+		t.undo:set(main, "lowestColor", { 1, 1, 1, 1 })
+		t.undo:set(G_RLF.db.global.misc, "hideAllIcons", false)
+		t.undo:set(styling(), "enabledSecondaryRowText", true)
+		setup(ctx, currency)
+	end, verifyFn)
+end
+
+local function currencyLink(id)
+	return "|cff00aaff|Hcurrency:" .. id .. ":0|h[RLF Verify]|h|r" -- nocheck
+end
+
+--- Hand Currency a made-up gain through the event handler this client uses: 40 of 100 earned
+--- and held. The made-up answers are in place only while the handler runs.
+---@param currency RLF_Currency
+---@param id integer
+---@param quantity integer
+local function gainCurrency(currency, id, quantity)
+	local api = currency.currencyApi
+	local link = currencyLink(id)
+	local stubs = {
+		GetCurrencyInfo = function()
+			return {
+				currencyID = id,
+				name = "RLF Verify", -- nocheck
+				description = "RLF Verify", -- nocheck
+				iconFileID = 134400,
+				quality = G_RLF.ItemQualEnum.Rare,
+				quantity = 40,
+				maxQuantity = 100,
+				totalEarned = 40,
+			}
+		end,
+		GetBasicCurrencyInfo = function()
+			return { displayAmount = quantity }
+		end,
+		GetCurrencyLinkFromLib = function()
+			return link
+		end,
+		GetCurrencyLinkFromGlobal = function()
+			return link
+		end,
+	}
+	local originals = {}
+	for key, stub in pairs(stubs) do
+		originals[key] = api[key]
+		api[key] = stub
+	end
+	local ok, err = pcall(function()
+		-- The same choice the module makes: chat messages before Battle for Azeroth.
+		if not G_RLF:IsForever() and api.GetExpansionLevel() < G_RLF.Expansion.BFA then
+			-- The client's own message, so its pattern is parsed too.
+			local message = string.format(api.GetCurrencyGainedMultiplePattern(), link, quantity)
+			currency:CHAT_MSG_CURRENCY("CHAT_MSG_CURRENCY", message)
+		else
+			currency:CURRENCY_DISPLAY_UPDATE("CURRENCY_DISPLAY_UPDATE", id, 40, quantity)
+		end
+	end)
+	for key in pairs(stubs) do
+		api[key] = originals[key]
+	end
+	assert(ok, err)
+end
+
+--- A currency gain is published and becomes a row; a second gain merges into it.
+local function verifyCurrencyEvents(t)
+	local key = "CURRENCY_" .. VERIFY_CURRENCY_ID
+	currencyScenario(t, "Currency events", 2, function(ctx, currency)
+		ctx.events = {}
+		local owner = {}
+		G_RLF.PublicAPI.RegisterCallback(owner, "Currency", function(_, event)
+			if event.id == VERIFY_CURRENCY_ID then
+				table.insert(ctx.events, event)
+			end
+		end)
+		onUndo(t, function()
+			G_RLF.PublicAPI.UnregisterCallback(owner, "Currency")
+		end)
+		ctx.currency = currency
+		gainCurrency(currency, VERIFY_CURRENCY_ID, 5)
+	end, function(ctx)
+		t:check(#ctx.events, 1, "Currency events: the gain is published once")
+		t:check(ctx.events[1] and ctx.events[1].quantity, 5, "Currency events: with the amount gained")
+		local row = mainFrame():GetRow(key)
+		t:isTrue(row, "Currency events: the row is on screen")
+		if not row then
+			return
+		end
+		t:check(row.amount, 5, "Currency events: the row holds the amount")
+		t:check(shownText(row.AmountText), "x5", "Currency events: the amount is shown")
+		t:isTrue(
+			uncolored(row.rawPrimaryText):find("[RLF Verify]", 1, true), -- nocheck
+			"Currency events: the row names the currency: " .. tostring(row.rawPrimaryText)
+		)
+		t:isTrue(
+			uncolored(row.secondaryText):find("40 / 100", 1, true),
+			"Currency events: progress toward the cap: " .. tostring(row.secondaryText)
+		)
+		t:isTrue(
+			shownText(row.ItemCountText):find("40", 1, true),
+			"Currency events: the amount held: " .. shownText(row.ItemCountText)
+		)
+		gainCurrency(ctx.currency, VERIFY_CURRENCY_ID, 3)
+		return {
+			delay = 1,
+			verify = function()
+				t:check(row.amount, 8, "Currency events: a second gain merges")
+				t:check(shownText(row.AmountText), "x8", "Currency events: the merged amount is shown")
+			end,
+		}
+	end)
+end
+
+--- Each frame renders a currency with its own settings and deny list: icon, amount held and cap
+--- color on the main frame; none of the first two and another color on the second.
+local function verifyCurrencyPerFrame(t)
+	local key = "CURRENCY_" .. VERIFY_CURRENCY_ID
+	local denied = VERIFY_CURRENCY_ID - 1
+	currencyScenario(t, "Currency per frame", 2, function(ctx, currency)
+		local secondId, second = temporaryFrame(t)
+		ctx.secondId = secondId
+		for id, frame in pairs(G_RLF.db.global.frames) do
+			if id ~= MAIN and id ~= secondId and frame.features and frame.features.currency then
+				t.undo:set(frame.features.currency, "enabled", false)
+			end
+		end
+		local other = second.features.currency
+		other.enabled = true
+		other.enableIcon = false
+		other.currencyTotalTextEnabled = false
+		-- 40 of 100 is past both thresholds here, and under them on the main frame.
+		other.lowerThreshold = 0.1
+		other.upperThreshold = 0.2
+		other.upperColor = { 0, 1, 0, 1 }
+		other.ignoreCurrencyIds = { denied }
+		gainCurrency(currency, VERIFY_CURRENCY_ID, 5)
+		gainCurrency(currency, denied, 1)
+	end, function(ctx)
+		local secondFrame = G_RLF.LootDisplay:GetFrame(ctx.secondId)
+		local main = mainFrame():GetRow(key)
+		local other = secondFrame:GetRow(key)
+		t:isTrue(main, "Currency per frame: the main frame has the row")
+		t:isTrue(other, "Currency per frame: the second frame has the row")
+		t:isTrue(mainFrame():GetRow("CURRENCY_" .. denied), "Currency per frame: the main frame shows both")
+		t:check(
+			secondFrame:GetRow("CURRENCY_" .. denied),
+			nil,
+			"Currency per frame: the second frame's deny list hides one"
+		)
+		if not (main and other) then
+			return
+		end
+		t:isTrue(main.icon, "Currency per frame: an icon on the main frame")
+		t:check(other.icon, nil, "Currency per frame: no icon on the second frame")
+		t:isTrue(shownText(main.ItemCountText) ~= "", "Currency per frame: the amount held on the main frame")
+		t:check(shownText(other.ItemCountText), "", "Currency per frame: no amount held on the second frame")
+		local green = G_RLF:RGBAToHexFormat(0, 1, 0, 1)
+		t:isTrue(
+			(other.secondaryText or ""):find(green, 1, true),
+			"Currency per frame: the second frame's cap color: " .. tostring(other.secondaryText)
+		)
+		t:check(
+			(main.secondaryText or ""):find(green, 1, true),
+			nil,
+			"Currency per frame: the main frame keeps its own color"
+		)
+	end)
+end
+
+--- The options preview: one Currency row on each frame, with that frame's settings.
+local function verifyCurrencyPreview(t)
+	currencyScenario(t, "Currency preview", 1.5, function(ctx)
+		local secondId, second = temporaryFrame(t)
+		ctx.secondId = secondId
+		second.features.currency.enabled = true
+		second.features.currency.enableIcon = false
+		second.features.currency.currencyTotalTextEnabled = false
+		-- Only Currency on the main frame, so a short feed cannot leave its preview row queued.
+		for key, feature in pairs(features()) do
+			if key ~= "currency" then
+				t.undo:set(feature, "enabled", false)
+			end
+		end
+		-- Added last, so undone first: the preview must be off before the frame is destroyed.
+		onUndo(t, function()
+			G_RLF.LootDisplay:HideSampleRows()
+		end)
+		G_RLF.LootDisplay:ShowSampleRows()
+	end, function(ctx)
+		local main = mainFrame():GetRow("sample_currency")
+		local other = G_RLF.LootDisplay:GetFrame(ctx.secondId):GetRow("sample_currency")
+		t:isTrue(main, "Currency preview: the main frame has the row")
+		t:isTrue(other, "Currency preview: the second frame has the row")
+		if not (main and other) then
+			return
+		end
+		t:check(main.amount, 50, "Currency preview: the main frame's row was filled once")
+		t:check(other.amount, 50, "Currency preview: the second frame's row was filled once")
+		t:isTrue(main.icon, "Currency preview: an icon on the main frame")
+		t:check(other.icon, nil, "Currency preview: no icon on the second frame")
+		t:isTrue(shownText(main.ItemCountText) ~= "", "Currency preview: the amount held on the main frame")
+		t:check(shownText(other.ItemCountText), "", "Currency preview: no amount held on the second frame")
+	end)
+end
+
+--- Ethereal Strands rows open the cloak tree on click. The tree itself is stood in for.
+local function verifyCurrencyClick(t)
+	local name = "Currency click" -- nocheck
+	if not G_RLF:IsRetail() or G_RLF:IsForever() then
+		t:skip(name, "Ethereal Strands is Retail only")
+		t:done()
+		return
+	end
+	currencyScenario(t, name, 2, function(ctx, currency)
+		ctx.opened = 0
+		t.undo:set(currency.currencyApi, "GenericTraitToggle", function()
+			ctx.opened = ctx.opened + 1
+		end)
+		gainCurrency(currency, ETHEREAL_STRANDS_ID, 1)
+	end, function(ctx)
+		local row = mainFrame():GetRow("CURRENCY_" .. ETHEREAL_STRANDS_ID)
+		t:isTrue(row, name .. ": the row is on screen")
+		if not row then
+			return
+		end
+		t:isTrue(row.isCustomLink and row.customBehavior, name .. ": the row has its own click")
+		t:isTrue(
+			(row.secondaryText or ""):find(G_RLF.L["ClickToOpenCloakTree"], 1, true),
+			name .. ": the row says what a click does"
+		)
+		t.undo:set(row, "IsInteractionAllowed", function()
+			return true
+		end)
+		local onClick = row.ClickableButton:GetScript("OnMouseUp")
+		t:isTrue(onClick, name .. ": the row takes clicks")
+		if onClick then
+			onClick(row.ClickableButton, "LeftButton")
+			t:check(ctx.opened, 1, name .. ": a left click opens the tree")
+		end
+	end)
+end
+
 -- ── The steps ────────────────────────────────────────────────────────────────
 
 --- Register a step. Every step starts with no rows on screen.
@@ -1684,12 +1956,16 @@ step("Money per frame", { "money" }, verifyMoneyPerFrame) -- nocheck
 step("Money preview", { "money" }, verifyMoneyPreview) -- nocheck
 step("Money sound with two overrides", { "money" }, verifyMoneyTwoOverrides) -- nocheck
 step("Preview rows stay on their own frame", { "rows" }, verifyPreviewRouting) -- nocheck
-step("Item per frame", { "items", "recent" }, verifyItemPerFrame) -- nocheck
-step("Item font sizes per frame", { "items", "recent" }, verifyItemFontSizes) -- nocheck
-step("Item junk coin per frame", { "items", "recent" }, verifyItemJunkCoinPerFrame) -- nocheck
-step("Item sound per frame", { "items", "recent" }, verifyItemSoundPerFrame) -- nocheck
-step("Item preview", { "items", "recent" }, verifyItemPreview) -- nocheck
-step("Item render time", { "items", "recent" }, verifyItemRenderTime) -- nocheck
+step("Item per frame", { "items" }, verifyItemPerFrame) -- nocheck
+step("Item font sizes per frame", { "items" }, verifyItemFontSizes) -- nocheck
+step("Item junk coin per frame", { "items" }, verifyItemJunkCoinPerFrame) -- nocheck
+step("Item sound per frame", { "items" }, verifyItemSoundPerFrame) -- nocheck
+step("Item preview", { "items" }, verifyItemPreview) -- nocheck
+step("Item render time", { "items" }, verifyItemRenderTime) -- nocheck
+step("Currency events", { "currency", "recent" }, verifyCurrencyEvents) -- nocheck
+step("Currency per frame", { "currency", "recent" }, verifyCurrencyPerFrame) -- nocheck
+step("Currency preview", { "currency", "recent" }, verifyCurrencyPreview) -- nocheck
+step("Currency click", { "currency", "recent" }, verifyCurrencyClick) -- nocheck
 step("Money sound controls", { "sound" }, verifySoundControls, { sync = true }) -- nocheck
 
 -- ── Running them ─────────────────────────────────────────────────────────────

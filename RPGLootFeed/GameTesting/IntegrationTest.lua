@@ -357,30 +357,21 @@ local function resolveLootRollIntegrationRow()
 	runner:assertEqual(row._isLootRollRow, false, "LootRolls: a resolved row behaves as a normal row")
 end
 
---- Exercises the Currency BuildPayload → fromPayload → Show pipeline directly.
+--- Exercises the Currency event → row pipeline directly, without publishing.
 local function runCurrencyIntegrationTest()
 	local module = G_RLF.RLF:GetModule(G_RLF.FeatureModule.Currency) --[[@as RLF_Currency]]
-	local LootElementBase = G_RLF.LootElementBase
 	local testObj = TestMode.testCurrencies[2]
-	local amountLooted = 1
-	testObj.basicInfo.displayAmount = amountLooted
 	local accepts = 0
-	local payload = module:BuildPayload(testObj.link, testObj.info, testObj.basicInfo)
-	if not payload then
-		note("Currency payload not created, something went wrong")
-		return accepts
+	for _, label in ipairs({ "LootDisplay: Currency", "LootDisplay: Currency Quantity Update" }) do
+		local event = module:BuildEvent(testObj.link, testObj.info, 1, "CURRENCY_DISPLAY_UPDATE")
+		if not event then
+			note("Currency event not created, something went wrong")
+			return accepts
+		end
+		local e = G_RLF.PublicEventRows:BuildElement(event)
+		runner:runTestSafely(e.Show, label, e)
+		accepts = accepts + 1
 	end
-	local e = LootElementBase:fromPayload(payload)
-	runner:runTestSafely(e.Show, "LootDisplay: Currency", e)
-	accepts = accepts + 1
-	payload = module:BuildPayload(testObj.link, testObj.info, testObj.basicInfo)
-	if not payload then
-		note("Currency update payload not created, something went wrong")
-		return accepts
-	end
-	e = LootElementBase:fromPayload(payload)
-	runner:runTestSafely(e.Show, "LootDisplay: Currency Quantity Update", e)
-	accepts = accepts + 1
 	return accepts
 end
 

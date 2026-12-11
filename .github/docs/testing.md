@@ -148,7 +148,7 @@ Feature modules expose their full dependency surface as locals at the top of the
 | `Professions_spec.lua`           | `BuildPayload`/`fromPayload` pattern; `WoWAPI = { Professions = {} }` ns mock; `showSkillChange`/`skillTextWrapChar` in db; `itemCountFn` enabled/disabled tests                                                                |
 | `ReputationRegressions_spec.lua` | **Inline utility stub** (`ns.RepUtils`, `ns.LegacyRepParsing`), AceBucket mixin, `BuildPayload` spy pattern                                                                                                                     |
 | `PartyLoot_spec.lua`             | `BuildPayload`/`fromPayload` pattern; `WoWAPI = { PartyLoot = {} }` ns mock; UnitName/UnitClass, GUID, expansion-gate, nameUnitMap; filter checks via `spy.on(PartyLoot, "BuildPayload")`; `sendMessageSpy` for show assertions |
-| `Currency_spec.lua`              | C_Everywhere + bare global fallbacks, Classic locale patterns, `BuildPayload`/`fromPayload` pattern                                                                                                                             |
+| `Currency_spec.lua`              | C_Everywhere + bare global fallbacks, Classic locale patterns, `BuildEvent`; rows in `CurrencyRenderer_spec.lua` and `CurrencyPublicFlow_spec.lua`                                                                              |
 | `ItemLoot_spec.lua`              | Most complex: AceBucket mixin, `_itemLootAdapter` with 14 methods, `Enum` global, classical/Retail branching, 49 tests                                                                                                          |
 
 **Inline utility stub pattern** — for modules with large utility deps having deep WoW API chains (e.g. `RepUtils` → `C_Reputation` / `C_GossipInfo` / `C_MajorFactions`), stub the entire utility table inline on `ns` rather than loading the real file:
@@ -471,7 +471,7 @@ runner:displayResults()                            -- Print results, raise error
 | **Migration Integrity**   | All migration versions 1..N registered with `:run()`, DB version matches highest                                                                         |
 | **LootDisplay Frame**     | MainLootFrame exists with correct `frameType`, party frame presence matches config                                                                       |
 | **TestMode Data**         | Structure of cached test items, currencies, factions (graceful with async loading)                                                                       |
-| **Element Constructors**  | Data-free features (XP, Money, Professions, TravelPoints) return valid payloads; ItemLoot tested via `BuildEvent` and Currency via `BuildPayload` if cached |
+| **Element Constructors**  | Data-free features (XP, Money, Professions, TravelPoints) return valid payloads; ItemLoot and Currency tested via `BuildEvent` if cached                     |
 | **Locale**                | AceLocale table populated, critical config keys spot-checked                                                                                             |
 | **Event Handlers**        | Each enabled feature module has expected WoW event handler methods                                                                                       |
 

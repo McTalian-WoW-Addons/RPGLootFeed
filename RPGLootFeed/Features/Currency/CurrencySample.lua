@@ -4,7 +4,10 @@ local addonName, ns = ...
 ---@class G_RLF
 local G_RLF = ns
 
---- Build sample rows for the Currency feature in the options preview.
+local SAMPLE_CURRENCY_LINK = "|cff00aaff|Hcurrency:2|h[Sample Currency]|h|r"
+
+--- Build the sample row for the Currency feature in the options preview. It is rendered like a
+--- looted row, with the previewed frame's settings, so the two cannot drift apart.
 ---@param frame integer Frame ID
 ---@param features table Per-frame feature config
 function G_RLF.Currency:GetSampleRows(frame, features)
@@ -14,46 +17,28 @@ function G_RLF.Currency:GetSampleRows(frame, features)
 	if not self:IsEnabled() then
 		return
 	end
-	local currencyDb = self._settings:Frame(frame) or {}
-	local currencyLink = "|cff00aaff|Hcurrency:2|h[Sample Currency]|h|r"
-	G_RLF.LootElementBase
-		:fromPayload({
-			key = "sample_currency",
-			type = "Currency",
-			isLink = true,
-			icon = self._settings:ShowsIcon(currencyDb) and G_RLF.DefaultIcons.MONEY or nil,
-			quality = G_RLF.ItemQualEnum.Rare,
-			quantity = 50,
-			textFn = function(_, truncatedLink)
-				return truncatedLink or currencyLink
-			end,
-			amountTextFn = function(existingQuantity)
-				local effectiveQuantity = (existingQuantity or 0) + 50
-				if effectiveQuantity == 1 and not self._settings:CoreOption("showOneQuantity") then
-					return ""
-				end
-				return "x" .. effectiveQuantity
-			end,
-			itemCountFn = function()
-				if not currencyDb.currencyTotalTextEnabled then
-					return nil
-				end
-				return 1500,
-					{
-						color = G_RLF:RGBAToHexFormat(unpack(currencyDb.currencyTotalTextColor)),
-						wrapChar = currencyDb.currencyTotalTextWrapChar,
-					}
-			end,
-			secondaryTextFn = function()
-				local color = G_RLF:RGBAToHexFormat(unpack(currencyDb.lowestColor))
-				return "    " .. color .. "1500 / 3000|r"
-			end,
-			targetFrame = frame,
-			isSampleRow = true,
-			sampleTooltipText = G_RLF.L["Currency"],
-			moduleRef = self,
-		})
-		:Show()
+
+	---@type RLF_PublicLootEvent
+	local event = {
+		type = G_RLF.FeatureModule.Currency,
+		key = "sample_currency",
+		quantity = 50,
+		isPlayer = true,
+		source = "CURRENCY_DISPLAY_UPDATE",
+		id = 2,
+		link = SAMPLE_CURRENCY_LINK,
+		quality = G_RLF.ItemQualEnum.Rare,
+		icon = G_RLF.DefaultIcons.MONEY,
+		-- No filter facts: a frame previews its settings even if it filters out the sample.
+		filter = {},
+		currency = { total = 1500, max = 3000, totalEarned = 0 },
+	}
+	-- The frame's own element: it goes only to that frame.
+	local element = G_RLF.PublicEventRows:BuildElement(event).ForFrame(frame)
+	element.targetFrame = frame
+	element.isSampleRow = true
+	element.sampleTooltipText = G_RLF.L["Currency"]
+	element:Show()
 end
 
 return {}

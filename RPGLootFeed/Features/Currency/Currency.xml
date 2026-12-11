@@ -4,6 +4,7 @@
 ..\FrameXML\UI.xsd">
     <Script file="CurrencySettings.lua"/>
     <Script file="Currency.lua"/>
+    <Script file="CurrencyRenderer.lua"/>
     <Script file="CurrencyConfig.lua"/>
     <Script file="CurrencySample.lua"/>
     <Script file="HiddenCurrencies.lua"/>

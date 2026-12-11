@@ -16,8 +16,9 @@ and keep rows until dismissed (`rows`), secondary text on the same line (`text`)
 public events, merging, gear and price lines, quest color, upgrades, sounds, quality filtering, test
 mode), two frames with different Item Loot settings (icon, price and count, font sizes, junk coin,
 sounds, options preview, a render time note), Money public events, two frames with different Money settings, their options preview and
-two sound overrides (`money`), preview rows staying on their own frame (`rows`), money sound
-controls (`sound`).
+two sound overrides (`money`), preview rows staying on their own frame (`rows`), currency gains
+through the module's event handler, two frames with different Currency settings and deny lists,
+their options preview and the Ethereal Strands click (`currency`), money sound controls (`sound`).
 
 | Command (own chat line each) | Meaning                                                             |
 | ---------------------------- | ------------------------------------------------------------------- |
