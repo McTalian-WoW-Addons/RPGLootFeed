@@ -39,13 +39,21 @@ describe("ItemLoot renderer", function()
 		end
 	end)
 
+	--- A frame showing Item Loot with the spec's settings.
+	local function frameConfig()
+		return {
+			features = { itemLoot = ns.db.global.item },
+			styling = ns.DbAccessor:Styling(ns.Frames.MAIN),
+		}
+	end
+
 	--- Render the event ItemLoot builds for an item.
 	---@param total? number What the row already holds
 	---@param link? string The row's stored link
 	local function render(info, quantity, fromLink, total, link)
 		known[info.itemLink] = info
 		local event = ItemLoot:BuildEvent(info, quantity, fromLink)
-		return renderer.Render(event, { total = total or 0, link = link or event.link })
+		return renderer.Render(event, { total = total or 0, link = link or event.link }, frameConfig())
 	end
 
 	local function coins(display)
@@ -56,7 +64,7 @@ describe("ItemLoot renderer", function()
 	end
 
 	local function itemCount(info)
-		return renderer.ItemCount(ItemLoot:BuildEvent(info, 1))
+		return renderer.ItemCount(ItemLoot:BuildEvent(info, 1), { total = 0 }, frameConfig())
 	end
 
 	describe("Render", function()
@@ -169,7 +177,7 @@ describe("ItemLoot renderer", function()
 			it("is empty while the client has no data for the item", function()
 				local event = ItemLoot:BuildEvent(makeItemInfo(), 1)
 
-				local display = renderer.Render(event, { total = 0, link = event.link })
+				local display = renderer.Render(event, { total = 0, link = event.link }, frameConfig())
 
 				assert.equals("", display.secondaryText)
 				assert.is_nil(display.secondaryCoins)
@@ -552,7 +560,7 @@ describe("ItemLoot renderer", function()
 					assert.equals(1, count())
 				end)
 
-				it("sizes the icons from the main frame's font size (font size + 4)", function()
+				it("sizes the icons from the frame's font size (font size + 4)", function()
 					ns.DbAccessor.Styling = function()
 						return { fontSize = 16 }
 					end

@@ -238,6 +238,14 @@ function Handle:AllInteractionDisabled(frameId)
 	return G_RLF.DbAccessor:AllInteractionDisabled(frameId)
 end
 
+--- The styling in the frame config a renderer is given. Empty when there is
+--- none. Read-only for renderers.
+---@param frameConfig? RLF_FrameConfig
+---@return table
+function Handle:StylingIn(frameConfig)
+	return frameConfig and frameConfig.styling or {}
+end
+
 --- A copy of a frame's styling, for options that preview something at the
 --- frame's own sizes.
 ---@param frameId integer
@@ -247,7 +255,7 @@ function Handle:FrameStyling(frameId)
 end
 
 --- A copy of the Main frame's styling, for payloads that still size or color
---- themselves. Transitional: #725 (per-frame rendering config) removes it.
+--- themselves. Transitional: #707 removes it with the last such payload.
 ---@return RLF_ConfigStyling
 function Handle:MainStyling()
 	return self:FrameStyling(G_RLF.Frames.MAIN)

@@ -173,7 +173,8 @@ local function runItemFeatureChecks()
 
 	-- Bag and bank counts: ask for 5 of an item the player does not hold, so everything
 	-- beyond the bags is "elsewhere" and must show up as a warband or folded bank figure.
-	local text = G_RLF.ItemLootRenderer.FormatBagBankCounts(info.itemLink, 5)
+	local fontSize = G_RLF.db.global.frames[G_RLF.Frames.MAIN].styling.fontSize
+	local text = G_RLF.ItemLootRenderer.FormatBagBankCounts(info.itemLink, 5, fontSize)
 	runner:assertEqual(type(text), "string", "BagBank: FormatBagBankCounts returns text")
 	if type(text) == "string" then
 		runner:assertEqual(text:find("Icons/BagCount", 1, true) ~= nil, true, "BagBank: shows the bag icon")
