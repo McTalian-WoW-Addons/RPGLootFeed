@@ -8,223 +8,27 @@ local it = busted.it
 local spy = busted.spy
 local stub = busted.stub
 
-local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
+local currencyModule = require("RPGLootFeed_spec._mocks.Internal.currencyModule")
 
 describe("Currency Module", function()
 	local _ = match._
 	---@type RLF_Currency, table
 	local CurrencyModule, ns, sendMessageSpy
 
-	-- Build a fresh default adapter each before_each; tests override individual
-	-- methods as needed.  Defaults represent a Retail BFA+ Retail client.
-	local function makeDefaultAdapter()
-		return {
-			GetExpansionLevel = function()
-				return 10 -- above BFA (8) → CURRENCY_DISPLAY_UPDATE path
-			end,
-			IssecretValue = function()
-				return false
-			end,
-			HasGetCurrencyLinkAPI = function()
-				return true
-			end,
-			GetCurrencyInfo = function(id)
-				return {
-					currencyID = id or 123,
-					description = "An awesome currency",
-					iconFileID = 123456,
-					quantity = 5,
-					quality = 2,
-					maxQuantity = 0,
-					totalEarned = 0,
-				}
-			end,
-			GetBasicCurrencyInfo = function(id, amount)
-				return { displayAmount = amount or 1 }
-			end,
-			GetCurrencyLinkFromLib = function(id)
-				return "|c12345678|Hcurrency:" .. (id or 123) .. "|h[Test Currency]|h|r"
-			end,
-			GetCurrencyLinkFromGlobal = function(id, qty)
-				return "|c12345678|Hcurrency:" .. (id or 123) .. "|h[Test Currency]|h|r"
-			end,
-			GetAccountWideHonorCurrencyID = function()
-				return 1901
-			end,
-			GetPerksProgramCurrencyID = function()
-				return 3008
-			end,
-			GetUnitHonorLevel = function()
-				return 5
-			end,
-			GetUnitHonorMax = function()
-				return 500
-			end,
-			GetUnitHonor = function()
-				return 100
-			end,
-			GetCurrencyGainedMultiplePattern = function()
-				return "You receive currency: %s x%d."
-			end,
-			GetCurrencyGainedMultipleBonusPattern = function()
-				return "You receive currency: %s x%d. (Bonus Objective)"
-			end,
-			GenericTraitToggle = function() end,
-		}
-	end
+	local published
 
 	before_each(function()
+		local seen
+		ns, CurrencyModule, seen = currencyModule()
+		published = seen.published
 		sendMessageSpy = spy.new(function() end)
-
-		-- Build a minimal ns from scratch – no nsMocks framework needed.
-		-- Only the fields actually referenced by Currency.lua and LootElementBase.lua
-		-- are included.  G_RLF.db and G_RLF.hiddenCurrencies are runtime lookups so
-		-- per-test overrides (ns.hiddenCurrencies = ...) work correctly.
-		ns = {
-			FeatureModule = { Currency = "Currency" },
-			Expansion = { TBC = 2, WOTLK = 3, BFA = 8 },
-			LogDebug = spy.new(function() end),
-			LogInfo = spy.new(function() end),
-			LogWarn = spy.new(function() end),
-			IsRetail = function()
-				return false
-			end,
-			IsForever = function()
-				return false
-			end,
-			RGBAToHexFormat = function()
-				return "|cFFFFFFFF"
-			end,
-			ExtractCurrencyID = function(_, msg)
-				local id = msg:match("|Hcurrency:(%d+):")
-				return id and tonumber(id) or nil
-			end,
-			SendMessage = sendMessageSpy,
-			-- Runtime lookup; tests override per-test as needed.
-			hiddenCurrencies = {},
-			L = { ClickToOpenCloakTree = "Open Cloak Tree" },
-			db = {
-				global = {
-					animations = { exit = { fadeOutDelay = 3 } },
-					currency = {
-						enabled = true,
-						enableIcon = true,
-						lowerThreshold = 0.25,
-						upperThreshold = 0.75,
-						lowestColor = { 1, 0, 0, 1 },
-						midColor = { 1, 1, 0, 1 },
-						upperColor = { 0, 1, 0, 1 },
-					},
-					misc = { hideAllIcons = false, showOneQuantity = false },
-				},
-			},
-			DbAccessor = {
-				IsFeatureNeededByAnyFrame = function()
-					return true
-				end,
-				AnyFeatureConfig = function(_, featureKey)
-					if featureKey == "currency" then
-						return ns.db.global.currency
-					end
-					return nil
-				end,
-				Animations = function(_, frameId)
-					return ns.db.global.animations
-				end,
-			},
-			Frames = { MAIN = 1 },
-		}
-
-		-- DI container for dependency injection
-		ns.DI = {
-			_registry = {},
-			Register = function(self, name, instance)
-				self._registry[name] = instance
-			end,
-			Resolve = function(self, name)
-				return self._registry[name]
+		CurrencyModule.publicStream = {
+			Publish = function(_, event)
+				sendMessageSpy(event)
+				table.insert(published, event)
+				return true
 			end,
 		}
-
-		-- Load real LootElementBase so elements are fully constructed.
-		assert(loadfile("RPGLootFeed/Features/_Internals/LootElementBase.lua"))("TestAddon", ns)
-		assert(loadfile("RPGLootFeed/utils/FeatureRegistry.lua"))("TestAddon", ns)
-		assert.is_not_nil(ns.LootElementBase)
-
-		-- Load TextTemplateEngine so DI can resolve it for Currency.
-		assert(loadfile("RPGLootFeed/Features/_Internals/TextTemplateEngine.lua"))("TestAddon", ns)
-		assert.is_not_nil(ns.TextTemplateEngine)
-
-		-- Register DI dependencies before loading Currency
-		ns.DI:Register("LootElementBase", ns.LootElementBase)
-		ns.DI:Register("TextTemplateEngine", ns.TextTemplateEngine)
-		ns.DI:Register("WoWAPI.Currency", makeDefaultAdapter())
-		ns.DI:Register("IsRetail", function()
-			return false
-		end)
-		ns.DI:Register("IsForever", function()
-			return false
-		end)
-
-		-- FeatureBase stub – supports DI deps table and logging injection.
-		ns.FeatureBase = {
-			new = function(_, name, depsOrMixin, ...)
-				local deps = {}
-				local mixins = {}
-				if type(depsOrMixin) == "table" then
-					deps = depsOrMixin
-					mixins = { ... }
-				else
-					mixins = { depsOrMixin, ... }
-				end
-
-				local module = {
-					moduleName = name,
-					Enable = function() end,
-					Disable = function() end,
-					IsEnabled = function()
-						return true
-					end,
-					RegisterEvent = function() end,
-					UnregisterEvent = function() end,
-				}
-
-				-- Resolve DI dependencies
-				for fieldName, depName in pairs(deps.di or {}) do
-					module[fieldName] = ns.DI:Resolve(depName)
-				end
-
-				-- Inject logging methods
-				if deps.logging then
-					module.LogDebug = function(self, message, source, type_, id, content, amount, isNew)
-						ns.LogDebug(
-							message,
-							source or "TestAddon",
-							type_ or self.moduleName,
-							id,
-							content,
-							amount,
-							isNew
-						)
-					end
-					module.LogInfo = function(self, message, source, type_, id, content, amount, isNew)
-						ns.LogInfo(message, source or "TestAddon", type_ or self.moduleName, id, content, amount, isNew)
-					end
-					module.LogWarn = function(self, message, source, type_, id, content, amount, isNew)
-						ns.LogWarn(message, source or "TestAddon", type_ or self.moduleName, id, content, amount, isNew)
-					end
-					module.LogError = function(self, message, source, type_, id, content, amount, isNew)
-						-- no-op for tests
-					end
-				end
-
-				return module
-			end,
-		}
-
-		useModuleSettings(ns, "Currency", "currency")
-		-- Load Currency.lua – all external dependency locals captured at this point.
-		CurrencyModule = assert(loadfile("RPGLootFeed/Features/Currency/Currency.lua"))("TestAddon", ns)
 	end)
 
 	-- ── Lifecycle ──────────────────────────────────────────────────────────────
@@ -475,9 +279,9 @@ describe("Currency Module", function()
 			return link
 		end
 
-		local spyBuildPayload = spy.on(CurrencyModule, "BuildPayload")
+		local spyBuildEvent = spy.on(CurrencyModule, "BuildEvent")
 		CurrencyModule:CURRENCY_DISPLAY_UPDATE("CURRENCY_DISPLAY_UPDATE", 123, 5, 2)
-		assert.spy(spyBuildPayload).was.called_with(CurrencyModule, link, info, basicInfo)
+		assert.spy(spyBuildEvent).was.called_with(CurrencyModule, link, info, 2, "CURRENCY_DISPLAY_UPDATE", 2)
 		assert.spy(sendMessageSpy).was.called(1)
 	end)
 
@@ -489,9 +293,9 @@ describe("Currency Module", function()
 		CurrencyModule.currencyApi.GetCurrencyLinkFromGlobal = function()
 			return fallbackLink
 		end
-		local spyBuildPayload = spy.on(CurrencyModule, "BuildPayload")
+		local spyBuildEvent = spy.on(CurrencyModule, "BuildEvent")
 		CurrencyModule:CURRENCY_DISPLAY_UPDATE("CURRENCY_DISPLAY_UPDATE", 123, 5, 2)
-		assert.spy(spyBuildPayload).was.called_with(CurrencyModule, fallbackLink, _, _)
+		assert.spy(spyBuildEvent).was.called_with(CurrencyModule, fallbackLink, _, 2, _, 2)
 		assert.spy(sendMessageSpy).was.called(1)
 	end)
 
@@ -519,11 +323,11 @@ describe("Currency Module", function()
 			return link
 		end
 
-		local spyBuildPayload = spy.on(CurrencyModule, "BuildPayload")
+		local spyBuildEvent = spy.on(CurrencyModule, "BuildEvent")
 		CurrencyModule:PERKS_PROGRAM_CURRENCY_AWARDED("PERKS_PROGRAM_CURRENCY_AWARDED", 5)
 		CurrencyModule:PERKS_PROGRAM_CURRENCY_REFRESH("PERKS_PROGRAM_CURRENCY_REFRESH", 10, 15)
 
-		assert.spy(spyBuildPayload).was.called_with(CurrencyModule, link, info, basicInfo)
+		assert.spy(spyBuildEvent).was.called_with(CurrencyModule, link, info, 5, "PERKS_PROGRAM_CURRENCY_REFRESH", 5)
 		assert.spy(sendMessageSpy).was.called(1)
 	end)
 
@@ -630,24 +434,23 @@ describe("Currency Module", function()
 				assert.spy(sendMessageSpy).was_not.called()
 			end)
 
-			it("does not show when BuildPayload returns nil", function()
-				stub(CurrencyModule, "BuildPayload").returns(nil)
+			it("does not show when BuildEvent returns nil", function()
+				stub(CurrencyModule, "BuildEvent").returns(nil)
 				CurrencyModule:CHAT_MSG_CURRENCY("CHAT_MSG_CURRENCY", "You receive currency: " .. currencyLink .. ".")
 				assert.spy(sendMessageSpy).was_not.called()
 			end)
 
 			it("shows currency when parsing succeeds", function()
-				local expectedBasicInfo = { displayAmount = 1 }
-				local spyBuildPayload = spy.on(CurrencyModule, "BuildPayload")
+				local spyBuildEvent = spy.on(CurrencyModule, "BuildEvent")
 				CurrencyModule:CHAT_MSG_CURRENCY("CHAT_MSG_CURRENCY", "You receive currency: " .. currencyLink .. ".")
 				assert
-					.spy(spyBuildPayload).was
-					.called_with(CurrencyModule, currencyLink, currencyInfo, expectedBasicInfo)
+					.spy(spyBuildEvent).was
+					.called_with(CurrencyModule, currencyLink, currencyInfo, 1, "CHAT_MSG_CURRENCY")
 				assert.spy(sendMessageSpy).was.called(1)
 			end)
 
 			it("overrides zero quantity from currency info with parsed quantityChange", function()
-				local spyBuildPayload = spy.on(CurrencyModule, "BuildPayload")
+				local spyBuildEvent = spy.on(CurrencyModule, "BuildEvent")
 				CurrencyModule:CHAT_MSG_CURRENCY(
 					"CHAT_MSG_CURRENCY",
 					"You receive currency: " .. currencyLink .. " x3."
@@ -659,8 +462,8 @@ describe("Currency Module", function()
 					quality = 1,
 				}
 				assert
-					.spy(spyBuildPayload).was
-					.called_with(CurrencyModule, currencyLink, expectedCurrencyInfo, match.is_same({ displayAmount = 3 }))
+					.spy(spyBuildEvent).was
+					.called_with(CurrencyModule, currencyLink, expectedCurrencyInfo, 3, "CHAT_MSG_CURRENCY")
 				assert.spy(sendMessageSpy).was.called(1)
 			end)
 
@@ -752,19 +555,19 @@ describe("Currency Module", function()
 			end)
 
 			it("shows currency when parsing Russian message succeeds", function()
-				local spyBuildPayload = spy.on(CurrencyModule, "BuildPayload")
+				local spyBuildEvent = spy.on(CurrencyModule, "BuildEvent")
 				CurrencyModule:CHAT_MSG_CURRENCY(
 					"CHAT_MSG_CURRENCY",
 					"Вы получаете валюту – " .. ruCurrencyLink .. "."
 				)
 				assert
-					.spy(spyBuildPayload).was
-					.called_with(CurrencyModule, ruCurrencyLink, currencyInfo, match.is_same({ displayAmount = 1 }))
+					.spy(spyBuildEvent).was
+					.called_with(CurrencyModule, ruCurrencyLink, currencyInfo, 1, "CHAT_MSG_CURRENCY")
 				assert.spy(sendMessageSpy).was.called(1)
 			end)
 
 			it("handles Russian multiple quantity", function()
-				local spyBuildPayload = spy.on(CurrencyModule, "BuildPayload")
+				local spyBuildEvent = spy.on(CurrencyModule, "BuildEvent")
 				CurrencyModule:CHAT_MSG_CURRENCY(
 					"CHAT_MSG_CURRENCY",
 					"Вы получаете валюту – " .. ruCurrencyLink .. ", 3 шт."
@@ -776,26 +579,24 @@ describe("Currency Module", function()
 					quality = 1,
 				}
 				assert
-					.spy(spyBuildPayload).was
-					.called_with(CurrencyModule, ruCurrencyLink, expectedCurrencyInfo, match.is_same({ displayAmount = 3 }))
+					.spy(spyBuildEvent).was
+					.called_with(CurrencyModule, ruCurrencyLink, expectedCurrencyInfo, 3, "CHAT_MSG_CURRENCY")
 				assert.spy(sendMessageSpy).was.called(1)
 			end)
 
 			it("handles Russian bonus objective quantity", function()
-				local spyBuildPayload = spy.on(CurrencyModule, "BuildPayload")
+				local spyBuildEvent = spy.on(CurrencyModule, "BuildEvent")
 				CurrencyModule:CHAT_MSG_CURRENCY(
 					"CHAT_MSG_CURRENCY",
 					"Вы получаете валюту – "
 						.. ruCurrencyLink
 						.. ", 5 шт. (дополнительные задачи)"
 				)
-				assert
-					.spy(spyBuildPayload).was
-					.called_with(CurrencyModule, ruCurrencyLink, _, match.is_same({ displayAmount = 5 }))
+				assert.spy(spyBuildEvent).was.called_with(CurrencyModule, ruCurrencyLink, _, 5, "CHAT_MSG_CURRENCY")
 				assert.spy(sendMessageSpy).was.called(1)
 			end)
 
-			it("overrides basicInfo.displayAmount=0 with parsed quantityChange", function()
+			it("uses the amount parsed from the chat message", function()
 				-- Regression: Russian Classic sometimes returns displayAmount=0 from
 				-- the API even though the chat message contains the real amount.
 				local bigCurrencyInfo = {
@@ -816,27 +617,22 @@ describe("Currency Module", function()
 				end
 				local parseStub = stub(CurrencyModule, "ParseCurrencyChangeMessage").returns(83)
 
-				local spyBuildPayload = spy.on(CurrencyModule, "BuildPayload")
+				local spyBuildEvent = spy.on(CurrencyModule, "BuildEvent")
 				CurrencyModule:CHAT_MSG_CURRENCY(
 					"CHAT_MSG_CURRENCY",
 					"Вы получаете валюту – [Очки справедливости], 83 шт."
 				)
-				-- basicInfo should have displayAmount patched to 83
-				assert
-					.spy(spyBuildPayload).was
-					.called_with(CurrencyModule, _, bigCurrencyInfo, match.is_same({ displayAmount = 83 }))
+				assert.spy(spyBuildEvent).was.called_with(CurrencyModule, _, bigCurrencyInfo, 83, "CHAT_MSG_CURRENCY")
 				assert.spy(sendMessageSpy).was.called(1)
 				parseStub:revert()
 			end)
 		end)
 	end)
 
-	-- ── BuildPayload ──────────────────────────────────────────────────────────
+	-- ── BuildEvent ─────────────────────────────────────────────────────────────
 
-	describe("BuildPayload", function()
-		local function makeLink(id)
-			return "|c12345678|Hcurrency:" .. (id or 123) .. "|h[Test Currency]|h|r"
-		end
+	describe("BuildEvent", function()
+		local LINK = "|c12345678|Hcurrency:123|h[Test Currency]|h|r"
 		local function makeInfo(overrides)
 			local base = {
 				currencyID = 123,
@@ -844,84 +640,72 @@ describe("Currency Module", function()
 				iconFileID = 123456,
 				quantity = 5,
 				quality = 2,
-				maxQuantity = 0,
-				totalEarned = 0,
+				maxQuantity = 100,
+				totalEarned = 40,
 			}
-			if overrides then
-				for k, v in pairs(overrides) do
-					base[k] = v
-				end
+			for k, v in pairs(overrides or {}) do
+				base[k] = v
 			end
 			return base
 		end
 
-		it("sets type, isLink, key, icon, and quality", function()
-			local info = makeInfo()
-			local basicInfo = { displayAmount = 2 }
-			local p = CurrencyModule:BuildPayload(makeLink(), info, basicInfo)
-			assert.is_not_nil(p)
-			assert.equals("Currency", p.type)
-			assert.is_true(p.isLink)
-			assert.equals("CURRENCY_123", p.key)
-			assert.equals(123456, p.icon)
-			assert.equals(2, p.quality)
-		end)
-
-		it("returns nil when currencyLink is nil", function()
-			local p = CurrencyModule:BuildPayload(nil, makeInfo(), { displayAmount = 1 })
-			assert.is_nil(p)
-		end)
-
-		it("hides icon when currency.enableIcon is false", function()
-			ns.db.global.currency.enableIcon = false
-			local p = CurrencyModule:BuildPayload(makeLink(), makeInfo(), { displayAmount = 1 })
-			assert.is_nil(p.icon)
-		end)
-
-		it("hides icon when misc.hideAllIcons is true", function()
-			ns.db.global.misc.hideAllIcons = true
-			local p = CurrencyModule:BuildPayload(makeLink(), makeInfo(), { displayAmount = 1 })
-			assert.is_nil(p.icon)
-		end)
-
-		it("textFn returns raw link when no truncatedLink", function()
-			local link = makeLink()
-			local p = CurrencyModule:BuildPayload(link, makeInfo(), { displayAmount = 1 })
-			assert.equals(link, p.textFn(nil, nil))
-		end)
-
-		it("textFn returns truncatedLink when provided", function()
-			local p = CurrencyModule:BuildPayload(makeLink(), makeInfo(), { displayAmount = 2 })
-			assert.equals("[Currency]", p.textFn(0, "[Currency]"))
-		end)
-
-		it("amountTextFn returns quantity suffix when quantity > 1", function()
-			local p = CurrencyModule:BuildPayload(makeLink(), makeInfo(), { displayAmount = 2 })
-			assert.equals("x2", p.amountTextFn(0))
-		end)
-
-		it("amountTextFn returns empty string when quantity is 1 and showOneQuantity is false", function()
-			ns.db.global.misc.showOneQuantity = false
-			local p = CurrencyModule:BuildPayload(makeLink(), makeInfo(), { displayAmount = 1 })
-			assert.equals("", p.amountTextFn(0))
-		end)
-
-		it("secondaryTextFn returns empty string when cappedQuantity is 0", function()
-			CurrencyModule:OnEnable() -- registers context provider
-			local p = CurrencyModule:BuildPayload(makeLink(), makeInfo(), { displayAmount = 1 })
-			-- cappedQuantity = maxQuantity = 0
-			assert.equals("", p.secondaryTextFn())
-		end)
-
-		it("sets isCustomLink for Ethereal Strands (ID 3278)", function()
-			local info = makeInfo({ currencyID = 3278 })
-			local p = CurrencyModule:BuildPayload(
-				"|c12345678|Hcurrency:3278|h[Ethereal Strands]|h|r",
-				info,
-				{ displayAmount = 1 }
+		local function build(overrides, quantity, displayQuantity)
+			return CurrencyModule:BuildEvent(
+				LINK,
+				makeInfo(overrides),
+				quantity or 2,
+				"CURRENCY_DISPLAY_UPDATE",
+				displayQuantity
 			)
-			assert.is_not_nil(p)
-			assert.is_true(p.isCustomLink)
+		end
+
+		it("carries the currency's facts and no presentation", function()
+			assert.same({
+				type = "Currency",
+				key = "CURRENCY_123",
+				quantity = 2,
+				isPlayer = true,
+				source = "CURRENCY_DISPLAY_UPDATE",
+				id = 123,
+				link = LINK,
+				quality = 2,
+				icon = 123456,
+				filter = { currencyId = 123 },
+				currency = { total = 5, max = 100, totalEarned = 40 },
+			}, build())
 		end)
+
+		it("keeps a spend negative", function()
+			assert.equal(-3, build(nil, -3).quantity)
+		end)
+
+		it("carries the amount to show only where it differs from the change", function()
+			assert.is_nil(build(nil, 2, 2).currency.displayQuantity)
+			assert.equal(20, build(nil, 2, 20).currency.displayQuantity)
+		end)
+
+		it("adds the honor level and its progress for account-wide honor", function()
+			local event = build({ currencyID = 1901 })
+
+			assert.same(
+				{ total = 5, max = 100, totalEarned = 40, honorLevel = 5, honorMax = 500, honor = 100 },
+				event.currency
+			)
+			assert.equal(LINK, event.link)
+		end)
+
+		it("returns nil without a link, info or an amount", function()
+			assert.is_nil(CurrencyModule:BuildEvent(nil, makeInfo(), 1, "CURRENCY_DISPLAY_UPDATE"))
+			assert.is_nil(CurrencyModule:BuildEvent(LINK, nil, 1, "CURRENCY_DISPLAY_UPDATE"))
+			assert.is_nil(build(nil, 0))
+		end)
+	end)
+
+	it("publishes nothing when the game has no basic info for the currency", function()
+		CurrencyModule.currencyApi.GetBasicCurrencyInfo = function()
+			return nil
+		end
+		CurrencyModule:CURRENCY_DISPLAY_UPDATE("CURRENCY_DISPLAY_UPDATE", 123, 5, 2)
+		assert.spy(sendMessageSpy).was_not.called()
 	end)
 end)

@@ -4,14 +4,11 @@ local addonName, ns = ...
 ---@class G_RLF
 local G_RLF = ns
 
-local ETHEREAL_STRANDS_CURRENCY_ID = 3278
-
 ---@class RLF_Currency: RLF_Module, AceEvent-3.0
 local Currency = G_RLF.FeatureBase:new("Currency", {
 	di = {
-		lootElementBase = "LootElementBase",
+		publicStream = "PublicStream",
 		currencyApi = "WoWAPI.Currency",
-		textTemplateEngine = "TextTemplateEngine",
 		isRetail = "IsRetail",
 		isForever = "IsForever",
 	},
@@ -19,209 +16,49 @@ local Currency = G_RLF.FeatureBase:new("Currency", {
 }, "AceEvent-3.0")
 Currency._settings = G_RLF.ModuleSettings:Get("currency")
 
--- ── Context provider ──────────────────────────────────────────────────────────
-
-local function createCurrencyContextProvider()
-	return function(context, data)
-		local cappedQuantity = data.cappedQuantity
-		local totalEarned = data.totalEarned
-		local itemCount = data.itemCount
-		local currencyID = data.currencyID
-
-		if not cappedQuantity or cappedQuantity <= 0 then
-			context.capDisplay = ""
-			return
-		end
-
-		local percentage, numerator
-		if totalEarned and totalEarned > 0 then
-			numerator = totalEarned
-			percentage = totalEarned / cappedQuantity
-		else
-			numerator = itemCount
-			percentage = itemCount / cappedQuantity
-		end
-
-		local currencyDb = Currency._settings:Active() or {}
-		local lowThreshold = currencyDb.lowerThreshold
-		local upperThreshold = currencyDb.upperThreshold
-		local lowestColor = currencyDb.lowestColor
-		local midColor = currencyDb.midColor
-		local upperColor = currencyDb.upperColor
-		local color = G_RLF:RGBAToHexFormat(unpack(lowestColor))
-
-		if currencyID ~= Currency.currencyApi.GetAccountWideHonorCurrencyID() then
-			if percentage < lowThreshold then
-				color = G_RLF:RGBAToHexFormat(unpack(lowestColor))
-			elseif percentage >= lowThreshold and percentage < upperThreshold then
-				color = G_RLF:RGBAToHexFormat(unpack(midColor))
-			else
-				color = G_RLF:RGBAToHexFormat(unpack(upperColor))
-			end
-		end
-
-		local display = color .. numerator .. " / " .. cappedQuantity .. "|r"
-
-		-- Ethereal Strands: append cloak tree hint
-		if currencyID == ETHEREAL_STRANDS_CURRENCY_ID then
-			display = display .. "    (" .. G_RLF.L["ClickToOpenCloakTree"] .. ")"
-		end
-
-		context.capDisplay = display
-	end
-end
-
--- ── Text elements ─────────────────────────────────────────────────────────────
-
---- Generate text elements for Currency type.
---- Row 1: currency link
---- Row 2: cap display (spacer + capped quantity info)
-function Currency:GenerateTextElements()
-	local elements = {}
-
-	elements[1] = {}
-	elements[1].primary = {
-		type = "primary",
-		template = "{truncatedLink}",
-		order = 1,
-	}
-
-	elements[2] = {}
-	elements[2].contextSpacer = {
-		type = "spacer",
-		spacerCount = 4,
-		order = 1,
-	}
-	elements[2].context = {
-		type = "context",
-		template = "{capDisplay}",
-		order = 2,
-	}
-
-	return elements
-end
-
--- ── BuildPayload ──────────────────────────────────────────────────────────────
-
---- Builds a uniform payload for LootElementBase:fromPayload().
+--- The public event for a change in a currency. Nil without a link or currency info, or when
+--- the amount is zero or nil.
 ---@param currencyLink string
 ---@param currencyInfo CurrencyInfo
----@param basicInfo CurrencyDisplayInfo
----@return RLF_ElementPayload?
-function Currency:BuildPayload(currencyLink, currencyInfo, basicInfo)
-	if not currencyLink or not currencyInfo or not basicInfo then
-		Currency:LogDebug(
-			"SKIP: Missing currencyLink, currencyInfo, or basicInfo - " .. tostring(currencyLink),
-			nil,
-			nil,
-			nil,
-			"Skip showing currency"
-		)
+---@param quantity number Signed raw change
+---@param source string The WoW event that reported it
+---@param displayQuantity? number The amount the game says to show, where it has one
+---@return RLF_PublicLootEvent?
+function Currency:BuildEvent(currencyLink, currencyInfo, quantity, source, displayQuantity)
+	if not currencyLink or not currencyInfo or not quantity or quantity == 0 then
 		return nil
 	end
 
 	local currencyID = currencyInfo.currencyID
-	local key = "CURRENCY_" .. currencyID
-	local cappedQuantity = currencyInfo.maxQuantity
-	local totalEarned = currencyInfo.totalEarned
-	local itemCount = currencyInfo.quantity
-
-	-- Honor currency special case
-	if currencyID == Currency.currencyApi.GetAccountWideHonorCurrencyID() then
-		itemCount = Currency.currencyApi.GetUnitHonorLevel("player")
-		cappedQuantity = Currency.currencyApi.GetUnitHonorMax("player")
-		totalEarned = Currency.currencyApi.GetUnitHonor("player")
-		---@diagnostic disable-next-line: undefined-field
-		currencyLink = currencyLink:gsub(currencyInfo.name, _G.LIFETIME_HONOR)
+	local currency = {
+		total = currencyInfo.quantity,
+		max = currencyInfo.maxQuantity,
+		totalEarned = currencyInfo.totalEarned,
+	}
+	if displayQuantity and displayQuantity ~= quantity then
+		currency.displayQuantity = displayQuantity
+	end
+	-- Account-wide honor's cap and progress are the honor level's, not the currency's.
+	if currencyID == self.currencyApi.GetAccountWideHonorCurrencyID() then
+		currency.honorLevel = self.currencyApi.GetUnitHonorLevel("player")
+		currency.honorMax = self.currencyApi.GetUnitHonorMax("player")
+		currency.honor = self.currencyApi.GetUnitHonor("player")
 	end
 
-	local textElements = self:GenerateTextElements()
-
-	---@type RLF_LootElementData
-	local elementData = {
-		key = key,
-		type = "Currency",
-		textElements = textElements,
-		quantity = basicInfo.displayAmount,
-		icon = currencyInfo.iconFileID,
-		quality = currencyInfo.quality,
-		link = currencyLink,
-		-- Extra fields for context provider
-		currencyID = currencyID,
-		cappedQuantity = cappedQuantity,
-		totalEarned = totalEarned,
-		itemCount = itemCount,
-	}
-
-	---@type RLF_ElementPayload
-	local payload = {
-		-- Routing
-		key = key,
+	return {
 		type = G_RLF.FeatureModule.Currency,
-
-		-- Icon
-		icon = self._settings:ShowsIcon(self._settings:Active() or {}) and currencyInfo.iconFileID or nil,
+		key = "CURRENCY_" .. currencyID,
+		quantity = quantity,
+		isPlayer = true,
+		source = source,
+		id = currencyID,
+		link = currencyLink,
 		quality = currencyInfo.quality,
-
-		-- Primary line
-		isLink = true,
-		isCustomLink = currencyID == ETHEREAL_STRANDS_CURRENCY_ID,
-		quantity = basicInfo.displayAmount,
-
-		textFn = function(existingQuantity, truncatedLink)
-			return self.textTemplateEngine:ProcessRowElements(1, elementData, existingQuantity, truncatedLink)
-		end,
-
-		amountTextFn = function(existingQuantity)
-			local effectiveQuantity = (existingQuantity or 0) + basicInfo.displayAmount
-			if effectiveQuantity == 1 and not self._settings:CoreOption("showOneQuantity") then
-				return ""
-			end
-			return "x" .. effectiveQuantity
-		end,
-
-		-- Item count display
-		itemCountFn = function()
-			local currencyDb = Currency._settings:Active() or {}
-			if not currencyDb.currencyTotalTextEnabled then
-				return nil
-			end
-			return itemCount,
-				{
-					color = G_RLF:RGBAToHexFormat(unpack(currencyDb.currencyTotalTextColor)),
-					wrapChar = currencyDb.currencyTotalTextWrapChar,
-				}
-		end,
-
-		-- Secondary line
-		secondaryTextFn = function()
-			return self.textTemplateEngine:ProcessRowElements(2, elementData)
-		end,
-
-		-- Lifecycle
-		moduleRef = Currency,
-		-- Filter metadata evaluated per-frame by LootDisplayFrame:PassesPerFrameFilters
-		filterCurrencyId = currencyID,
+		icon = currencyInfo.iconFileID,
+		-- Evaluated per frame by LootDisplayFrame:PassesPerFrameFilters
+		filter = { currencyId = currencyID },
+		currency = currency,
 	}
-
-	if currencyID == ETHEREAL_STRANDS_CURRENCY_ID then
-		payload.customBehavior = function()
-			local idStr = key:match("CURRENCY_(%d+)")
-			if idStr == nil or idStr == "" then
-				Currency:LogDebug("SKIP: No ID found in custom currency link", nil, nil, nil, "Custom behavior")
-				return
-			end
-			local customCurrencyId = tonumber(idStr)
-
-			if customCurrencyId == ETHEREAL_STRANDS_CURRENCY_ID then
-				Currency.currencyApi.GenericTraitToggle()
-			else
-				Currency:LogDebug("SKIP: unhandled custom currency link", nil, nil, key, "Custom behavior")
-			end
-		end
-	end
-
-	return payload
 end
 
 -- ── Module lifecycle ──────────────────────────────────────────────────────────
@@ -325,7 +162,6 @@ function Currency:OnDisable()
 		self:UnregisterEvent("PERKS_PROGRAM_CURRENCY_AWARDED")
 		self:UnregisterEvent("PERKS_PROGRAM_CURRENCY_REFRESH")
 	end
-	self.textTemplateEngine.contextProviders["Currency"] = nil
 end
 
 function Currency:OnEnable()
@@ -341,7 +177,6 @@ function Currency:OnEnable()
 	if HasPerksProgram() then
 		self:RegisterEvent("PERKS_PROGRAM_CURRENCY_AWARDED")
 	end
-	self.textTemplateEngine:RegisterContextProvider("Currency", createCurrencyContextProvider())
 	self:LogDebug("Currency module is enabled", nil, nil, nil, "OnEnable")
 end
 
@@ -394,11 +229,11 @@ function Currency:Process(eventName, currencyType, quantityChange)
 	else
 		link = Currency.currencyApi.GetCurrencyLinkFromGlobal(currencyType, quantityChange)
 	end
-	local payload = self:BuildPayload(link, info, basicInfo)
-	if payload then
-		self.lootElementBase:fromPayload(payload):Show()
+	local event = basicInfo and self:BuildEvent(link, info, quantityChange, eventName, basicInfo.displayAmount)
+	if event then
+		self.publicStream:Publish(event)
 	else
-		self:LogDebug("SKIP: Payload was nil", nil, nil, currencyType, "Skip showing currency", quantityChange)
+		self:LogDebug("SKIP: No event to publish", nil, nil, currencyType, "Skip showing currency", quantityChange)
 	end
 end
 
@@ -500,16 +335,12 @@ function Currency:CHAT_MSG_CURRENCY(eventName, ...)
 		currencyInfo.quantity = quantityChange
 	end
 
-	local basicInfo = {
-		displayAmount = quantityChange,
-	}
-
 	local currencyLink = Currency.currencyApi.GetCurrencyLinkFromGlobal(currencyId, currencyInfo.quantity)
-	local payload = self:BuildPayload(currencyLink, currencyInfo, basicInfo)
-	if payload then
-		self.lootElementBase:fromPayload(payload):Show()
+	local event = self:BuildEvent(currencyLink, currencyInfo, quantityChange, eventName)
+	if event then
+		self.publicStream:Publish(event)
 	else
-		self:LogDebug("SKIP: Payload was nil", nil, nil, tostring(currencyInfo.currencyID), "Skip showing currency")
+		self:LogDebug("SKIP: No event to publish", nil, nil, tostring(currencyInfo.currencyID), "Skip showing currency")
 	end
 end
 

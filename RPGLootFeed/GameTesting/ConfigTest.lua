@@ -95,11 +95,11 @@ local function fireTestCurrency(idx)
 	if not curr then
 		return 0
 	end
-	local payload = module:BuildPayload(curr.link, curr.info, curr.basicInfo)
-	if not payload then
+	local event = module:BuildEvent(curr.link, curr.info, curr.basicInfo.displayAmount, "CURRENCY_DISPLAY_UPDATE")
+	if not event then
 		return 0
 	end
-	G_RLF.LootElementBase:fromPayload(payload):Show()
+	G_RLF.PublicEventRows:BuildElement(event):Show()
 	return 1
 end
 

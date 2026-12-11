@@ -1,7 +1,7 @@
 --- The options preview rows of every module that reads its settings through
 --- ModuleSettings: each builds for its own frame, its closures run, and the
---- frame's icon setting applies. The Money and Item Loot previews are rendered
---- from events and are covered in their PublicFlow specs.
+--- frame's icon setting applies. The Money, Item Loot and Currency previews
+--- are rendered from events and are covered in their PublicFlow specs.
 local nsMocks = require("RPGLootFeed_spec._mocks.Internal.addonNamespace")
 local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
 local assert = require("luassert")
@@ -12,7 +12,6 @@ local describe = busted.describe
 local it = busted.it
 
 local MODULES = {
-	{ dir = "Currency", key = "currency" },
 	{ dir = "Experience", key = "experience" },
 	{ dir = "LootRolls", key = "lootRolls" },
 	{ dir = "PartyLoot", key = "partyLoot" },

@@ -7,4 +7,5 @@ G_RLF.FeatureRegistry:Register({
 	order = 3,
 	logColorARGB = "FFFFD700",
 	logAbbrev = "CURR",
+	publishesEvents = true,
 })

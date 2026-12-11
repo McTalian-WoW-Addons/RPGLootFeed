@@ -171,6 +171,9 @@ G_RLF.WoWAPI.Currency = {
 	GetUnitHonor = function(unit)
 		return UnitHonor(unit)
 	end,
+	GetLifetimeHonorText = function()
+		return LIFETIME_HONOR
+	end,
 	-- WoW Constants tables
 	GetAccountWideHonorCurrencyID = function()
 		return Constants and Constants.CurrencyConsts and Constants.CurrencyConsts.ACCOUNT_WIDE_HONOR_CURRENCY_ID

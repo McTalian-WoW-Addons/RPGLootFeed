@@ -477,21 +477,23 @@ local function testElementConstructors()
 		runner:assertEqual(type(e.Show), "function", "BuildElement: ItemLoot.Show")
 	end
 
-	-- Currency — only if test data is already cached (migrated: BuildPayload → fromPayload)
+	-- Currency — only if test data is already cached (public event → row element)
 	if GetExpansionLevel() >= G_RLF.Expansion.WOTLK or G_RLF:IsForever() then
 		local currModule = G_RLF.RLF:GetModule(G_RLF.FeatureModule.Currency, true)
 		if currModule and currModule:IsEnabled() and #TestMode.testCurrencies > 0 then
 			local testObj = TestMode.testCurrencies[1]
-			testObj.basicInfo.displayAmount = 1
-			local payload = currModule:BuildPayload(testObj.link, testObj.info, testObj.basicInfo)
-			runner:assertEqual(payload ~= nil, true, "BuildPayload: Currency created")
-			if payload then
-				runner:assertEqual(payload.type, "Currency", "BuildPayload: Currency.type")
-				runner:assertEqual(payload.isLink, true, "BuildPayload: Currency.isLink")
-				runner:assertEqual(type(payload.textFn), "function", "BuildPayload: Currency.textFn")
-				runner:assertEqual(type(payload.moduleRef), "table", "BuildPayload: Currency.moduleRef")
-				local e = G_RLF.LootElementBase:fromPayload(payload)
-				runner:assertEqual(type(e.Show), "function", "BuildPayload: Currency element.Show")
+			local event = currModule:BuildEvent(testObj.link, testObj.info, 1, "CURRENCY_DISPLAY_UPDATE")
+			runner:assertEqual(event ~= nil, true, "BuildEvent: Currency created")
+			if event then
+				runner:assertEqual(event.type, "Currency", "BuildEvent: Currency.type")
+				runner:assertEqual(event.link, testObj.link, "BuildEvent: Currency.link")
+				runner:assertEqual(event.quantity, 1, "BuildEvent: Currency.quantity")
+				runner:assertEqual(type(event.currency), "table", "BuildEvent: Currency.currency")
+				local e = G_RLF.PublicEventRows:BuildElement(event)
+				local row = e.ForFrame(G_RLF.Frames.MAIN)
+				runner:assertEqual(row.isLink, true, "BuildElement: Currency row isLink")
+				runner:assertEqual(type(row.textFn), "function", "BuildElement: Currency row textFn")
+				runner:assertEqual(type(e.Show), "function", "BuildElement: Currency.Show")
 			end
 		end
 	end
