@@ -315,12 +315,8 @@ local function generateRandomLoot()
 				local currency = TestMode.testCurrencies[math.random(#TestMode.testCurrencies)]
 				local amountLooted = math.random(1, 500)
 				local module = G_RLF.RLF:GetModule(G_RLF.FeatureModule.Currency) --[[@as RLF_Currency]]
-				local event = module:BuildEvent(
-					currency.link,
-					currency.info,
-					currency.basicInfo.displayAmount,
-					"CURRENCY_DISPLAY_UPDATE"
-				)
+				local shown = currency.basicInfo and currency.basicInfo.displayAmount or 1
+				local event = module:BuildEvent(currency.link, currency.info, shown, "CURRENCY_DISPLAY_UPDATE")
 				if not event then
 					G_RLF:LogError("Failed to create Currency event", addonName)
 				else

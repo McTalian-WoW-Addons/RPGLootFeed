@@ -95,7 +95,8 @@ local function fireTestCurrency(idx)
 	if not curr then
 		return 0
 	end
-	local event = module:BuildEvent(curr.link, curr.info, curr.basicInfo.displayAmount, "CURRENCY_DISPLAY_UPDATE")
+	local shown = curr.basicInfo and curr.basicInfo.displayAmount or 1
+	local event = module:BuildEvent(curr.link, curr.info, shown, "CURRENCY_DISPLAY_UPDATE")
 	if not event then
 		return 0
 	end
