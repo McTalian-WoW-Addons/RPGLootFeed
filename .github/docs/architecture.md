@@ -524,7 +524,7 @@ it so far, and it is **not a global**: #713 publishes `G_RLF.PublicAPI` as
 
 ### Publishing modules
 
-A module that publishes (ItemLoot, Money, Currency, Experience) builds a pure-data event
+A module that publishes (ItemLoot, Money, Currency, Experience, TravelPoints) builds a pure-data event
 (`Money:BuildEvent`), sends it through its `publicStream` seam, and registers a
 renderer from its own folder (`MoneyRenderer.lua`). Its registration sets
 `publishesEvents = true` until every public type does (#707).

@@ -2060,6 +2060,187 @@ local function verifyExperiencePreview(t)
 	end)
 end
 
+-- ── Travel Points ────────────────────────────────────────────────────────────
+
+--- Run a step that needs Travel Points on the main frame.
+---@param t LibGameTestContext
+---@param name string
+---@param delay number
+---@param setup fun(ctx: table, tp: RLF_TravelPoints)
+---@param verifyFn fun(ctx: table): table?
+local function travelPointsScenario(t, name, delay, setup, verifyFn)
+	local tp = G_RLF.RLF:GetModule(G_RLF.FeatureModule.TravelPoints) --[[@as RLF_TravelPoints]]
+	if not tp:IsSupported() then
+		t:skip(name, "this client has no Traveler's Log")
+		t:done()
+		return
+	end
+	if not tp:IsEnabled() or not features().travelPoints.enabled then
+		t:skip(name, "Travel Points is not on the main frame")
+		t:done()
+		return
+	end
+	runScenario(t, name, delay, function(ctx)
+		local main = features().travelPoints
+		t.undo:set(main, "enableIcon", true)
+		t.undo:set(main, "textColor", { 1, 0.988, 0.498, 1 })
+		t.undo:set(G_RLF.db.global.misc, "hideAllIcons", false)
+		t.undo:set(styling(), "enabledSecondaryRowText", true)
+		setup(ctx, tp)
+	end, verifyFn)
+end
+
+--- Hand Travel Points a made-up completed activity through its event handler: 20 points, with
+--- 10 earned already, of a 150 point goal. The made-up answers are in place only while the
+--- handler runs.
+---@param tp RLF_TravelPoints
+---@param points integer
+local function completeActivity(tp, points)
+	local api = tp.travelPointsApi
+	local activityId = 999999 -- no client has this activity
+	local stubs = {
+		GetPerksActivityInfo = function()
+			return { thresholdContributionAmount = points }
+		end,
+		GetPerksActivitiesInfo = function()
+			return {
+				activities = {
+					{ ID = 1, completed = true, thresholdContributionAmount = 10 },
+					{ ID = activityId, completed = false, thresholdContributionAmount = points },
+				},
+				thresholds = { { requiredContributionAmount = 150 } },
+			}
+		end,
+	}
+	local originals = {}
+	for key, stub in pairs(stubs) do
+		originals[key] = api[key]
+		api[key] = stub
+	end
+	local ok, err = pcall(tp.PERKS_ACTIVITY_COMPLETED, tp, "PERKS_ACTIVITY_COMPLETED", activityId)
+	for key in pairs(stubs) do
+		api[key] = originals[key]
+	end
+	assert(ok, err)
+end
+
+--- Points earned are published and become a row; a second activity merges into it.
+local function verifyTravelPointsEvents(t)
+	travelPointsScenario(t, "Travel Points events", 2, function(ctx, tp)
+		ctx.events = {}
+		local owner = {}
+		G_RLF.PublicAPI.RegisterCallback(owner, "TravelPoints", function(_, event)
+			table.insert(ctx.events, event)
+		end)
+		onUndo(t, function()
+			G_RLF.PublicAPI.UnregisterCallback(owner, "TravelPoints")
+		end)
+		ctx.tp = tp
+		completeActivity(tp, 20)
+	end, function(ctx)
+		t:check(#ctx.events, 1, "Travel Points events: the points are published once")
+		t:check(ctx.events[1] and ctx.events[1].quantity, 20, "Travel Points events: with the points earned")
+		local row = mainFrame():GetRow("TRAVELPOINTS")
+		t:isTrue(row, "Travel Points events: the row is on screen")
+		if not row then
+			return
+		end
+		t:check(row.amount, 20, "Travel Points events: the row holds the points")
+		t:isTrue(
+			uncolored(row.rawPrimaryText):find("+ 20", 1, true),
+			"Travel Points events: the points earned: " .. tostring(row.rawPrimaryText)
+		)
+		t:isTrue(
+			uncolored(row.secondaryText):find("30/150", 1, true),
+			"Travel Points events: progress toward the goal: " .. tostring(row.secondaryText)
+		)
+		completeActivity(ctx.tp, 5)
+		return {
+			delay = 1,
+			verify = function()
+				t:check(row.amount, 25, "Travel Points events: a second activity merges")
+				t:isTrue(
+					uncolored(row.rawPrimaryText):find("+ 25", 1, true),
+					"Travel Points events: the merged points are shown: " .. tostring(row.rawPrimaryText)
+				)
+			end,
+		}
+	end)
+end
+
+--- Each frame renders Travel Points with its own settings: icon and color on the main frame,
+--- no icon and another color on the second.
+local function verifyTravelPointsPerFrame(t)
+	travelPointsScenario(t, "Travel Points per frame", 2, function(ctx, tp)
+		local secondId, second = temporaryFrame(t)
+		ctx.secondId = secondId
+		for id, frame in pairs(G_RLF.db.global.frames) do
+			if id ~= MAIN and id ~= secondId and frame.features and frame.features.travelPoints then
+				t.undo:set(frame.features.travelPoints, "enabled", false)
+			end
+		end
+		local other = second.features.travelPoints
+		other.enabled = true
+		other.enableIcon = false
+		other.textColor = { 0, 1, 0, 1 }
+		completeActivity(tp, 20)
+	end, function(ctx)
+		local secondFrame = G_RLF.LootDisplay:GetFrame(ctx.secondId)
+		local main = mainFrame():GetRow("TRAVELPOINTS")
+		local other = secondFrame:GetRow("TRAVELPOINTS")
+		t:isTrue(main, "Travel Points per frame: the main frame has the row")
+		t:isTrue(other, "Travel Points per frame: the second frame has the row")
+		if not (main and other) then
+			return
+		end
+		t:isTrue(main.icon, "Travel Points per frame: an icon on the main frame")
+		t:check(other.icon, nil, "Travel Points per frame: no icon on the second frame")
+		local green = G_RLF:RGBAToHexFormat(0, 1, 0, 1)
+		t:isTrue(
+			(other.secondaryText or ""):find(green, 1, true),
+			"Travel Points per frame: the second frame's color: " .. tostring(other.secondaryText)
+		)
+		t:check(
+			(main.secondaryText or ""):find(green, 1, true),
+			nil,
+			"Travel Points per frame: the main frame keeps its own color"
+		)
+	end)
+end
+
+--- The options preview: one Travel Points row on each frame, with that frame's settings.
+local function verifyTravelPointsPreview(t)
+	travelPointsScenario(t, "Travel Points preview", 1.5, function(ctx)
+		local secondId, second = temporaryFrame(t)
+		ctx.secondId = secondId
+		second.features.travelPoints.enabled = true
+		second.features.travelPoints.enableIcon = false
+		-- Only Travel Points on the main frame, so a short feed cannot leave its preview row queued.
+		for key, feature in pairs(features()) do
+			if key ~= "travelPoints" then
+				t.undo:set(feature, "enabled", false)
+			end
+		end
+		-- Added last, so undone first: the preview must be off before the frame is destroyed.
+		onUndo(t, function()
+			G_RLF.LootDisplay:HideSampleRows()
+		end)
+		G_RLF.LootDisplay:ShowSampleRows()
+	end, function(ctx)
+		local main = mainFrame():GetRow("sample_travel_points")
+		local other = G_RLF.LootDisplay:GetFrame(ctx.secondId):GetRow("sample_travel_points")
+		t:isTrue(main, "Travel Points preview: the main frame has the row")
+		t:isTrue(other, "Travel Points preview: the second frame has the row")
+		if not (main and other) then
+			return
+		end
+		t:check(main.amount, 500, "Travel Points preview: the main frame's row was filled once")
+		t:check(other.amount, 500, "Travel Points preview: the second frame's row was filled once")
+		t:isTrue(main.icon, "Travel Points preview: an icon on the main frame")
+		t:check(other.icon, nil, "Travel Points preview: no icon on the second frame")
+	end)
+end
+
 -- ── The steps ────────────────────────────────────────────────────────────────
 
 --- Register a step. Every step starts with no rows on screen.
@@ -2150,9 +2331,12 @@ step("Currency events", { "currency" }, verifyCurrencyEvents) -- nocheck
 step("Currency per frame", { "currency" }, verifyCurrencyPerFrame) -- nocheck
 step("Currency preview", { "currency" }, verifyCurrencyPreview) -- nocheck
 step("Currency click", { "currency" }, verifyCurrencyClick) -- nocheck
-step("Experience events", { "experience", "recent" }, verifyExperienceEvents) -- nocheck
-step("Experience per frame", { "experience", "recent" }, verifyExperiencePerFrame) -- nocheck
-step("Experience preview", { "experience", "recent" }, verifyExperiencePreview) -- nocheck
+step("Experience events", { "experience" }, verifyExperienceEvents) -- nocheck
+step("Experience per frame", { "experience" }, verifyExperiencePerFrame) -- nocheck
+step("Experience preview", { "experience" }, verifyExperiencePreview) -- nocheck
+step("Travel Points events", { "travelpoints", "recent" }, verifyTravelPointsEvents) -- nocheck
+step("Travel Points per frame", { "travelpoints", "recent" }, verifyTravelPointsPerFrame) -- nocheck
+step("Travel Points preview", { "travelpoints", "recent" }, verifyTravelPointsPreview) -- nocheck
 step("Money sound controls", { "sound" }, verifySoundControls, { sync = true }) -- nocheck
 
 -- ── Running them ─────────────────────────────────────────────────────────────

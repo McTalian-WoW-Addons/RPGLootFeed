@@ -443,16 +443,19 @@ local function testElementConstructors()
 	if G_RLF:IsRetail() and not G_RLF:IsForever() then
 		local tpModule = G_RLF.RLF:GetModule(G_RLF.FeatureModule.TravelPoints, true)
 		if tpModule and tpModule:IsEnabled() then
-			local payload = tpModule:BuildPayload(50)
-			runner:assertEqual(payload ~= nil, true, "BuildPayload: TravelPoints created")
-			if payload then
-				local e = G_RLF.LootElementBase:fromPayload(payload)
-				runner:assertEqual(e.type, "TravelPoints", "Element: TravelPoints.type")
-				runner:assertEqual(e.key, "TRAVELPOINTS", "Element: TravelPoints.key")
-				runner:assertEqual(e.quantity, 50, "Element: TravelPoints.quantity")
-				runner:assertEqual(type(e.textFn), "function", "Element: TravelPoints.textFn")
-				runner:assertEqual(type(e.IsEnabled), "function", "Element: TravelPoints.IsEnabled")
-				runner:assertEqual(type(e.Show), "function", "Element: TravelPoints.Show")
+			local event = tpModule:BuildEvent(50)
+			runner:assertEqual(event ~= nil, true, "BuildEvent: TravelPoints created")
+			if event then
+				runner:assertEqual(event.type, "TravelPoints", "BuildEvent: TravelPoints.type")
+				runner:assertEqual(event.key, "TRAVELPOINTS", "BuildEvent: TravelPoints.key")
+				runner:assertEqual(event.quantity, 50, "BuildEvent: TravelPoints.quantity")
+				runner:assertEqual(type(event.travelPoints), "table", "BuildEvent: TravelPoints.travelPoints")
+				local e = G_RLF.PublicEventRows:BuildElement(event)
+				local row = e.ForFrame(G_RLF.Frames.MAIN)
+				runner:assertEqual(row.key, "TRAVELPOINTS", "BuildElement: TravelPoints row key")
+				runner:assertEqual(type(row.textFn), "function", "BuildElement: TravelPoints row textFn")
+				runner:assertEqual(type(e.IsEnabled), "function", "BuildElement: TravelPoints.IsEnabled")
+				runner:assertEqual(type(e.Show), "function", "BuildElement: TravelPoints.Show")
 			end
 		end
 	end
