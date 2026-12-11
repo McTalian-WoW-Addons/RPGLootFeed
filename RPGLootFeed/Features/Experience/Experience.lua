@@ -9,138 +9,31 @@ local G_RLF = ns
 ---@class RLF_Experience: RLF_Module, AceEvent-3.0
 local Xp = G_RLF.FeatureBase:new("Experience", {
 	di = {
-		lootElementBase = "LootElementBase",
-		defaultIcons = "DefaultIcons",
-		itemQualEnum = "ItemQualEnum",
-		textTemplateEngine = "TextTemplateEngine",
+		publicStream = "PublicStream",
 		xpApi = "WoWAPI.Experience",
-		rgbToHex = "RGBAToHexFormat",
 	},
 	logging = true,
 }, "AceEvent-3.0")
 Xp._settings = G_RLF.ModuleSettings:Get("experience")
 local currentXP, currentMaxXP, currentLevel
 
--- Context provider function to be registered when module is enabled
-local function createExperienceContextProvider()
-	return function(context, data)
-		-- Basic XP display
-		context.xpLabel = G_RLF.L["XP"]
-
-		-- Current XP percentage for secondary text
-		if currentXP and currentMaxXP and currentMaxXP > 0 then
-			local percentage = currentXP / currentMaxXP * 100
-			context.currentXPPercentage = string.format("%.2f", percentage) .. "%%" -- need to escape % since it's being used in a gsub later
-		else
-			-- When XP data is not available, provide empty percentage
-			context.currentXPPercentage = ""
-		end
-	end
-end
-
---- Build a uniform payload from an XP delta.
---- This is the service layer: it transforms the XP gain into the generic
---- RLF_ElementPayload contract that LootElementBase:fromPayload() consumes.
+--- The public event for an XP gain, with the player's progress as it stands now. Nil when the
+--- amount is zero or nil.
 ---@param quantity number The XP delta gained
----@return RLF_ElementPayload|nil payload nil if quantity is missing or zero
-function Xp:BuildPayload(quantity)
+---@return RLF_PublicLootEvent?
+function Xp:BuildEvent(quantity)
 	if not quantity or quantity == 0 then
 		return nil
 	end
 
-	-- Capture DI-injected services for use inside closures
-	local _textTemplateEngine = self.textTemplateEngine
-	local _rgbToHex = self.rgbToHex
-
-	-- Generate text elements using the data-driven approach
-	local textElements = self:GenerateTextElements(quantity)
-
-	local xpConfig = self._settings:Active() or {}
-
-	---@type RLF_LootElementData
-	local elementData = {
-		key = "EXPERIENCE",
+	return {
 		type = G_RLF.FeatureModule.Experience,
-		textElements = textElements,
-		quantity = quantity,
-		icon = self._settings:ShowsIcon(xpConfig) and self.defaultIcons.XP or nil,
-		quality = self.itemQualEnum.Epic,
-	}
-
-	---@type RLF_ElementPayload
-	local payload = {
-		-- Routing
 		key = "EXPERIENCE",
-		type = G_RLF.FeatureModule.Experience,
-
-		-- Icon
-		icon = elementData.icon,
-		quality = self.itemQualEnum.Epic,
-
-		-- Primary line
 		quantity = quantity,
-		textFn = function(existingXP)
-			return _textTemplateEngine:ProcessRowElements(1, elementData, existingXP)
-		end,
-
-		-- Secondary line
-		secondaryTextFn = function(existingXP)
-			return _textTemplateEngine:ProcessRowElements(2, elementData, existingXP)
-		end,
-
-		-- Item count display (current level)
-		itemCountFn = function()
-			local xpCfg = Xp._settings:Active() or {}
-			if not xpCfg.showCurrentLevel then
-				return nil
-			end
-			return currentLevel,
-				{
-					color = _rgbToHex(unpack(xpCfg.currentLevelColor or { 0.749, 0.737, 0.012, 1 })),
-					wrapChar = xpCfg.currentLevelTextWrapChar,
-				}
-		end,
-
-		-- Lifecycle
-		moduleRef = Xp,
+		isPlayer = true,
+		source = "PLAYER_XP_UPDATE",
+		experience = { current = currentXP, max = currentMaxXP, level = currentLevel },
 	}
-
-	return payload
-end
-
---- Generate text elements for Experience type using the new data-driven approach
----@param quantity number The experience amount
----@return table<number, table<string, RLF_TextElement>> textElements Row-indexed elements: [row][elementKey] = element
-function Xp:GenerateTextElements(quantity)
-	local elements = {}
-
-	local xpTextColor = (self._settings:Active() or {}).experienceTextColor or { 1, 0, 1, 0.8 }
-
-	-- Row 1: Primary experience display
-	elements[1] = {}
-	elements[1].primary = {
-		type = "primary",
-		template = "{sign}{total} {xpLabel}",
-		order = 1,
-		color = xpTextColor,
-	}
-
-	-- Row 2: Context text element (XP percentage)
-	elements[2] = {}
-	elements[2].contextSpacer = {
-		type = "spacer",
-		spacerCount = 4, -- "    " spacing
-		order = 1,
-	}
-
-	elements[2].context = {
-		type = "context",
-		template = "{currentXPPercentage}",
-		order = 2,
-		color = xpTextColor,
-	}
-
-	return elements
 end
 
 local function initXpValues()
@@ -158,18 +51,12 @@ function Xp:OnInitialize()
 end
 
 function Xp:OnDisable()
-	-- Unregister our context provider
-	self.textTemplateEngine.contextProviders["Experience"] = nil
-
 	self:UnregisterEvent("PLAYER_ENTERING_WORLD")
 	self:UnregisterEvent("PLAYER_XP_UPDATE")
 end
 
 function Xp:OnEnable()
 	self:LogDebug("OnEnable")
-
-	-- Register our context provider with the TextTemplateEngine
-	self.textTemplateEngine:RegisterContextProvider("Experience", createExperienceContextProvider())
 
 	self:RegisterEvent("PLAYER_ENTERING_WORLD")
 	self:RegisterEvent("PLAYER_XP_UPDATE")
@@ -208,10 +95,9 @@ function Xp:PLAYER_XP_UPDATE(eventName, unitTarget)
 	end
 
 	if delta > 0 then
-		local payload = self:BuildPayload(delta)
-		if payload then
-			local e = self.lootElementBase:fromPayload(payload)
-			e:Show()
+		local event = self:BuildEvent(delta)
+		if event then
+			self.publicStream:Publish(event)
 		end
 	else
 		self:LogWarn(eventName .. " fired but delta was not positive")

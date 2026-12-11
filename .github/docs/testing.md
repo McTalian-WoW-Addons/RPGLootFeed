@@ -471,7 +471,7 @@ runner:displayResults()                            -- Print results, raise error
 | **Migration Integrity**   | All migration versions 1..N registered with `:run()`, DB version matches highest                                                                         |
 | **LootDisplay Frame**     | MainLootFrame exists with correct `frameType`, party frame presence matches config                                                                       |
 | **TestMode Data**         | Structure of cached test items, currencies, factions (graceful with async loading)                                                                       |
-| **Element Constructors**  | Data-free features (XP, Money, Professions, TravelPoints) return valid payloads; ItemLoot and Currency tested via `BuildEvent` if cached                     |
+| **Element Constructors**  | Data-free features (Money, Professions, TravelPoints) return valid payloads, Experience a valid event and row; ItemLoot and Currency tested via `BuildEvent` if cached                     |
 | **Locale**                | AceLocale table populated, critical config keys spot-checked                                                                                             |
 | **Event Handlers**        | Each enabled feature module has expected WoW event handler methods                                                                                       |
 

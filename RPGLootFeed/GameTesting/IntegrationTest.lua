@@ -26,26 +26,20 @@ end
 
 local function runExperienceIntegrationTest()
 	local module = G_RLF.RLF:GetModule(G_RLF.FeatureModule.Experience) --[[@as RLF_Experience]]
-	local LootElementBase = G_RLF.LootElementBase
 	local accepts = 0
-
-	local payload = module:BuildPayload(1336)
-	if not payload then
-		note("Experience payload not created, something went wrong")
-		return accepts
+	for _, step in ipairs({
+		{ 1336, "LootDisplay: Experience" },
+		{ 1, "LootDisplay: Experience Update" },
+	}) do
+		local event = module:BuildEvent(step[1])
+		if not event then
+			note("Experience event not created, something went wrong")
+			return accepts
+		end
+		local e = G_RLF.PublicEventRows:BuildElement(event)
+		runner:runTestSafely(e.Show, step[2], e)
+		accepts = accepts + 1
 	end
-	local e = LootElementBase:fromPayload(payload)
-	runner:runTestSafely(e.Show, "LootDisplay: Experience", e)
-	accepts = accepts + 1
-
-	local payload2 = module:BuildPayload(1)
-	if not payload2 then
-		note("Experience update payload not created, something went wrong")
-		return accepts
-	end
-	local e2 = LootElementBase:fromPayload(payload2)
-	runner:runTestSafely(e2.Show, "LootDisplay: Experience Update", e2)
-	accepts = accepts + 1
 	return accepts
 end
 

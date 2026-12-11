@@ -378,29 +378,26 @@ local function testElementConstructors()
 	-- Test element constructors that don't require async data.
 	-- Each should return a table with valid LootElementBase fields.
 
-	-- Experience (migrated: BuildPayload → fromPayload)
+	-- Experience (public event → row element)
 	local xpModule = G_RLF.RLF:GetModule(G_RLF.FeatureModule.Experience, true)
 	if xpModule and xpModule:IsEnabled() then
-		local payload = xpModule:BuildPayload(1000)
-		runner:assertEqual(payload ~= nil, true, "Element: Experience payload created")
-		if payload then
-			runner:assertEqual(payload.type, "Experience", "Element: Experience payload.type")
-			runner:assertEqual(payload.key, "EXPERIENCE", "Element: Experience payload.key")
-			runner:assertEqual(payload.quantity, 1000, "Element: Experience payload.quantity")
-			runner:assertEqual(type(payload.textFn), "function", "Element: Experience payload.textFn")
-			runner:assertEqual(type(payload.itemCountFn), "function", "Element: Experience payload.itemCountFn")
-			runner:assertEqual(type(payload.moduleRef), "table", "Element: Experience payload.moduleRef")
+		local event = xpModule:BuildEvent(1000)
+		runner:assertEqual(event ~= nil, true, "BuildEvent: Experience created")
+		if event then
+			runner:assertEqual(event.type, "Experience", "BuildEvent: Experience.type")
+			runner:assertEqual(event.key, "EXPERIENCE", "BuildEvent: Experience.key")
+			runner:assertEqual(event.quantity, 1000, "BuildEvent: Experience.quantity")
+			runner:assertEqual(type(event.experience), "table", "BuildEvent: Experience.experience")
 
-			local e = G_RLF.LootElementBase:fromPayload(payload)
-			runner:assertEqual(e ~= nil, true, "Element: Experience element created")
+			local e = G_RLF.PublicEventRows:BuildElement(event)
+			runner:assertEqual(e ~= nil, true, "BuildElement: Experience created")
 			if e then
-				runner:assertEqual(e.type, "Experience", "Element: Experience.type")
-				runner:assertEqual(e.key, "EXPERIENCE", "Element: Experience.key")
-				runner:assertEqual(e.quantity, 1000, "Element: Experience.quantity")
-				runner:assertEqual(type(e.textFn), "function", "Element: Experience.textFn")
-				runner:assertEqual(type(e.itemCountFn), "function", "Element: Experience.itemCountFn")
-				runner:assertEqual(type(e.IsEnabled), "function", "Element: Experience.IsEnabled")
-				runner:assertEqual(type(e.Show), "function", "Element: Experience.Show")
+				local row = e.ForFrame(G_RLF.Frames.MAIN)
+				runner:assertEqual(row.key, "EXPERIENCE", "BuildElement: Experience row key")
+				runner:assertEqual(type(row.textFn), "function", "BuildElement: Experience row textFn")
+				runner:assertEqual(type(row.itemCountFn), "function", "BuildElement: Experience row itemCountFn")
+				runner:assertEqual(type(e.IsEnabled), "function", "BuildElement: Experience.IsEnabled")
+				runner:assertEqual(type(e.Show), "function", "BuildElement: Experience.Show")
 			end
 		end
 	end

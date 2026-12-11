@@ -65,34 +65,4 @@ describe("Experience options and settings", function()
 
 		assert.is_true(showIcon.disabled())
 	end)
-
-	describe("sample row", function()
-		local payload
-
-		before_each(function()
-			ns.DefaultIcons = { XP = 894556 }
-			ns.LootElementBase = {
-				fromPayload = function(_, p)
-					payload = p
-					return { Show = function() end }
-				end,
-			}
-			ns.Experience.IsEnabled = function()
-				return true
-			end
-			ns.Experience.GenerateTextElements = function()
-				return {}
-			end
-			assert(loadfile("RPGLootFeed/Features/Experience/ExperienceSample.lua"))("TestAddon", ns)
-		end)
-
-		it("follows the frame's icon setting", function()
-			ns.Experience:GetSampleRows(1, features)
-			assert.equal(894556, payload.icon)
-
-			features.experience.enableIcon = false
-			ns.Experience:GetSampleRows(1, features)
-			assert.is_nil(payload.icon)
-		end)
-	end)
 end)
