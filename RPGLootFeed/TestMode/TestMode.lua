@@ -271,9 +271,10 @@ local function generateRandomLoot()
 		if rng >= 0.8 then
 			local experienceGained = math.random(100, 10000)
 			local module = G_RLF.RLF:GetModule(G_RLF.FeatureModule.Experience) --[[@as RLF_Experience]]
-			local payload = module:BuildPayload(experienceGained)
-			if payload then
-				G_RLF.LootElementBase:fromPayload(payload):Show()
+			local event = module:BuildEvent(experienceGained)
+			if event then
+				-- Straight to a row: made-up loot must not reach public subscribers.
+				G_RLF.PublicEventRows:BuildElement(event):Show()
 			end
 			G_RLF:LogDebug("Experience gained: " .. experienceGained, addonName)
 		end

@@ -18,7 +18,9 @@ mode), two frames with different Item Loot settings (icon, price and count, font
 sounds, options preview, a render time note), Money public events, two frames with different Money settings, their options preview and
 two sound overrides (`money`), preview rows staying on their own frame (`rows`), currency gains
 through the module's event handler, two frames with different Currency settings and deny lists,
-their options preview and the Ethereal Strands click (`currency`), money sound controls (`sound`).
+their options preview and the Ethereal Strands click (`currency`), experience gains through the
+module's event handler, two frames with different Experience settings and their options preview
+(`experience`), money sound controls (`sound`).
 
 | Command (own chat line each) | Meaning                                                             |
 | ---------------------------- | ------------------------------------------------------------------- |

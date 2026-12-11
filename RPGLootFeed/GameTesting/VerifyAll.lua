@@ -426,10 +426,10 @@ local function verifyKeepRows(t)
 		)
 		t.undo:set(features().experience, "keepUntilDismissed", true)
 		local module = G_RLF.RLF:GetModule(G_RLF.FeatureModule.Experience)
-		local payload = module:BuildPayload(1336)
-		ctx.key = payload and payload.key
-		if payload then
-			G_RLF.LootElementBase:fromPayload(payload):Show()
+		local event = module:BuildEvent(1336)
+		ctx.key = event and event.key
+		if event then
+			G_RLF.PublicEventRows:BuildElement(event):Show()
 		end
 	end, function(ctx)
 		local row = ctx.key and mainFrame():GetRow(ctx.key)
@@ -1876,6 +1876,190 @@ local function verifyCurrencyClick(t)
 	end)
 end
 
+-- ── Experience ───────────────────────────────────────────────────────────────
+
+--- Run a step that needs Experience on the main frame.
+---@param t LibGameTestContext
+---@param name string
+---@param delay number
+---@param setup fun(ctx: table, xp: RLF_Experience)
+---@param verifyFn fun(ctx: table): table?
+local function experienceScenario(t, name, delay, setup, verifyFn)
+	local xp = G_RLF.RLF:GetModule(G_RLF.FeatureModule.Experience) --[[@as RLF_Experience]]
+	if not xp:IsEnabled() or not features().experience.enabled then
+		t:skip(name, "Experience is not on the main frame")
+		t:done()
+		return
+	end
+	runScenario(t, name, delay, function(ctx)
+		local main = features().experience
+		t.undo:set(main, "enableIcon", true)
+		t.undo:set(main, "showCurrentLevel", true)
+		t.undo:set(main, "experienceTextColor", { 1, 0, 1, 0.8 })
+		t.undo:set(G_RLF.db.global.misc, "hideAllIcons", false)
+		t.undo:set(styling(), "enabledSecondaryRowText", true)
+		setup(ctx, xp)
+	end, verifyFn)
+end
+
+--- Hand Experience a made-up gain through its event handler: the player is made to be at
+--- level 7 with 300 of 1000 XP after it. The made-up answers are in place only while the
+--- handler runs, and the module takes the player's real values again afterwards.
+---@param xp RLF_Experience
+---@param quantity integer
+local function gainExperience(xp, quantity)
+	local api = xp.xpApi
+	local originals = { UnitXP = api.UnitXP, UnitXPMax = api.UnitXPMax, UnitLevel = api.UnitLevel }
+	api.UnitLevel = function()
+		return 7
+	end
+	api.UnitXPMax = function()
+		return 1000
+	end
+	-- The handler works from the gap to the module's last values, so start from there.
+	api.UnitXP = function()
+		return 300 - quantity
+	end
+	xp:PLAYER_ENTERING_WORLD("PLAYER_ENTERING_WORLD")
+	api.UnitXP = function()
+		return 300
+	end
+	local ok, err = pcall(xp.PLAYER_XP_UPDATE, xp, "PLAYER_XP_UPDATE", "player")
+	for key, original in pairs(originals) do
+		api[key] = original
+	end
+	xp:PLAYER_ENTERING_WORLD("PLAYER_ENTERING_WORLD")
+	assert(ok, err)
+end
+
+--- An XP gain is published and becomes a row; a second gain merges into it.
+local function verifyExperienceEvents(t)
+	experienceScenario(t, "Experience events", 2, function(ctx, xp)
+		ctx.events = {}
+		local owner = {}
+		G_RLF.PublicAPI.RegisterCallback(owner, "Experience", function(_, event)
+			table.insert(ctx.events, event)
+		end)
+		onUndo(t, function()
+			G_RLF.PublicAPI.UnregisterCallback(owner, "Experience")
+		end)
+		ctx.xp = xp
+		gainExperience(xp, 100)
+	end, function(ctx)
+		t:check(#ctx.events, 1, "Experience events: the gain is published once")
+		t:check(ctx.events[1] and ctx.events[1].quantity, 100, "Experience events: with the amount gained")
+		t:check(ctx.events[1] and ctx.events[1].experience.level, 7, "Experience events: with the player's level")
+		local row = mainFrame():GetRow("EXPERIENCE")
+		t:isTrue(row, "Experience events: the row is on screen")
+		if not row then
+			return
+		end
+		t:check(row.amount, 100, "Experience events: the row holds the amount")
+		t:isTrue(
+			uncolored(row.rawPrimaryText):find("100 " .. G_RLF.L["XP"], 1, true),
+			"Experience events: the amount gained: " .. tostring(row.rawPrimaryText)
+		)
+		t:isTrue(
+			uncolored(row.secondaryText):find("30.00%", 1, true),
+			"Experience events: progress through the level: " .. tostring(row.secondaryText)
+		)
+		t:isTrue(
+			shownText(row.ItemCountText):find("7", 1, true),
+			"Experience events: the player's level: " .. shownText(row.ItemCountText)
+		)
+		gainExperience(ctx.xp, 50)
+		return {
+			delay = 1,
+			verify = function()
+				t:check(row.amount, 150, "Experience events: a second gain merges")
+				t:isTrue(
+					uncolored(row.rawPrimaryText):find("150 " .. G_RLF.L["XP"], 1, true),
+					"Experience events: the merged amount is shown: " .. tostring(row.rawPrimaryText)
+				)
+			end,
+		}
+	end)
+end
+
+--- Each frame renders XP with its own settings: icon, level and color on the main frame; none
+--- of the first two and another color on the second.
+local function verifyExperiencePerFrame(t)
+	experienceScenario(t, "Experience per frame", 2, function(ctx, xp)
+		local secondId, second = temporaryFrame(t)
+		ctx.secondId = secondId
+		for id, frame in pairs(G_RLF.db.global.frames) do
+			if id ~= MAIN and id ~= secondId and frame.features and frame.features.experience then
+				t.undo:set(frame.features.experience, "enabled", false)
+			end
+		end
+		local other = second.features.experience
+		other.enabled = true
+		other.enableIcon = false
+		other.showCurrentLevel = false
+		other.experienceTextColor = { 0, 1, 0, 1 }
+		gainExperience(xp, 100)
+	end, function(ctx)
+		local secondFrame = G_RLF.LootDisplay:GetFrame(ctx.secondId)
+		local main = mainFrame():GetRow("EXPERIENCE")
+		local other = secondFrame:GetRow("EXPERIENCE")
+		t:isTrue(main, "Experience per frame: the main frame has the row")
+		t:isTrue(other, "Experience per frame: the second frame has the row")
+		if not (main and other) then
+			return
+		end
+		t:isTrue(main.icon, "Experience per frame: an icon on the main frame")
+		t:check(other.icon, nil, "Experience per frame: no icon on the second frame")
+		t:isTrue(shownText(main.ItemCountText) ~= "", "Experience per frame: the level on the main frame")
+		t:check(shownText(other.ItemCountText), "", "Experience per frame: no level on the second frame")
+		local green = G_RLF:RGBAToHexFormat(0, 1, 0, 1)
+		t:isTrue(
+			(other.rawPrimaryText or ""):find(green, 1, true),
+			"Experience per frame: the second frame's color: " .. tostring(other.rawPrimaryText)
+		)
+		t:check(
+			(main.rawPrimaryText or ""):find(green, 1, true),
+			nil,
+			"Experience per frame: the main frame keeps its own color"
+		)
+	end)
+end
+
+--- The options preview: one Experience row on each frame, with that frame's settings.
+local function verifyExperiencePreview(t)
+	experienceScenario(t, "Experience preview", 1.5, function(ctx)
+		local secondId, second = temporaryFrame(t)
+		ctx.secondId = secondId
+		second.features.experience.enabled = true
+		second.features.experience.enableIcon = false
+		second.features.experience.showCurrentLevel = false
+		-- Only Experience on the main frame, so a short feed cannot leave its preview row queued.
+		for key, feature in pairs(features()) do
+			if key ~= "experience" then
+				t.undo:set(feature, "enabled", false)
+			end
+		end
+		-- Added last, so undone first: the preview must be off before the frame is destroyed.
+		onUndo(t, function()
+			G_RLF.LootDisplay:HideSampleRows()
+		end)
+		G_RLF.LootDisplay:ShowSampleRows()
+	end, function(ctx)
+		local main = mainFrame():GetRow("sample_xp")
+		local other = G_RLF.LootDisplay:GetFrame(ctx.secondId):GetRow("sample_xp")
+		t:isTrue(main, "Experience preview: the main frame has the row")
+		t:isTrue(other, "Experience preview: the second frame has the row")
+		if not (main and other) then
+			return
+		end
+		t:check(main.amount, 1500, "Experience preview: the main frame's row was filled once")
+		t:check(other.amount, 1500, "Experience preview: the second frame's row was filled once")
+		t:isTrue(main.icon, "Experience preview: an icon on the main frame")
+		t:check(other.icon, nil, "Experience preview: no icon on the second frame")
+		t:isTrue(shownText(main.ItemCountText) ~= "", "Experience preview: the level on the main frame")
+		t:check(shownText(other.ItemCountText), "", "Experience preview: no level on the second frame")
+	end)
+end
+
 -- ── The steps ────────────────────────────────────────────────────────────────
 
 --- Register a step. Every step starts with no rows on screen.
@@ -1962,10 +2146,13 @@ step("Item junk coin per frame", { "items" }, verifyItemJunkCoinPerFrame) -- noc
 step("Item sound per frame", { "items" }, verifyItemSoundPerFrame) -- nocheck
 step("Item preview", { "items" }, verifyItemPreview) -- nocheck
 step("Item render time", { "items" }, verifyItemRenderTime) -- nocheck
-step("Currency events", { "currency", "recent" }, verifyCurrencyEvents) -- nocheck
-step("Currency per frame", { "currency", "recent" }, verifyCurrencyPerFrame) -- nocheck
-step("Currency preview", { "currency", "recent" }, verifyCurrencyPreview) -- nocheck
-step("Currency click", { "currency", "recent" }, verifyCurrencyClick) -- nocheck
+step("Currency events", { "currency" }, verifyCurrencyEvents) -- nocheck
+step("Currency per frame", { "currency" }, verifyCurrencyPerFrame) -- nocheck
+step("Currency preview", { "currency" }, verifyCurrencyPreview) -- nocheck
+step("Currency click", { "currency" }, verifyCurrencyClick) -- nocheck
+step("Experience events", { "experience", "recent" }, verifyExperienceEvents) -- nocheck
+step("Experience per frame", { "experience", "recent" }, verifyExperiencePerFrame) -- nocheck
+step("Experience preview", { "experience", "recent" }, verifyExperiencePreview) -- nocheck
 step("Money sound controls", { "sound" }, verifySoundControls, { sync = true }) -- nocheck
 
 -- ── Running them ─────────────────────────────────────────────────────────────

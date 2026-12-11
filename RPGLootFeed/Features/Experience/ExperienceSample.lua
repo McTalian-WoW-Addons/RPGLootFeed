@@ -4,7 +4,8 @@ local addonName, ns = ...
 ---@class G_RLF
 local G_RLF = ns
 
---- Build sample rows for the Experience feature in the options preview.
+--- Build the sample row for the Experience feature in the options preview. It is rendered like
+--- a looted row, with the previewed frame's settings, so the two cannot drift apart.
 ---@param frame integer Frame ID
 ---@param features table Per-frame feature config
 function G_RLF.Experience:GetSampleRows(frame, features)
@@ -14,46 +15,22 @@ function G_RLF.Experience:GetSampleRows(frame, features)
 	if not self:IsEnabled() then
 		return
 	end
-	local xpDb = self._settings:Frame(frame) or {}
-	local quantity = 1500
-	local xpTextElements = self:GenerateTextElements(quantity)
-	local xpElementData = {
+
+	---@type RLF_PublicLootEvent
+	local event = {
+		type = G_RLF.FeatureModule.Experience,
 		key = "sample_xp",
-		type = "Experience",
-		textElements = xpTextElements,
-		quantity = quantity,
-		icon = self._settings:ShowsIcon(xpDb) and G_RLF.DefaultIcons.XP or nil,
-		quality = G_RLF.ItemQualEnum.Epic,
+		quantity = 1500,
+		isPlayer = true,
+		source = "PLAYER_XP_UPDATE",
+		experience = { current = 4200, max = 10000, level = 80 },
 	}
-	G_RLF.LootElementBase
-		:fromPayload({
-			key = "sample_xp",
-			type = "Experience",
-			icon = xpElementData.icon,
-			quality = G_RLF.ItemQualEnum.Epic,
-			quantity = quantity,
-			textFn = function(existingXP)
-				return G_RLF.TextTemplateEngine:ProcessRowElements(1, xpElementData, existingXP)
-			end,
-			secondaryTextFn = function(existingXP)
-				return G_RLF.TextTemplateEngine:ProcessRowElements(2, xpElementData, existingXP)
-			end,
-			itemCountFn = function()
-				if not xpDb.showCurrentLevel then
-					return nil
-				end
-				return 80,
-					{
-						color = G_RLF:RGBAToHexFormat(unpack(xpDb.currentLevelColor)),
-						wrapChar = xpDb.currentLevelTextWrapChar,
-					}
-			end,
-			targetFrame = frame,
-			isSampleRow = true,
-			sampleTooltipText = G_RLF.L["Experience"],
-			moduleRef = self,
-		})
-		:Show()
+	-- The frame's own element: it goes only to that frame.
+	local element = G_RLF.PublicEventRows:BuildElement(event).ForFrame(frame)
+	element.targetFrame = frame
+	element.isSampleRow = true
+	element.sampleTooltipText = G_RLF.L["Experience"]
+	element:Show()
 end
 
 return {}
