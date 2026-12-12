@@ -4,7 +4,8 @@ local addonName, ns = ...
 ---@class G_RLF
 local G_RLF = ns
 
---- Build sample rows for the TravelPoints feature in the options preview.
+--- Build the sample row for the TravelPoints feature in the options preview. It is rendered
+--- like a looted row, with the previewed frame's settings, so the two cannot drift apart.
 ---@param frame integer Frame ID
 ---@param features table Per-frame feature config
 function G_RLF.TravelPoints:GetSampleRows(frame, features)
@@ -14,32 +15,22 @@ function G_RLF.TravelPoints:GetSampleRows(frame, features)
 	if not self:IsEnabled() then
 		return
 	end
-	local tpDb = self._settings:Frame(frame) or {}
-	local r, g, b, a = unpack(tpDb.textColor)
-	G_RLF.LootElementBase
-		:fromPayload({
-			key = "sample_travel_points",
-			type = "TravelPoints",
-			icon = self._settings:ShowsIcon(tpDb) and G_RLF.DefaultIcons.TRAVELPOINTS or nil,
-			quality = G_RLF.ItemQualEnum.Common,
-			quantity = 500,
-			r = r,
-			g = g,
-			b = b,
-			a = a,
-			textFn = function(existingAmount)
-				return "Travel Points + " .. ((existingAmount or 0) + 500)
-			end,
-			secondaryTextFn = function()
-				local color = G_RLF:RGBAToHexFormat(r, g, b, a)
-				return "    " .. color .. "1250/2000|r"
-			end,
-			targetFrame = frame,
-			isSampleRow = true,
-			sampleTooltipText = G_RLF.L["Travel Points"],
-			moduleRef = self,
-		})
-		:Show()
+
+	---@type RLF_PublicLootEvent
+	local event = {
+		type = G_RLF.FeatureModule.TravelPoints,
+		key = "sample_travel_points",
+		quantity = 500,
+		isPlayer = true,
+		source = "PERKS_ACTIVITY_COMPLETED",
+		travelPoints = { progress = 1250, progressMax = 2000 },
+	}
+	-- The frame's own element: it goes only to that frame.
+	local element = G_RLF.PublicEventRows:BuildElement(event).ForFrame(frame)
+	element.targetFrame = frame
+	element.isSampleRow = true
+	element.sampleTooltipText = G_RLF.L["Travel Points"]
+	element:Show()
 end
 
 return {}

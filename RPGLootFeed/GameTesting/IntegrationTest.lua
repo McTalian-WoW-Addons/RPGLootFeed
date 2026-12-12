@@ -132,8 +132,8 @@ end
 
 local function runTravelPointsIntegrationTest()
 	local module = G_RLF.RLF:GetModule(G_RLF.FeatureModule.TravelPoints) --[[@as RLF_TravelPoints]]
-	local payload = module:BuildPayload(50)
-	local e = G_RLF.LootElementBase:fromPayload(payload)
+	local event = module:BuildEvent(50)
+	local e = G_RLF.PublicEventRows:BuildElement(event)
 	runner:runTestSafely(e.Show, "LootDisplay: TravelPoints", e)
 	return 1
 end

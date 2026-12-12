@@ -1,6 +1,6 @@
 --- The options preview rows of every module that reads its settings through
 --- ModuleSettings: each builds for its own frame, its closures run, and the
---- frame's icon setting applies. The Money, Item Loot, Currency and Experience previews
+--- frame's icon setting applies. The Money, Item Loot, Currency, Experience and TravelPoints previews
 --- are rendered from events and are covered in their PublicFlow specs.
 local nsMocks = require("RPGLootFeed_spec._mocks.Internal.addonNamespace")
 local useModuleSettings = require("RPGLootFeed_spec._mocks.Internal.moduleSettings")
@@ -17,7 +17,6 @@ local MODULES = {
 	{ dir = "Professions", key = "profession" },
 	{ dir = "Reputation", key = "reputation" },
 	{ dir = "Transmog", key = "transmog" },
-	{ dir = "TravelPoints", key = "travelPoints" },
 }
 
 describe("sample rows", function()
