@@ -152,7 +152,7 @@ describe("VerifyAll", function()
 				seen[step.name] = true
 				assert.is_true(#step.tags > 0)
 			end
-			assert.are.equal(42, #steps)
+			assert.are.equal(45, #steps)
 			assert.are.equal("Integration test", steps[1].name)
 			assert.are.same({ "core" }, steps[1].tags)
 		end)

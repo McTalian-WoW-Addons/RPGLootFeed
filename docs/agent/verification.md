@@ -20,7 +20,8 @@ two sound overrides (`money`), preview rows staying on their own frame (`rows`),
 through the module's event handler, two frames with different Currency settings and deny lists,
 their options preview and the Ethereal Strands click (`currency`), experience gains through the
 module's event handler, two frames with different Experience settings and their options preview
-(`experience`), money sound controls (`sound`).
+(`experience`), travel points through the module's event handler, two frames with different Travel
+Points settings and their options preview (`travelpoints`), money sound controls (`sound`).
 
 | Command (own chat line each) | Meaning                                                             |
 | ---------------------------- | ------------------------------------------------------------------- |

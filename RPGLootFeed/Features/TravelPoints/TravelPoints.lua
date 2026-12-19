@@ -9,9 +9,7 @@ local G_RLF = ns
 ---@class RLF_TravelPoints: RLF_Module, AceEvent-3.0
 local TravelPoints = G_RLF.FeatureBase:new("TravelPoints", {
 	di = {
-		lootElementBase = "LootElementBase",
-		defaultIcons = "DefaultIcons",
-		itemQualEnum = "ItemQualEnum",
+		publicStream = "PublicStream",
 		travelPointsApi = "WoWAPI.TravelPoints",
 		isRetail = "IsRetail",
 		isForever = "IsForever",
@@ -33,46 +31,28 @@ function TravelPoints:IsSupported()
 	return HasTravelersLog()
 end
 
---- Build a uniform payload for a travel points discovery event.
+--- The public event for points earned in the Traveler's Log, with the progress toward the
+--- month's goal as the module last worked it out. Nil when the amount is zero or nil.
 ---@param quantity number The point amount earned
----@return RLF_ElementPayload
-function TravelPoints:BuildPayload(quantity)
-	local tpConfig = self._settings:Active() or {}
-	local r, g, b, a = unpack(tpConfig.textColor or { 1, 0.988, 0.498, 1 })
-
-	local icon = self.defaultIcons.TRAVELPOINTS
-	if not self._settings:ShowsIcon(tpConfig) then
-		icon = nil
+---@param activityId? number The activity that was completed
+---@return RLF_PublicLootEvent?
+function TravelPoints:BuildEvent(quantity, activityId)
+	if not quantity or quantity == 0 then
+		return nil
 	end
 
-	---@type RLF_ElementPayload
-	local payload = {
+	return {
 		type = G_RLF.FeatureModule.TravelPoints,
 		key = "TRAVELPOINTS",
 		quantity = quantity,
-		r = r,
-		g = g,
-		b = b,
-		a = a,
-		icon = icon,
-		quality = self.itemQualEnum.Common,
-		textFn = function(existingAmount)
-			return self.travelPointsApi.GetMonthlyActivitiesPointsLabel() .. " + " .. ((existingAmount or 0) + quantity)
-		end,
-		secondaryTextFn = function()
-			if not currentTravelersJourney then
-				return ""
-			end
-			if not maxTravelersJourney then
-				return ""
-			end
-			local color = G_RLF:RGBAToHexFormat(r, g, b, a)
-			return "    " .. color .. currentTravelersJourney .. "/" .. maxTravelersJourney .. "|r"
-		end,
-		moduleRef = TravelPoints,
+		isPlayer = true,
+		source = "PERKS_ACTIVITY_COMPLETED",
+		travelPoints = {
+			activityId = activityId,
+			progress = currentTravelersJourney,
+			progressMax = maxTravelersJourney,
+		},
 	}
-
-	return payload
 end
 
 --- Calculate the current and max values for the Travelers Journey
@@ -143,7 +123,10 @@ function TravelPoints:PERKS_ACTIVITY_COMPLETED(eventName, activityID)
 	calcTravelersJourneyVal(activityID)
 
 	if amount > 0 then
-		self.lootElementBase:fromPayload(self:BuildPayload(amount)):Show()
+		local event = self:BuildEvent(amount, activityID)
+		if event then
+			self.publicStream:Publish(event)
+		end
 	else
 		self:LogWarn(eventName .. " fired but amount was not positive")
 	end
